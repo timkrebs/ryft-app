@@ -5,7 +5,8 @@ import Testing
 @Suite("Home sync")
 @MainActor
 struct HomeSyncModelTests {
-    private func graph(clock: TestClock, steps: FakeSteps, hasSleepAndVitals: Bool = false) -> (HomeSyncModel, AppState, AnalyticsRig) {
+    private func graph(clock: TestClock, steps: FakeSteps, hasSleepAndVitals: Bool = false,
+                       coordinator suppliedCoordinator: SyncCoordinator? = nil) -> (HomeSyncModel, AppState, AnalyticsRig) {
         let analytics = AnalyticsRig()
         analytics.optIn()
         let env = AppEnvironment.test(clock: clock)
@@ -17,7 +18,7 @@ struct HomeSyncModelTests {
         }
         env.analytics = analytics.analytics
         let app = AppState(env: env)
-        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        let coordinator = suppliedCoordinator ?? SyncCoordinator(steps: steps, clock: clock)
         return (HomeSyncModel(state: app, sync: SyncService.ungated(env: env), coordinator: coordinator), app, analytics)
     }
 
@@ -88,6 +89,64 @@ struct HomeSyncModelTests {
         #expect(steps.count("upload") == 1)
         #expect(analytics.sink.captures.map(\.name) == ["sync_triggered", "sync_completed"])
         #expect(analytics.sink.captures.map { $0.properties["trigger_source"] } == ["auto_foreground", "auto_foreground"])
+    }
+
+    @Test func backgroundedForegroundCheckDoesNotStartASyncAndNextActivationCanRetry() async throws {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        steps.touched = []
+        steps.askDuration = .seconds(2)
+        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        let (model, app, analytics) = graph(clock: clock, steps: steps, hasSleepAndVitals: true, coordinator: coordinator)
+        app.env.settings.lastSync = clock.now().addingTimeInterval(-60)
+        app.syncStatus = try Fixture.decode(SyncStatus.self, "me_sync_pending")
+
+        // A recent upload gets one status read; pending scores would start a home run after that read.
+        let check = Task { await model.enterForeground() }
+        try #require(await eventually { steps.count("poll") == 1 && clock.pendingSleeps > 0 })
+        model.sceneEnteredBackground()
+        await coordinator.windDown()
+        clock.advance(by: .seconds(2))
+        await check.value
+
+        #expect(steps.count("upload") == 0)
+        #expect(analytics.sink.captures.isEmpty)
+        #expect(!model.runInFlight)
+
+        // A held gate released while backgrounded must not start a new automatic home run either.
+        await model.resumeHeldSync()
+        #expect(steps.count("upload") == 0)
+        #expect(analytics.sink.captures.isEmpty)
+
+        // A fresh activation may run normally, without waiting behind or joining the abandoned check.
+        model.sceneBecameActive()
+        app.env.settings.lastSync = clock.now().addingTimeInterval(-301)
+        app.syncStatus = nil
+        steps.askDuration = .zero
+        steps.scored = [true]
+        await model.enterForeground()
+        #expect(steps.count("upload") == 1)
+        #expect(analytics.sink.captures.map(\.name) == ["sync_triggered", "sync_completed"])
+        #expect(analytics.sink.captures.last?.properties["status"] == "success")
+    }
+
+    @Test func backgroundAdmissionRejectsAnAutomaticRunButLeavesManualSyncAvailable() async {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        steps.touched = []
+        let coordinator = SyncCoordinator(steps: steps, clock: clock, inBackground: true)
+        let (model, _, analytics) = graph(clock: clock, steps: steps, coordinator: coordinator)
+        #expect(await model.sync(trigger: .autoForeground) == .skipped)
+        #expect(steps.count("upload") == 0)
+        #expect(analytics.sink.captures.isEmpty)
+        #expect(!model.runInFlight)
+
+        // A foreground activation and manual request still use the existing shared pipeline.
+        model.sceneBecameActive()
+        await coordinator.enterForeground()
+        #expect(await model.sync(trigger: .profileButton) == .success)
+        #expect(steps.count("upload") == 1)
+        #expect(analytics.sink.captures.map(\.name) == ["sync_triggered", "sync_completed"])
     }
 
     @Test func secondTapJoinsAndRecordsOnlyTheOriginalTrigger() async throws {
