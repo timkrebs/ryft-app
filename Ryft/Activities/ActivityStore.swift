@@ -29,6 +29,7 @@ final class ActivityStore {
     @ObservationIgnored private let signedInAccount: @MainActor () -> String?
     @ObservationIgnored private let isDemo: @MainActor () -> Bool
     @ObservationIgnored private var demoStoreInstance: TrainStore?
+    @ObservationIgnored private var uploadSupported: @MainActor () -> Bool = { false }
     @ObservationIgnored private var canFinishRecording: @MainActor () -> Bool = { true }
 
     /// `account` is asked on every call (the signed-in account's id, nil when signed out).
@@ -45,6 +46,7 @@ final class ActivityStore {
         self.init(store: env.persistence, clock: env.clock,
                   account: { [weak env] in env?.auth.accountID },
                   isDemo: { [weak env] in env?.isDemo ?? false })
+        uploadSupported = { [weak env] in env?.api.publishesActivities == true }
         canFinishRecording = { [weak env] in
             guard let env else { return false }
             return !env.auth.isLeaving && !env.auth.isDeletingAccount
@@ -139,6 +141,7 @@ final class ActivityStore {
                                 end: draft.end, movingSec: max(0, draft.end.timeIntervalSince(draft.start)),
                                 distanceM: draft.distanceM, perceivedEffort: draft.perceivedEffort, notes: draft.notes,
                                 localRevision: 1, createdAt: now)
+        row.createdWithUploadSupport = uploadSupported()
         context.insert(row)
         return wrote(row)
     }
@@ -201,6 +204,7 @@ final class ActivityStore {
                                 localRevision: 1, createdAt: savedAt)
             context.insert(row)
         }
+        row.createdWithUploadSupport = uploadSupported()
         row.distanceM = distance
         row.ascentM = ascent
         row.descentM = descent

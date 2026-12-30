@@ -4,7 +4,7 @@ import SwiftUI
 extension DirectionRecordingPage {
     init(recorder: ActivityRouteRecorder, sport: Sport, showsLiveActivity: Binding<Bool>? = nil,
          minimize: (() -> Void)? = nil, canControl: @escaping () -> Bool = { true },
-         durable: Bool = true, checkpointFailed: Bool = false, discard: @escaping () -> Bool = { true },
+         localOnly: Bool = false, durable: Bool = true, checkpointFailed: Bool = false, discard: @escaping () -> Bool = { true },
          now: @escaping () -> Date = { .now }, preview: Bool = false,
          save: @escaping (Date, TrackSnapshot, Bool) -> Bool, close: @escaping () -> Void) {
         self.init(input: DirectionRecordingInput(
@@ -47,7 +47,8 @@ extension DirectionRecordingPage {
             minimize: minimize,
             walking: sport == .walking || sport == .hiking,
             mobility: sport == .mobility || sport == .yoga || sport == .pilates,
-            durable: durable, checkpointFailed: checkpointFailed, discard: { canControl() && discard() }, now: now,
+            localOnly: localOnly, durable: durable, checkpointFailed: checkpointFailed,
+            discard: { canControl() && discard() }, now: now,
             goal: Binding(get: { recorder.goalMinutes }, set: { if canControl() { recorder.setGoal(minutes: $0) } }),
             goalRange: RecordingCheckpoint.goalRange,
             markLap: { date in if canControl(), recorder.sport == sport { recorder.markLap(at: date) } }, preview: preview

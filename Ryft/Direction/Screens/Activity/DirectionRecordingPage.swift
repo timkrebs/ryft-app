@@ -286,6 +286,11 @@ private struct DirectionRecordingFinish: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($failureFocused)
                     .accessibilityIdentifier(review.saved ? "direction.recording.saved" : "direction.recording.review")
+                if input.localOnly && input.durable && review.endedAt == nil {
+                    Text("activity_local_save", tableName: "Direction")
+                        .directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("direction.recording.localOnly")
+                }
                 if let result {
                     TrainingTimerScene(input: input, seconds: result.seconds, paused: true, review: true)
                     DirectionRecordingStats(reading: result, summary: true)

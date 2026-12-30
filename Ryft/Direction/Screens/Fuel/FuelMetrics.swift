@@ -73,6 +73,7 @@ private struct FuelTrack: View {
 struct FuelMetric: View {
     let amount: FuelAmount
     let water: Bool
+    var readOnly = false
     let visible: Bool
     let action: (() -> Void)?
     @Environment(\.locale) private var locale
@@ -88,7 +89,10 @@ struct FuelMetric: View {
                 HStack {
                     Text(water ? "fuel_home_water" : "fuel_home_energy", tableName: "Direction").directionText(.bodyMStrong)
                     Spacer(minLength: 0)
-                    if action != nil { DirectionIconView(water ? .plus : .right, size: water ? 17 : 12).accessibilityHidden(true) }
+                    if action != nil {
+                        let addsWater = water && !readOnly
+                        DirectionIconView(addsWater ? .plus : .right, size: addsWater ? 17 : 12).accessibilityHidden(true)
+                    }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(String(value)).directionText(.scoreS).monospacedDigit()

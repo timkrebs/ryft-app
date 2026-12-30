@@ -131,6 +131,8 @@ struct ActivitySchemaUpgradeTests {
         #expect(rows.map(\.id) == [id])
         #expect(rows.first?.notes == "Hills" && rows.first?.localRevision == 2 && rows.first?.sentAt == nil)
         #expect(nights.map(\.day) == ["2026-10-19"] && nights.first?.sentAt == nil)
+        #expect(rows.first?.createdWithUploadSupport == nil)
+        #expect(rows.first?.snapshot.localOnly == true)
         // And writes the new attribute.
         rows.first?.sentAt = start
         try context.save()

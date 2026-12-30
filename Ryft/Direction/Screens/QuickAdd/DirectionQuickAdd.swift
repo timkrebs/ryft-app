@@ -24,7 +24,7 @@ struct DirectionQuickAdd: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                let subtitle = comingSoon.contains(.fuel) ? nil : Text("log_a_workout_a_meal_or_a_note", tableName: "Direction")
+                let subtitle = comingSoon.contains(.fuel) || access?.readOnly == true ? nil : Text("log_a_workout_a_meal_or_a_note", tableName: "Direction")
                 DirectionSheetHeader("quick_add", subtitle: subtitle) { dismiss() }
                 VStack(alignment: .leading, spacing: 0) {
                     if data != nil, !comingSoon.contains(.fuel) { field.padding(.top, DirectionQuickAddMetrics.fieldTop) }
@@ -101,7 +101,7 @@ struct DirectionQuickAdd: View {
                 .frame(width: DirectionHeight.circleButton, height: DirectionHeight.circleButton)
                 .background(DirectionColor.cloud, in: Circle()).accessibilityHidden(true)
                 .padding(.leading, DirectionSpacing.cardPadding)
-            Text(action.label, tableName: "Direction").directionText(.labelStrong)
+            Text(action.label(readOnly: access?.readOnly == true), tableName: "Direction").directionText(.labelStrong)
                 .padding(.horizontal, action.centered ? 0 : DirectionSpacing.cardPadding)
                 .frame(maxWidth: .infinity, alignment: action.centered ? .center : .leading)
         }
@@ -167,13 +167,13 @@ private enum DirectionQuickAddAction: CaseIterable {
         }
     }
 
-    var label: LocalizedStringKey {
+    func label(readOnly: Bool) -> LocalizedStringKey {
         switch self {
         case .startWorkout: "start_workout_tile"
         case .addActivity: "add_activity_tile"
-        case .logMeal: "log_meal_tile"
+        case .logMeal: readOnly ? "fuel_read_only_search" : "log_meal_tile"
         case .barcode: "scan_barcode_tile"
-        case .water: "fuel_quick_water"
+        case .water: readOnly ? "fuel_home_water" : "fuel_quick_water"
         case .journal: "journal_tile"
         case .addSleep: "add_sleep_tile"
         }

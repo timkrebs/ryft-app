@@ -114,7 +114,7 @@ struct NutritionFoodPicker: View {
     private var catalogLocale: NutritionCatalogLocale { NutritionCatalogLocale(locale: locale) }
 
     private var typedName: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canAdd: Bool { items.count < NutritionMealEditor.maximumItems && model.online }
+    private var canAdd: Bool { !model.isReadOnly && items.count < NutritionMealEditor.maximumItems && model.online }
     private var lookup: Lookup? {
         guard model.online, !direction || !scanner else { return nil }
         if searchesBarcode {
@@ -162,6 +162,10 @@ struct NutritionFoodPicker: View {
                 .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 18))
             }
             directionSearchControls
+            if model.isReadOnly {
+                Text("fuel_read_only_meals", tableName: "Direction").directionText(.bodyM)
+                    .accessibilityIdentifier("fuel.search.readOnly")
+            }
             if !searchesBarcode, typedName.isEmpty, canAdd {
                 Button {
                     editing = false
@@ -479,7 +483,7 @@ struct NutritionFoodPicker: View {
                 // Keep the list available for the next food. The existing Review action shows the count.
                 quickAddFeedback += 1
             }
-            .disabled(items.count >= NutritionMealEditor.maximumItems)
+            .disabled(model.isReadOnly || items.count >= NutritionMealEditor.maximumItems)
         } else if !model.online {
             GroupFooter(Text("Connect to the internet to search the food catalog."))
         } else if direction && searchesBarcode && !barcode.isEmpty && !FuelBarcodeCheck.valid(barcode) {
@@ -540,7 +544,7 @@ struct NutritionFoodPicker: View {
                                 detail: descriptions.isEmpty ? nil : Text(verbatim: descriptions.joined(separator: " · ")))
             }
             .buttonStyle(.plain)
-            .disabled(!canAdd)
+            .disabled(!model.online || (!model.isReadOnly && !canAdd))
             .accessibilityIdentifier("nutrition.food.\(food.id.uuidString.lowercased())")
             Button {
                 guard canAdd, model.hasCurrentAccount else { return }
@@ -919,12 +923,17 @@ struct NutritionFoodDetailView: View {
                     if let detail {
                         let portion = chosenPortion(detail)
                         let preview = servingPreview(detail, portion: portion)
-                        DirectionPrimaryButton(startingSelection == nil ? "fuel_add_food" : "fuel_apply_food") {
-                            guard let preview, model.hasCurrentAccount else { return }
-                            add(detail, portion: portion, preview: preview)
+                        if model.isReadOnly {
+                            Text("fuel_read_only_meals", tableName: "Direction").directionText(.bodyM)
+                                .padding(14).background(DirectionColor.cloud)
+                        } else {
+                            DirectionPrimaryButton(startingSelection == nil ? "fuel_add_food" : "fuel_apply_food") {
+                                guard let preview, !model.isReadOnly, model.hasCurrentAccount else { return }
+                                add(detail, portion: portion, preview: preview)
+                            }
+                            .disabled(preview == nil || !model.online).accessibilityIdentifier("direction.food.confirm")
+                            .padding(14).background(DirectionColor.cloud)
                         }
-                        .disabled(preview == nil || !model.online).accessibilityIdentifier("direction.food.confirm")
-                        .padding(14).background(DirectionColor.cloud)
                     }
                 }
         } else {
@@ -947,7 +956,7 @@ struct NutritionFoodDetailView: View {
                                  accessibilityLabel: favorite ? Text("Remove from favorites") : Text("Add to favorites")) {
                         Task { await changeFavorite(!favorite) }
                     }
-                    .disabled(updatingFavorite)
+                    .disabled(updatingFavorite || (!favorite && model.isReadOnly))
                     .accessibilityIdentifier("nutrition.food.favorite")
                 }
             }

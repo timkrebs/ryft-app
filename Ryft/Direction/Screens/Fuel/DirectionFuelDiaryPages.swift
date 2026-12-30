@@ -12,6 +12,7 @@ struct DirectionFuelMeals: View {
     let day: String
     let rows: [Entry]
     var savedAt: Date?
+    var readOnly = false
     private var cached: Bool { savedAt != nil }
     let add: () -> Void
     let edit: (UUID) -> Void
@@ -43,7 +44,7 @@ struct DirectionFuelMeals: View {
                     }
                 }
             }
-            DirectionPrimaryButton("fuel_live_add", action: add)
+            DirectionPrimaryButton(readOnly ? "fuel_home_search" : "fuel_live_add", action: add)
                 .accessibilityIdentifier("direction.fuel.meal.add")
                 .padding(.bottom, 8)
         }
@@ -139,6 +140,7 @@ struct DirectionFuelGoals: View {
     }
 
     let fields: [Field]
+    var readOnly = false
     let failure: String?
     let busy: Bool
     let reload: Bool
@@ -194,10 +196,12 @@ struct DirectionFuelGoals: View {
                             }
                             .padding(14)
                         }
-                        .disabled(busy || reload)
+                        .disabled(readOnly || busy || reload)
                     }
                     if let failure {
                         Text(String(failure)).directionText(.bodyMStrong).directionIssueAnchor()
+                    } else if readOnly {
+                        Text("fuel_read_only_title", tableName: "Direction").directionText(.bodyM)
                     } else if !fields.isEmpty {
                         Text("fuel_live_goals_help", tableName: "Direction").directionText(.caption)
                     }
@@ -212,7 +216,7 @@ struct DirectionFuelGoals: View {
                     focus = nil
                     save(changes)
                 }
-                .disabled(!hasChanges || busy)
+                .disabled(readOnly || !hasChanges || busy)
                 .accessibilityIdentifier("direction.fuel.target.save")
             }
         }
@@ -230,6 +234,7 @@ struct DirectionFuelGoals: View {
 struct DirectionFuelPending: View {
     let needsSave: Bool
     let discardFailed: Bool
+    var readOnly = false
     let locked: Bool
     let busy: Bool
     let failure: String?
@@ -245,12 +250,14 @@ struct DirectionFuelPending: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if discardFailed {
                         Text("fuel_live_not_discarded", tableName: "Direction").directionText(.bodyM)
+                    } else if readOnly {
+                        Text("fuel_read_only_pending", tableName: "Direction").directionText(.bodyM)
                     } else {
                         Text(needsSave ? "fuel_live_resubmit" : "fuel_live_pending_detail", tableName: "Direction").directionText(.bodyM)
                     }
                     if let failure { Text(String(failure)).directionText(.bodyMStrong) }
                     DirectionPrimaryButton(discardFailed ? "fuel_live_retry_discard" : "workout_try_again", action: retry)
-                        .disabled(busy)
+                        .disabled(busy || (readOnly && !discardFailed))
                         .accessibilityIdentifier("nutrition.pending.retry")
                     if !discardFailed {
                         DirectionQuietButton("fuel_live_discard") { confirming = true }

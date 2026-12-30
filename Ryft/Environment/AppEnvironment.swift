@@ -136,6 +136,13 @@ final class AppEnvironment {
     var recoveryCheckinEnabled: Bool {
         flags.isOn(.recoveryCheckin) && flags.newest(.recoveryCheckin) && (isDemo || auth.isSignedIn)
     }
+    /// D440 explicitly excludes both purposes. This is a local veto, never an authorization.
+    /// Keep the normal account, grant, freshness and remote checks for every other version.
+    var fuelWritesPaused: Bool {
+        guard !isDemo else { return false }
+        return consent.latestPolicyVersion == "2026-12-17" || confirmedConsent()?.policyVersion == "2026-12-17"
+    }
+
     var hydrationEnabled: Bool {
         flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
     }
@@ -160,6 +167,7 @@ final class AppEnvironment {
 
     func hydrationWriteHold(_ write: UploadWrite) -> UploadGate? {
         let gate = hydrationGate(write)
+        if write == .data, gate == nil, fuelWritesPaused { return .gate(.consentRequired) }
         if write == .data, (gate == nil || gate == .policyUnknown), consent.refusals.contains(.consentRequired) {
             return .gate(.consentRequired)
         }
