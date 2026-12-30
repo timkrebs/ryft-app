@@ -65,6 +65,7 @@ struct NutritionFoodPicker: View {
     private let opensScanner: Bool
     private let startsWithBarcode: Bool
     private let scanSaved: (() -> Void)?
+    private let searchMemory: FuelSearchMemory?
     @State private var didPresent = false
     @State private var cameraCode: String?
     @State private var barcodeMode = false
@@ -96,7 +97,7 @@ struct NutritionFoodPicker: View {
     init(model: NutritionDiaryModel, api: APIClient, initialFood: Binding<NutritionFoodMatch?>,
          items: Binding<[NutritionDraftItem]>, mealType: Binding<NutritionMealType>? = nil, mealTypeDisabled: Bool = false,
          startsWithBarcode: Bool = false, opensScanner: Bool = false, scanSaved: (() -> Void)? = nil,
-         onBack: @escaping () -> Void, review: @escaping () -> Void) {
+         searchMemory: FuelSearchMemory? = nil, onBack: @escaping () -> Void, review: @escaping () -> Void) {
         self.model = model
         self.api = api
         _initialFood = initialFood
@@ -106,6 +107,8 @@ struct NutritionFoodPicker: View {
         self.opensScanner = opensScanner
         self.startsWithBarcode = startsWithBarcode
         self.scanSaved = scanSaved
+        self.searchMemory = searchMemory
+        if !opensScanner && !startsWithBarcode { _query = State(initialValue: searchMemory?.query ?? "") }
         _searchesBarcode = State(initialValue: startsWithBarcode)
         self.onBack = onBack
         self.review = review
@@ -113,8 +116,9 @@ struct NutritionFoodPicker: View {
 
     private var catalogLocale: NutritionCatalogLocale { NutritionCatalogLocale(locale: locale) }
 
+    private var selectedIDs: Set<UUID> { Set(items.compactMap(\.selection.foodId)) }
     private var typedName: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canAdd: Bool { items.count < NutritionMealEditor.maximumItems && model.online }
+    private var canAdd: Bool { !model.isReadOnly && items.count < NutritionMealEditor.maximumItems && model.online }
     private var lookup: Lookup? {
         guard model.online, !direction || !scanner else { return nil }
         if searchesBarcode {
@@ -145,7 +149,18 @@ struct NutritionFoodPicker: View {
                 if items.isEmpty && !mealTypeDisabled { (scanSaved ?? onBack)() }
                 else { review() }
             })
-        return FuelEditorPage(title: Text("Search foods"), back: onBack) {
+        return ScrollViewReader { reader in
+            directionPage(photoContext: photoContext, task: task)
+                .onChange(of: resultFor) { _, result in
+                    guard case .name = result, let anchor = searchMemory?.anchor,
+                          matches.contains(where: { $0.id == anchor }) else { return }
+                    reader.scrollTo(anchor, anchor: .center)
+                }
+        }
+    }
+
+    private func directionPage(photoContext: MealPhotoPickerPresentation.Context, task: SearchTask) -> some View {
+        FuelEditorPage(title: Text("Search foods"), back: onBack) {
             if let mealType {
                 HStack(spacing: 8) {
                     Text("Meal type").directionText(.bodyMStrong).accessibilityHidden(true)
@@ -162,6 +177,10 @@ struct NutritionFoodPicker: View {
                 .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 18))
             }
             directionSearchControls
+            if model.isReadOnly {
+                Text("fuel_read_only_meals", tableName: "Direction").directionText(.bodyM)
+                    .accessibilityIdentifier("fuel.search.readOnly")
+            }
             if !searchesBarcode, typedName.isEmpty, canAdd {
                 Button {
                     editing = false
@@ -175,17 +194,11 @@ struct NutritionFoodPicker: View {
                 .foregroundStyle(DirectionColor.carbon)
                 .accessibilityIdentifier("fuel.copy.open")
             }
-            if !items.isEmpty {
-                DirectionPrimaryButton("fuel_review") { editing = false; review() }
-                    .accessibilityIdentifier("nutrition.reviewMeal")
-                Text("Foods in meal: \(items.count)").directionText(.captionStrong).accessibilityIdentifier("nutrition.selectionCount")
-            }
-            if let quickAddition { addedNotice(quickAddition) }
             if items.count >= NutritionMealEditor.maximumItems {
                 GroupFooter(Text("A meal can contain up to \(NutritionMealEditor.maximumItems) foods."))
             }
             if !searchesBarcode, typedName.isEmpty, model.online, model.hasCurrentAccount {
-                FuelShelfView(recent: model.recentFoods, known: model.sessionFoods,
+                FuelShelfView(recent: model.recentFoods, known: model.sessionFoods, selectedIDs: selectedIDs,
                               open: openShelfFood, add: addShelfFood)
                     .disabled(!canAdd)
             }
@@ -197,6 +210,18 @@ struct NutritionFoodPicker: View {
                 }.frame(minHeight: 48)
             }.disabled(!canAdd)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !items.isEmpty {
+                VStack(spacing: 0) {
+                    if let addition = quickAddition {
+                        quickControls(addition)
+                    }
+                    FuelDraftBar(items: items) { editing = false; review() }
+                }
+                .background(DirectionColor.pure)
+            }
+        }
+        .onChange(of: query) { _, value in searchMemory?.update(value) }
         .navigationDestination(isPresented: $copying) {
             FuelCopyMeal(model: model, api: api, room: NutritionMealEditor.maximumItems - items.count,
                          close: { copying = false }) { copied in
@@ -268,10 +293,10 @@ struct NutritionFoodPicker: View {
     }
 
     private func addShelfFood(_ food: NutritionFoodMatch) {
-        guard let choice = food.lastUsedPortion, choice.isSupported, canAdd, model.hasCurrentAccount else { return }
+        guard let choice = food.quickSelection, canAdd, model.hasCurrentAccount else { return }
         editing = false
         var item = choice.draft(food: food, inputMethod: "manual_search", language: catalogLocale.language)
-        item.logContext = NutritionLogContext(.quickAddButton, lastUsed: choice)
+        item.logContext = NutritionLogContext(.quickAddButton, lastUsed: food.lastUsedPortion)
         guard append(item) else { return }
         let route = FoodRoute(food: food, inputMethod: "manual_search", entryPoint: .quickAddButton, editingID: item.id)
         quickAddition = QuickAddition(itemID: item.id, route: route)
@@ -479,7 +504,7 @@ struct NutritionFoodPicker: View {
                 // Keep the list available for the next food. The existing Review action shows the count.
                 quickAddFeedback += 1
             }
-            .disabled(items.count >= NutritionMealEditor.maximumItems)
+            .disabled(model.isReadOnly || items.count >= NutritionMealEditor.maximumItems)
         } else if !model.online {
             GroupFooter(Text("Connect to the internet to search the food catalog."))
         } else if direction && searchesBarcode && !barcode.isEmpty && !FuelBarcodeCheck.valid(barcode) {
@@ -494,7 +519,7 @@ struct NutritionFoodPicker: View {
             } else {
                 if !matches.isEmpty {
                     GroupedCard(footer: barcodeFooter) {
-                        ForEach(matches) { food in resultRow(food, lookup: lookup) }
+                        ForEach(matches) { food in resultRow(food, lookup: lookup).id(food.id) }
                         if nextOffset != nil && failure == nil {
                             GroupedRow.action(Text("Load more foods"), systemImage: "chevron.down", busy: loadingMore) {
                                 Task { await loadMore(lookup) }
@@ -534,16 +559,23 @@ struct NutritionFoodPicker: View {
         return HStack(spacing: 0) {
             Button {
                 editing = false
+                if direction, case .name = lookup { searchMemory?.anchor = food.id }
                 open(food, lookup: lookup)
             } label: {
-                GroupedRowLabel(Text(verbatim: food.name),
-                                detail: descriptions.isEmpty ? nil : Text(verbatim: descriptions.joined(separator: " · ")))
+                if direction {
+                    FuelProductLabel(food: food, selected: selectedIDs.contains(food.id))
+                        .padding(.vertical, 8)
+                } else {
+                    GroupedRowLabel(Text(verbatim: food.name),
+                                    detail: descriptions.isEmpty ? nil : Text(verbatim: descriptions.joined(separator: " · ")))
+                }
             }
             .buttonStyle(.plain)
-            .disabled(!canAdd)
+            .disabled(!model.online || (!model.isReadOnly && !canAdd))
             .accessibilityIdentifier("nutrition.food.\(food.id.uuidString.lowercased())")
             Button {
                 guard canAdd, model.hasCurrentAccount else { return }
+                if direction, case .name = lookup { searchMemory?.anchor = food.id }
                 guard let choice else {
                     editing = false
                     open(food, lookup: lookup)
@@ -558,9 +590,10 @@ struct NutritionFoodPicker: View {
                                                                editingID: item.id))
                 quickAddFeedback += 1
             } label: {
-                Image(systemName: "plus")
-                    .frame(minWidth: Theme.Metrics.minHitTarget, minHeight: Theme.Metrics.minHitTarget)
-                    .background(Theme.surfaceRaised, in: Circle())
+                Image(systemName: choice == nil ? "chevron.right" : "plus")
+                    .frame(width: 44, height: 44)
+                    .foregroundStyle(DirectionColor.carbon)
+                    .background(DirectionColor.cloud, in: Circle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Theme.textPrimary)
@@ -571,6 +604,29 @@ struct NutritionFoodPicker: View {
             .padding(.trailing, GroupedListSpec.rowInset)
         }
         .groupedRowHairline()
+    }
+
+    private func quickControls(_ addition: QuickAddition) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                items.removeAll { $0.id == addition.itemID }
+                quickAddition = nil
+            } label: { Text("Undo").frame(minHeight: 44) }
+            .accessibilityIdentifier("nutrition.undoQuickAdd")
+            Button {
+                editing = false
+                detail = addition.route
+                quickAddition = nil
+            } label: { Text("Edit amount").frame(minHeight: 44) }
+            .accessibilityIdentifier("nutrition.editQuickAdd")
+        }
+        .buttonStyle(DirectionPressStyle())
+        .directionText(.bodyMStrong)
+        .foregroundStyle(DirectionColor.carbon)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .onChange(of: addition.itemID, initial: true) {
+            AccessibilityNotification.Announcement(String(localized: "Added \(addition.route.food.name) to meal. Undo available.")).post()
+        }
     }
 
     private func addedNotice(_ addition: QuickAddition) -> some View {
@@ -919,12 +975,17 @@ struct NutritionFoodDetailView: View {
                     if let detail {
                         let portion = chosenPortion(detail)
                         let preview = servingPreview(detail, portion: portion)
-                        DirectionPrimaryButton(startingSelection == nil ? "fuel_add_food" : "fuel_apply_food") {
-                            guard let preview, model.hasCurrentAccount else { return }
-                            add(detail, portion: portion, preview: preview)
+                        if model.isReadOnly {
+                            Text("fuel_read_only_meals", tableName: "Direction").directionText(.bodyM)
+                                .padding(14).background(DirectionColor.cloud)
+                        } else {
+                            DirectionPrimaryButton(startingSelection == nil ? "fuel_add_food" : "fuel_apply_food") {
+                                guard let preview, !model.isReadOnly, model.hasCurrentAccount else { return }
+                                add(detail, portion: portion, preview: preview)
+                            }
+                            .disabled(preview == nil || !model.online).accessibilityIdentifier("direction.food.confirm")
+                            .padding(14).background(DirectionColor.cloud)
                         }
-                        .disabled(preview == nil || !model.online).accessibilityIdentifier("direction.food.confirm")
-                        .padding(14).background(DirectionColor.cloud)
                     }
                 }
         } else {
@@ -947,7 +1008,7 @@ struct NutritionFoodDetailView: View {
                                  accessibilityLabel: favorite ? Text("Remove from favorites") : Text("Add to favorites")) {
                         Task { await changeFavorite(!favorite) }
                     }
-                    .disabled(updatingFavorite)
+                    .disabled(updatingFavorite || (!favorite && model.isReadOnly))
                     .accessibilityIdentifier("nutrition.food.favorite")
                 }
             }

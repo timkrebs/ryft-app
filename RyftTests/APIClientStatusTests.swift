@@ -79,12 +79,14 @@ struct APIClientStatusTests {
     let base = URL(string: "https://api.test")!
 
     private func client(credentials: AccessTokenProvider? = nil, sleep: (@Sendable (Int) async throws -> Void)? = nil, status: APIStatus? = nil,
+                        fuelWritesPaused: (@MainActor @Sendable () -> Bool)? = nil,
                         allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil) -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
         let sleeps = self.sleeps
         return APIClient(session: URLSession(configuration: config), tokens: credentials ?? tokens,
-                         sleep: sleep ?? { sleeps.record($0) }, baseURL: base, status: status, allowsFeature: allowsFeature)
+                         sleep: sleep ?? { sleeps.record($0) }, baseURL: base, status: status, allowsFeature: allowsFeature,
+                         fuelWritesPaused: fuelWritesPaused)
     }
 
     @MainActor
@@ -240,6 +242,40 @@ struct APIClientStatusTests {
         env.connectivityMonitor.update(true)
         StubURLProtocol.script([.init(status: 200, body: Data(NutritionDiaryFixtures.meal.utf8))])
         return (env, diary, meal, api)
+    }
+
+    @MainActor
+    @Test func pilotPreservesStagedMealsAndBlocksNewAttempts() async throws {
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let (env, diary, meal, api) = try await queuedMeal(credentials: credentials)
+        let at = env.clock.now()
+        let config = RemoteConfig(flags: [:], evaluatedAt: at, ttlSec: 60, privacyPolicyVersion: "2026-12-17")
+        env.consent.received(config, at: at, binding: AccountBinding(env))
+        #expect(diary.isReadOnly)
+        await #expect(throws: NutritionInputError.diaryReadOnly) { try await diary.create(meal) }
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(credentials.hold.waiting == 0)
+        #expect(StubURLProtocol.requests.isEmpty)
+        let account = try #require(env.auth.accountID)
+        #expect(NutritionMealOutbox().pending(account, in: env) == meal)
+    }
+
+    @MainActor
+    @Test func pilotStillAllowsLookupsAndErasure() async throws {
+        let api = client(fuelWritesPaused: { true })
+        StubURLProtocol.script(Array(repeating: .init(status: 204), count: 4))
+        for (method, path) in [("POST", "nutrition/meals"), ("PATCH", "nutrition/meals/123"),
+                               ("PUT", "nutrition/goals"), ("POST", "hydration/logs"), ("PUT", "hydration/tags/123")] {
+            await #expect(throws: CancellationError.self) {
+                _ = try await api.data(method, path: "/v1/" + path, body: ["sample": 1])
+            }
+        }
+        for (method, path) in [("POST", "nutrition/foods/search"), ("POST", "nutrition/foods/barcode"),
+                               ("GET", "nutrition/meals?limit=1"), ("DELETE", "hydration/logs/123")] {
+            _ = try await api.data(method, path: "/v1/" + path, body: Optional<Int>.none)
+        }
+        #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["POST", "POST", "GET", "DELETE"])
     }
 
     @MainActor

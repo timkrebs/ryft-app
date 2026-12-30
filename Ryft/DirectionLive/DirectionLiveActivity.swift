@@ -7,6 +7,7 @@ struct DirectionLiveActivity: Identifiable {
     let id: UUID
     private let model: AddActivityModel
     private let isCurrent: () -> Bool
+    private let localOnly: Bool
     private let trainEnabled: () -> Bool
     private let logInTrain: () -> Bool
     private let waitForMinute: () async throws -> Void
@@ -14,6 +15,10 @@ struct DirectionLiveActivity: Identifiable {
     init(model: AddActivityModel, env: AppEnvironment, startTrain: @escaping () async -> Void) {
         id = model.id
         self.model = model
+        switch model.mode {
+        case .add: localOnly = !env.isDemo && !env.api.publishesActivities
+        case .edit(let id): localOnly = env.activities.snapshot(id: id)?.localOnly == true
+        }
         let owner = AccountBinding(env)
         let current = {
             owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount && model.enabled
@@ -119,6 +124,7 @@ struct DirectionLiveActivity: Identifiable {
     }
 
     private func footer(_ locale: Locale) -> String? {
+        if localOnly { return DirectionUnwiredNotice.localized("activity_local_save", locale: locale) }
         guard model.sport != .strength, !model.editsTreadmill else { return nil }
         return copy(model.effortMakesStrain
             ? "Strain comes from the heart rate your tracker syncs for this time. Without it, your effort rating is used."

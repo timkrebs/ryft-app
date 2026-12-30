@@ -448,6 +448,7 @@ final class ActivityUploader {
         if work.write == .erasure { return true }
         // The current activity contract cannot distinguish treadmill input from measured metres.
         if case .put(let row) = work, row.hasEnteredDistance { return false }
+        if case .put(let row) = work, row.localOnly { return false }
         return env?.flags.newest(work.feature) == true
     }
 
@@ -458,7 +459,7 @@ final class ActivityUploader {
         func ready(_ item: Item, _ attempt: UploadAttempt?) -> Bool {
             !passedOver.contains(item) && attempt?.isRefusal != true && (backoffs[item]?.due ?? .distantPast) <= now
         }
-        if available(.activities), let row = store.unconfirmed().first(where: { ready(.activity($0.id), $0.lastAttempt) }) {
+        if available(.activities), let row = store.unconfirmed().first(where: { !$0.localOnly && ready(.activity($0.id), $0.lastAttempt) }) {
             return .activity(row.id)
         }
         if available(.manualSleep), let night = store.unconfirmedSleeps().first(where: { ready(.sleep($0.day), $0.lastAttempt) }) {
@@ -685,6 +686,7 @@ final class ActivityUploader {
     /// The same for a snapshot already read (no fetch). A recording in progress has nothing to send yet: My Day
     /// shows the recording instead.
     func state(for row: LocalActivitySnapshot) -> UploadState {
+        if row.localOnly && row.needsUpload { return .pending(.notAvailableYet) }
         guard row.needsUpload else { return .confirmed }
         if !row.isTombstone, row.hasEnteredDistance { return .pending(.notAvailableYet) }
         return pending(.activity(row.id), write: row.isTombstone ? .erasure : .data, lastAttempt: row.lastAttempt)

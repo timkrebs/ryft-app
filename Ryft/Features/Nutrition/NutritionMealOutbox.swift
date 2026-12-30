@@ -96,6 +96,7 @@ final class NutritionMealOutbox {
         guard !discardFailed(account, in: env) else { throw NutritionInputError.discardFailed }
         guard !meal.items.isEmpty else { throw NutritionInputError.invalidMeal }
         if let prior = pending(account, in: env), prior != meal { throw NutritionInputError.pendingMeal }
+        guard !env.fuelWritesPaused else { throw NutritionInputError.diaryReadOnly }
         let gate = env.nutritionDiaryGate()
         let withdrawn = env.consentWithdrawn || gate == .gate(.consentRequired)
         let draft = Entry(meal: meal, grant: withdrawn ? nil : env.confirmedConsent(), withdrawalGeneration: env.consent.withdrawalRevision)
@@ -120,7 +121,7 @@ final class NutritionMealOutbox {
                 try Task.checkCancellation()
                 self.cache = nil
                 guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount, env.flags.nutritionAccess != .unavailable,
-                      env.nutritionDiaryGate() == nil, self.isBound(draft, in: env),
+                      !env.fuelWritesPaused, env.nutritionDiaryGate() == nil, self.isBound(draft, in: env),
                       !self.discardFailed(account, in: env),
                       self.entry(account, in: env) == draft else { throw CancellationError() }
                 self.dispatched[owner] = meal.clientRequestId
@@ -180,7 +181,7 @@ final class NutritionMealOutbox {
 
     func resume(in env: AppEnvironment, api: APIClient? = nil) async {
         let owner = AccountBinding(env)
-        guard !owner.demo, let account = owner.account, env.flags.nutritionAccess != .unavailable, env.nutritionDiaryGate() == nil,
+        guard !owner.demo, !env.fuelWritesPaused, let account = owner.account, env.flags.nutritionAccess != .unavailable, env.nutritionDiaryGate() == nil,
               env.connectivity.isOnline, let api = api ?? (env.api as? APIClient), let draft = entry(account, in: env),
               !discardFailed(account, in: env), isBound(draft, in: env) else { return }
         _ = try? await send(draft, account: account, api: api, env: env, owner: owner)

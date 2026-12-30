@@ -32,6 +32,11 @@ final class ActivityDetailViewModel {
     // MARK: reads
 
     /// This iPhone's row; nil when only the platform has it.
+    var isOnlyOnDevice: Bool {
+        guard let local else { return false }
+        return local.localOnly
+    }
+
     var local: LocalActivitySnapshot? { env.activities.snapshot(id: id) }
 
     /// The day it starts on now (an edit can move it).

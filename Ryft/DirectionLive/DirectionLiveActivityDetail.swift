@@ -27,9 +27,13 @@ struct DirectionLiveActivityDetail: View {
                     .accessibilityIdentifier("activityDetail.confirmDelete")
                 Button(role: .cancel) {} label: { Text("Keep") }
             } message: {
-                Text(model.isRecorded
-                     ? String(localized: "It's removed from RYFT, including its route, and your strain for the day is recalculated.")
-                     : String(localized: "It's removed from RYFT and your strain for the day is recalculated."))
+                if model.isOnlyOnDevice {
+                    Text("activity_local_delete", tableName: "Direction")
+                } else {
+                    Text(model.isRecorded
+                         ? String(localized: "It's removed from RYFT, including its route, and your strain for the day is recalculated.")
+                         : String(localized: "It's removed from RYFT and your strain for the day is recalculated."))
+                }
             }
     }
 
@@ -172,7 +176,8 @@ extension DirectionTrainDetail {
                 ?? String(localized: "From your effort rating. Strain becomes more precise when heart rate arrives.")
         case .noHeartRate: strainNote = String(localized: "Without heart rate there is no strain for this activity.")
         case .waiting: note = String(localized: "Waiting for heart rate")
-        case .notAtRYFT: note = String(localized: "Strain arrives once RYFT has this activity.")
+        case .notAtRYFT:
+            if !model.isOnlyOnDevice { note = String(localized: "Strain arrives once RYFT has this activity.") }
         }
         let text = [note, model.isMerged ? model.mergeText : nil].compactMap { $0 }.joined(separator: "\n")
         if let strain { apply(StrainHero(strain: strain, namesStrain: true, locale: locale)) }

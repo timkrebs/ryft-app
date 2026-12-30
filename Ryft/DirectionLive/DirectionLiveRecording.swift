@@ -169,6 +169,7 @@ final class DirectionLiveRecording: Identifiable {
     @ObservationIgnored private var checkpointLapCount = 0
     @ObservationIgnored private var lastSaved: RecordingCheckpoint?
     @ObservationIgnored private var timer: Task<Void, Never>?
+    var localOnly: Bool { !preview && !access.env.api.publishesActivities }
     var durable: Bool { store?.isDurable == true }
     var now: Date { access.env.clock.now() }
     let sport: Sport
@@ -381,7 +382,8 @@ struct DirectionRecordingHost: View {
                         DirectionRecordingPage(recorder: session.recorder, sport: session.sport,
                                                showsLiveActivity: session.canShowLiveActivity ? Bindable(session).showsLiveActivity : nil,
                                                minimize: minimize == nil ? nil : minimizeRecording, canControl: canControl,
-                                               durable: session.durable || session.preview, checkpointFailed: session.checkpointFailed,
+                                               localOnly: session.localOnly, durable: session.durable || session.preview,
+                                               checkpointFailed: session.checkpointFailed,
                                                discard: session.discard, now: { session.now }, preview: session.preview,
                                                save: { end, snapshot, gps, metres in
                             guard presented === session else { return false }

@@ -276,7 +276,7 @@ struct DirectionRecordingPageTests {
     func timerToSavedSummary(_ language: String) async throws {
         let rig = Rig()
         let clock = DisplayClock()
-        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .yoga, minimize: {}, now: { clock.time }, save: { end, snapshot, gps, _ in
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .yoga, minimize: {}, localOnly: true, now: { clock.time }, save: { end, snapshot, gps, _ in
             rig.saves.append((end, snapshot, gps))
             return true
         }, close: { rig.closes += 1 })
@@ -305,11 +305,13 @@ struct DirectionRecordingPageTests {
             try await tap("finish", window)
             try await window.wait("review") { node("confirm", window, sheet: true) != nil }
             #expect(rig.saves.isEmpty)
+            #expect(node("localOnly", window, sheet: true) != nil)
             try await capture(window, "review-" + language)
             try await tap("confirm", window, sheet: true)
             try await window.wait("saved") { node("saved", window, sheet: true) != nil }
             #expect(node("progress", window, sheet: true)?.value?.contains("15") == true)
             #expect(node("lap.2", window, sheet: true)?.value?.contains("9") == true)
+            #expect(node("localOnly", window, sheet: true) == nil)
             try await capture(window, "saved-" + language)
             #expect(rig.saves.count == 1 && rig.closes == 0 && rig.source.requests == 0)
             let snapshot = try #require(rig.saves.first?.1)
@@ -327,7 +329,7 @@ struct DirectionRecordingPageTests {
         rig.recorder.pause(at: start.addingTimeInterval(600))
         rig.recorder.resume(at: start.addingTimeInterval(780))
         var saves: [Double?] = []
-        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .indoorRunning, now: { end }, save: { _, snapshot, gps, metres in
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .indoorRunning, localOnly: true, now: { end }, save: { _, snapshot, gps, metres in
             #expect(snapshot.movingSec == 1800 && !gps)
             saves.append(metres)
             return saves.count == 2
