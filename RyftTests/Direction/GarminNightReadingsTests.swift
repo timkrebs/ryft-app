@@ -169,6 +169,35 @@ struct GarminNightReadingsTests {
     }
 
     @Test(arguments: ["de_US", "en_US"])
+    func recoveryExplainsTheMethodAndOmitsInvalidComparisons(_ identifier: String) async throws {
+        let rig = DirectionProfileTestRig()
+        let locale = Locale(identifier: identifier)
+        let live = DirectionLiveMeasurementTests.reads(rig.state, locale: locale)
+        var score = try sample(live.key)
+        score.readiness = 79
+        score.recovery = 72
+        score.sleepPerformance = 89
+        score.drivers = [
+            .init(metric: "hrv", value: 57, unit: "ms", usual: .init(low: 50, high: 63, days: 16), position: .within),
+            .init(metric: "rhr", value: 54, unit: "bpm", usual: .init(low: 52, high: 58, days: 17), position: .within),
+            .init(metric: "sleep_performance", value: 89, unit: "percent", usual: .init(low: 75, high: 1e30, days: 16), position: .within),
+            .init(metric: "strain_previous_day", value: 12.5, unit: "strain", usual: nil, position: nil),
+        ]
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let pages = try #require(live.pages(today: rig.screens.today))
+        let detail = DirectionRecoveryDetail(data: pages.recovery, calendar: live.calendar)
+            .directionPresented().environment(\.locale, locale)
+        try await HostedWindow.run(width: 375, height: 1410, detail) { host in
+            try await host.settle()
+            let values = host.nodes().compactMap(\.value)
+            #expect(values.contains { $0.contains("57") && $0.contains("RMSSD") && $0.contains("63") })
+            let missing = DirectionUnwiredNotice.localized("recovery_not_enough_data", locale: locale)
+            #expect(values.contains { $0.contains("89") && $0.contains(missing) })
+            try shot(host, "drivers-" + identifier)
+        }
+    }
+
+    @Test(arguments: ["de_US", "en_US"])
     func sourceReceiptIsReadableApartFromAppleHealth(_ identifier: String) async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()

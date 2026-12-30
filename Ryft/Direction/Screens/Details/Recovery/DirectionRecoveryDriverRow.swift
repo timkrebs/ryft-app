@@ -78,7 +78,7 @@ struct DirectionRecoveryDriverRow: View {
         .frame(minHeight: DirectionDetailMetrics.baselineRow)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(Text(String(spokenValue(value))))
+        .accessibilityValue(Text(String(spokenValue(displayed))))
     }
 
     private func spokenValue(_ value: String) -> String {
