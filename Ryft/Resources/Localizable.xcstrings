@@ -2020,19 +2020,87 @@
         }
       }
     },
-    "The barcode isn’t saved with this private food." : {
+    "No product found for this barcode" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Barcode wird nicht mit diesem Lebensmittel gespeichert."
+            "value" : "Kein Produkt zu diesem Barcode gefunden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The barcode isn’t saved with this private food."
+            "value" : "No product found for this barcode"
+          }
+        }
+      }
+    },
+    "Check the digits or search by product name or brand." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe die Ziffern oder suche nach Produktname oder Marke."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the digits or search by product name or brand."
+          }
+        }
+      }
+    },
+    "You’re offline. Keep this screen open to look up the barcode when you reconnect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline. Lass diese Ansicht geöffnet. Sobald du wieder online bist, sucht RYFT nach dem Barcode."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re offline. Keep this screen open to look up the barcode when you reconnect."
+          }
+        }
+      }
+    },
+    "Restart camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera neu starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restart camera"
+          }
+        }
+      }
+    },
+    "Starting camera…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera startet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting camera…"
           }
         }
       }

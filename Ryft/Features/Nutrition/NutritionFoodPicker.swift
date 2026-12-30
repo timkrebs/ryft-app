@@ -147,8 +147,7 @@ struct NutritionFoodPicker: View {
         let photoContext = MealPhotoPickerPresentation.Context(
             diary: model, mealType: mealType?.wrappedValue, mealTypeDisabled: mealTypeDisabled, locale: catalogLocale,
             saved: {
-                if items.isEmpty && !mealTypeDisabled { (scanSaved ?? onBack)() }
-                else { review() }
+                if items.isEmpty && !mealTypeDisabled { (scanSaved ?? onBack)() } else { review() }
             })
         return ScrollViewReader { reader in
             directionPage(photoContext: photoContext, task: task)
@@ -493,7 +492,15 @@ struct NutritionFoodPicker: View {
     }
 
     @ViewBuilder private var searchResults: some View {
-        if direction && !model.online, let owner = model.offlineFoodScope, offlineOwner == owner, !mealTypeDisabled {
+        if direction && searchesBarcode && !barcode.isEmpty && !FuelBarcodeCheck.valid(barcode) {
+            if !editing || barcode.count >= 14 {
+                Text("Check the barcode digits.").directionText(.bodyM)
+            }
+        } else if direction && searchesBarcode && !model.online,
+                  let match = model.offlineBarcodeSummary(code: barcode, locale: catalogLocale),
+                  model.isReadOnly || mealTypeDisabled || FuelOfflineFood(match) == nil {
+            FuelCachedBarcode(match: match)
+        } else if direction && !model.online, let owner = model.offlineFoodScope, offlineOwner == owner, !mealTypeDisabled {
             let cached = model.offlineCatalogFoods(code: searchesBarcode ? barcode : nil, locale: catalogLocale)
             let choices = FuelOfflineFood.filtered(searchesBarcode ? cached : offlineRows + cached,
                                                   query: searchesBarcode ? "" : typedName, locale: locale)
@@ -511,12 +518,12 @@ struct NutritionFoodPicker: View {
                 quickAddFeedback += 1
             }
             .disabled(model.isReadOnly || items.count >= NutritionMealEditor.maximumItems)
+        } else if direction && !model.online && searchesBarcode && !barcode.isEmpty {
+            Text("You’re offline. Keep this screen open to look up the barcode when you reconnect.")
+                .directionText(.bodyM)
+                .accessibilityIdentifier("fuel.barcode.offline")
         } else if !model.online {
             GroupFooter(Text("Connect to the internet to search the food catalog."))
-        } else if direction && searchesBarcode && !barcode.isEmpty && !FuelBarcodeCheck.valid(barcode) {
-            if !editing || barcode.count >= 14 {
-                Text("Check the barcode digits.").directionText(.bodyM)
-            }
         } else if !searchesBarcode && typedName.unicodeScalars.count > Self.queryLength.upperBound {
             GroupFooter(Text("Use up to \(Self.queryLength.upperBound) characters to search."))
         } else if let lookup {

@@ -44,6 +44,44 @@ struct NutritionDiaryCacheTests {
         return environment(reopening: env)
     }
 
+    @Test func pilotCanReadRecentBarcodeOnlyUnderTheSameGrant() async throws {
+        let env = environment()
+        let grant = Consent(policyVersion: "2026-12-17", grantedAt: now)
+        env.confirmedConsent = { grant }
+        let diary = try model(env)
+        let code = "012345678905"
+        let market = NutritionCatalogLocale(locale: Locale(identifier: "de_DE"), appLanguage: "de")
+        _ = try await diary.barcode(.init(barcode: code, market: market.market))
+        try #require(env.connectivity as? ConnectivityMonitor).update(false)
+        #expect(diary.isReadOnly)
+        #expect(diary.offlineFoodScope == nil)
+        #expect(diary.offlineBarcodeSummary(code: code, locale: market)?.name == "Example")
+        env.confirmedConsent = { nil }
+        #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
+        env.confirmedConsent = { Consent(policyVersion: grant.policyVersion, grantedAt: self.now.addingTimeInterval(1)) }
+        #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
+    }
+
+    @Test func recentBarcodeWithoutPortionsIsOnlyALabelAndExpires() async throws {
+        let env = environment()
+        let diary = try model(env)
+        let code = "012345678905"
+        let market = NutritionCatalogLocale(locale: Locale(identifier: "de_DE"), appLanguage: "de")
+        let other = NutritionCatalogLocale(locale: Locale(identifier: "de_AT"), appLanguage: "de")
+        _ = try await diary.barcode(.init(barcode: code, market: market.market))
+        try #require(env.connectivity as? ConnectivityMonitor).update(false)
+        let match = try #require(diary.offlineBarcodeSummary(code: code, locale: market))
+        #expect(match.name == "Example")
+        #expect(diary.offlineCatalogFoods(code: code, locale: market).isEmpty)
+        #expect(diary.offlineBarcodeSummary(code: code, locale: other) == nil)
+        env.nutritionDiaryGate = { .policyUnknown }
+        #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
+        env.nutritionDiaryGate = { nil }
+        let clock = try #require(env.clock as? TestClock)
+        clock.advance(by: .seconds(121))
+        #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
+    }
+
     @Test func offlineReuseIsBoundToConsentAccountAndAge() async throws {
         let env = try await saved()
         let diary = try model(env)
@@ -322,7 +360,11 @@ private final class DiaryCacheProtocol: URLProtocol {
     override func startLoading() {
         guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
                                                                     headerFields: ["Content-Type": "application/json"]) else { return }
-        let body = if request.httpMethod == "POST" {
+        let body = if url.lastPathComponent == "barcode" {
+            NutritionCatalogFixtures.barcodeMiss.replacingOccurrences(of: "[]", with: """
+            [{"id":"a7e40c6e-bfb4-47eb-ad64-aea61136db03","name":"Example","brand":"","type":"branded","quality":"source_reported"}]
+            """)
+        } else if request.httpMethod == "POST" {
             NutritionDiaryFixtures.meal
         } else if url.lastPathComponent == "daily" {
             Self.daily

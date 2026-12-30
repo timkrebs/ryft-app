@@ -3,6 +3,44 @@ import Testing
 @testable import Ryft
 
 struct DirectionScanTests {
+    @Test func previewMustRenderBeforeShutterIsReady() throws {
+        var state = DirectionScanReadiness()
+        state.rendering(true)
+        #expect(state.access == .waiting)
+        state.begin()
+        let deadline = try #require(state.deadline)
+        state.rendering(false)
+        #expect(state.access == .waiting)
+        #expect(state.deadline == deadline)
+        state.rendering(true)
+        #expect(state.access == .running)
+        #expect(state.deadline == nil)
+        state.rendering(false)
+        #expect(state.access == .waiting)
+        let next = try #require(state.deadline)
+        #expect(next != deadline)
+        state.rendering(true)
+        #expect(state.access == .running)
+        #expect(state.deadline == nil)
+    }
+
+    @Test func timedOutClosedOrDeniedSessionCannotReenableCapture() throws {
+        for end in [DirectionScanReadiness.Access.unavailable, .waiting, .denied] {
+            var state = DirectionScanReadiness()
+            state.begin()
+            let old = try #require(state.deadline)
+            state.end(end)
+            state.rendering(true)
+            #expect(state.access == end)
+            #expect(state.deadline == nil)
+            state.begin()
+            let current = try #require(state.deadline)
+            #expect(current != old)
+            state.rendering(true)
+            #expect(state.access == .running)
+        }
+    }
+
     @Test func shutterLateDuplicateAndReplacement() throws {
         var attempt = DirectionScanAttempt()
         let first = attempt.begin()
