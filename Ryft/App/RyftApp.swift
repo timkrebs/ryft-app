@@ -80,6 +80,7 @@ struct RyftApp: App {
         // Training logs are health data: Train's outbox waits for the same rule as every upload (ADR 0008).
         let screens = ScreenModels(state: state, sync: .shared, coordinator: coordinator,
                                    store: .shared, library: .shared, trainSync: .shared, train: .shared)
+        if launchedInBackground { screens.homeSync.sceneEnteredBackground() }
         _screens = State(initialValue: screens)
         let pushEnv = state.env
         AppDelegate.installAtLaunch(PushHandlers(registrar: screens.push, router: screens.router, coordinator: coordinator,
@@ -404,6 +405,7 @@ struct RyftApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                screens.homeSync.sceneBecameActive()
                 // Writes paused at a background completion go on: iOS doesn't suspend the app in the foreground.
                 state.repository.resumeWrites()
                 screens.schedulePendingEdits()
@@ -469,6 +471,7 @@ struct RyftApp: App {
                     await screens.trainImport.appBecameActive()
                 }
             } else if phase == .background {
+                screens.homeSync.sceneEnteredBackground()
                 // A reopen within 10 minutes, even of an evicted process, shows no launch sequence (L9).
                 LaunchContext.recordBackground(at: env.clock.now())
                 // What failed in the last 1.5 s is still waiting for its coalesced save: write it

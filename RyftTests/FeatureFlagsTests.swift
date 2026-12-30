@@ -41,6 +41,26 @@ struct FlagStoreTests {
     private let config = RemoteConfig(flags: ["today.redesign": true, "train.enabled": false, "unknown.key": true],
                                       evaluatedAt: .now, ttlSec: 3600)
 
+    @Test func pilotFlagsStayWithTheirAccountAndHonorARollbackBeforeTheNextScreen() {
+        let flags = FlagStore(store: store, defaults: defaults, account: "pilot", readsLocal: false)
+        let keys: [FeatureFlag] = [.nutritionDiaryEnabled, .hydrationEnabled, .activitiesManual, .activitiesRecording]
+        let now = TestClock().now()
+        let enabled = RemoteConfig(flags: Dictionary(uniqueKeysWithValues: keys.map { ($0.rawValue, true) }),
+                                   evaluatedAt: now, ttlSec: 60)
+        let original = flags.generation
+        flags.apply(enabled, fetchedAt: now, generation: original)
+        #expect(keys.allSatisfy { flags.newest($0) })
+        flags.switchAccount("control")
+        flags.apply(enabled, fetchedAt: now, generation: original)
+        #expect(keys.allSatisfy { !flags.newest($0) })
+        flags.switchAccount("pilot")
+        #expect(keys.allSatisfy { flags.newest($0) })
+        flags.apply(.init(flags: [:], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        #expect(keys.allSatisfy { !flags.newest($0) })
+        flags.applyPending()
+        #expect(keys.allSatisfy { !flags.isOn($0) })
+    }
+
     @Test func pilotAuthorizationBelongsToTheAccountWhoseFlagsWereEvaluated() {
         let flags = FlagStore(store: store, defaults: defaults, account: "first")
         let now = TestClock().now()

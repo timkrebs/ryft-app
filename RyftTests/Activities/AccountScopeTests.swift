@@ -74,11 +74,12 @@ private final class AccountHarness {
     /// A row written straight into the store (as A4's finish or another account's session left it).
     @discardableResult
     func insert(_ account: String, revision: Int = 1, confirmed: Int = 0, deleted: Bool = false,
-                phase: String = LocalActivity.savedPhase, chunks: Int = 0) -> UUID {
+                phase: String = LocalActivity.savedPhase, chunks: Int = 0, uploadSupported: Bool? = nil) -> UUID {
         let end = clock.now().addingTimeInterval(-3_600)
         let row = LocalActivity(account: account, sport: .running, origin: .manual, phase: phase,
                                 start: end.addingTimeInterval(-1_800), end: end, movingSec: 1_800,
                                 localRevision: revision, confirmedRevision: confirmed, createdAt: clock.now())
+        row.createdWithUploadSupport = uploadSupported
         if deleted { row.deletedAt = clock.now() }
         persistence.context.insert(row)
         for seq in 0..<chunks {
@@ -229,7 +230,7 @@ struct AccountScopeTests {
     @Test func theSameAccountSigningInAgainUnparksAndUploads() async throws {
         let h = AccountHarness()
         let a = AccountHarness.accountA
-        let parked = h.insert(a)
+        let parked = h.insert(a, uploadSupported: true)
         let night = h.insertNight(a, daysBack: 0)
         await h.auth.rejectedAfterRefresh()
         await h.signIn(AccountHarness.a)
@@ -355,11 +356,12 @@ struct AccountReviewTests {
         #expect(h.rows().isEmpty)
     }
 
-    @Test func theSameAccountsUnparkSendsNothingBeforeConsent() async {
+    @Test(arguments: [nil, false, true] as [Bool?])
+    func theSameAccountsUnparkSendsNothingBeforeConsent(uploadSupported: Bool?) async {
         let h = AccountHarness()
         var gate: UploadGate? = .gate(.consentRequired)
         h.env.uploader.gate = { _ in gate }
-        h.insert(AccountHarness.accountA)
+        let id = h.insert(AccountHarness.accountA, uploadSupported: uploadSupported)
         await h.auth.rejectedAfterRefresh()
         await h.signIn(AccountHarness.a)
         #expect(h.rows().first?.parkedAt == nil)
@@ -367,7 +369,8 @@ struct AccountReviewTests {
         #expect(h.api.calls.isEmpty)
         gate = nil
         await h.env.uploader.flush()
-        #expect(h.api.activitySource.puts.count == 1)
+        #expect(h.api.activitySource.puts.map(\.id) == (uploadSupported == true ? [id] : []))
+        #expect(h.env.activities.snapshot(id: id)?.localOnly == (uploadSupported != true))
     }
 
     @Test func signedInAtLaunchTheStoreIsPutRightOnce() {

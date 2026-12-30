@@ -94,10 +94,20 @@ struct DirectionLiveRecordingTests {
         let access = try #require(self.access(rig, arguments: []))
         let start = rig.clock.now()
         let original = try #require(DirectionLiveRecording(sport: .yoga, access: access))
+        original.recorder.setGoal(minutes: 30)
         original.recorder.start(.yoga, gps: false, at: start)
         rig.clock.advance(by: .seconds(600))
-        original.checkpointNow()
+        original.recorder.markLap(at: rig.clock.now())
         let saved = try #require(access.interrupted)
+        try #require(saved.pipeline.laps.count == 1)
+        var invalid = saved
+        invalid.goalMinutes = 1441
+        #expect(!invalid.valid)
+        var pipeline = saved.pipeline
+        pipeline.laps.append(contentsOf: saved.pipeline.laps)
+        invalid = RecordingCheckpoint(id: saved.id, sport: saved.sport, grant: saved.grant, time: saved.time,
+                                      gps: saved.gps, paused: saved.paused, pipeline: pipeline)
+        #expect(!invalid.valid)
         original.close()
         #expect(saved.canResume(at: saved.time.addingTimeInterval(21_599)))
         #expect(!saved.canResume(at: saved.time.addingTimeInterval(21_600)))
@@ -106,6 +116,7 @@ struct DirectionLiveRecordingTests {
         let session = try #require(DirectionLiveRecording(sport: .yoga, access: access, restoring: saved))
         session.resumeRecovered()
         #expect(!session.recorder.paused && session.recorder.locationState == .off)
+        #expect(session.recorder.goalMinutes == 30 && session.recorder.laps.first?.movingSec == 600)
         #expect(access.interrupted?.time == rig.clock.now())
         rig.clock.advance(by: .seconds(300))
         session.recorder.pause(at: rig.clock.now())
@@ -221,6 +232,26 @@ struct DirectionLiveRecordingTests {
         #expect(next.preview && next.id != recording.id)
     }
 
+    @Test func aTimerSavedBeforePublicationStaysLocalAfterAnUpgrade() async throws {
+        let rig = try await ready(recording: true)
+        rig.api.activitySource.publishesActivities = false
+        let recording = try session(rig)
+        #expect(recording.localOnly)
+        let end = rig.clock.now()
+        recording.recorder.start(.pilates, gps: false, at: end.addingTimeInterval(-90))
+        recording.recorder.finish(at: end)
+        let frozen = try #require(recording.recorder.snapshot(at: end))
+        try #require(recording.save(endedAt: end, snapshot: frozen, gps: false))
+        recording.close()
+        rig.api.activitySource.publishesActivities = true
+        let store = ActivityStore(env: rig.env)
+        let uploader = ActivityUploader(env: rig.env, store: store)
+        uploader.gate = { _ in nil }
+        await uploader.flush(userInitiated: true)
+        #expect(store.snapshot(id: recording.id)?.localOnly == true)
+        #expect(rig.api.activitySource.puts.isEmpty)
+    }
+
     @Test func offlineFinishIsLocalAndRetryKeepsOneIdentity() async throws {
         let rig = try await ready(recording: true)
         rig.env.connectivityMonitor.update(false)
@@ -330,7 +361,9 @@ struct DirectionLiveRecordingTests {
         let start = now.addingTimeInterval(-120)
         #expect(!presentation.minimize(session))
         #expect(presentation.pill(locale: .current) == nil)
+        session.recorder.setGoal(minutes: 15)
         session.recorder.start(.pilates, gps: false, at: start)
+        session.recorder.markLap(at: start.addingTimeInterval(20))
         session.recorder.pause(at: start.addingTimeInterval(30))
         #expect(presentation.minimize(session))
         #expect(!presentation.minimize(session))
@@ -347,6 +380,7 @@ struct DirectionLiveRecordingTests {
         let second = try #require(presentation.pill(locale: .current, now: { now }))
         #expect(second.now().timeIntervalSince(second.startedAt) == 35)
         second.resume()
+        #expect(session.recorder.goalMinutes == 15 && session.recorder.laps.first?.movingSec == 20)
         session.recorder.finish(at: now)
         #expect(!presentation.minimize(session))
         #expect(session.recorder.snapshot(at: now)?.state == .finished)
@@ -372,6 +406,29 @@ struct DirectionLiveRecordingTests {
         pill.resume()
         #expect(presentation.recording == nil && presentation.pill(locale: .current) == nil)
         #expect(!session.isCurrent && rig.env.activities.allSnapshots().isEmpty)
+    }
+
+    @Test func liveActivityOnlyReopensItsOwnSessionAndKeepsThePause() async throws {
+        let rig = try await ready(recording: true)
+        let session = try self.session(rig)
+        let presentation = DirectionActivityPresentation()
+        presentation.present(session, train: rig.train)
+        session.recorder.start(.pilates, gps: false, at: rig.clock.now())
+        rig.clock.advance(by: .seconds(30))
+        session.recorder.pause(at: rig.clock.now())
+        #expect(presentation.minimize(session))
+        let id = UUID()
+        rig.train.recordingReturnID = { id }
+        let url = try #require(OutdoorActivityAttributes(id: id).returnURL)
+        let stale = try #require(OutdoorActivityAttributes(id: UUID()).returnURL)
+        let invalid = try #require(URL(string: url.absoluteString + "?resume=1"))
+        #expect(rig.train.handle(stale))
+        #expect(rig.train.handle(invalid))
+        #expect(presentation.minimized === session)
+        #expect(rig.train.handle(url))
+        #expect(presentation.recording === session && session.recorder.paused)
+        rig.train.releaseRows()
+        #expect(rig.train.recordingReturnID == nil)
     }
 
     @Test func externalStartReopensTheRecorderAndWipeReleasesIt() async throws {

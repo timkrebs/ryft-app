@@ -31,6 +31,7 @@ extension EnvironmentValues {
 }
 
 struct DirectionTodayWeek: View {
+    @Environment(\.directionFuelAccess) private var fuel
     @Environment(\.todayAgenda) private var agenda
     @Environment(\.todayActions) private var actions
     @Environment(\.directionOpen) private var open
@@ -56,8 +57,8 @@ struct DirectionTodayWeek: View {
             VStack(spacing: 0) {
                 layout {
                     if add { quick(.plus, "add_activity_tile", actions.log) }
-                    if let meal = actions.meal { quick(.bowl, "log_meal_tile", meal) }
-                    if let water = actions.water { quick(.drop, "fuel_quick_water", water) }
+                    if let meal = actions.meal { quick(.bowl, fuel?.readOnly == true ? "fuel_diary_search" : "log_meal_tile", meal) }
+                    if let water = actions.water { quick(.drop, fuel?.readOnly == true ? "fuel_home_water" : "fuel_quick_water", water) }
                     if let weight = actions.weight {
                         quick(.scale, "today_weight") { edit = weight }.disabled(weight.busy)
                     }

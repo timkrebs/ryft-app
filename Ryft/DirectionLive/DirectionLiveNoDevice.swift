@@ -48,7 +48,7 @@ struct DirectionLiveNoDevice {
         guard let date = DayFormat.date(from: day, calendar: calendar) else { return nil }
         for shift in [0, -1, 1] {
             let key = DayFormat.string(from: DayFormat.shift(date, days: shift, calendar: calendar), calendar: calendar)
-            guard let night = state.env.activities.manualSleep(onDay: key), !night.isTombstone else { continue }
+            guard let night = visibleNight(key) else { continue }
             let offset = SleepDialMath.tzOffset(for: night.wake, timeZone: timeZone)
             if SleepDialMath.pathDate(night.wake, tzOffsetSec: offset) == day { return (night.bed, night.wake) }
         }
@@ -105,7 +105,7 @@ struct DirectionLiveNoDevice {
     func noNightToday(_ today: TodayViewModel, day: String) -> DirectionNoNightDay? {
         guard isNoNight(today, day: day) else { return nil }
         let usesCheckIn = trackerCheckInEnabled && checkIn.ringDay == day
-        let enteredSleep = state.env.activities.manualSleep(onDay: day).map { Duration.seconds($0.wake.timeIntervalSince($0.bed)) }
+        let enteredSleep = visibleNight(day).map { Duration.seconds($0.wake.timeIntervalSince($0.bed)) }
         let score = usesCheckIn ? estimate(for: day)?.recoveryScore : nil
         var status = usesCheckIn ? checkInState : .unavailable
         if status == .due, !canOfferTrackerCheckIn { status = .unavailable }
@@ -155,21 +155,26 @@ struct DirectionLiveNoDevice {
         }
     }
 
+    private func visibleNight(_ key: String) -> ManualSleepSnapshot? {
+        guard let night = state.env.activities.manualSleep(onDay: key), !night.isTombstone else { return nil }
+        return night
+    }
+
     func makeSleep(day: Date) -> AddSleepModel {
         let env = state.env
         let key = DayFormat.string(from: day)
         let existing: (String) -> AddSleepModel.Night = { key in
-            if env.activities.manualSleep(onDay: key) != nil { return .added }
+            if self.visibleNight(key) != nil { return .added }
             let score = self.state.repository.latestScore(key)
             if score?.sleepActualMin != nil || self.state.repository.day(key)?.sleep(matching: score) != nil { return .recorded }
             return .none
         }
-        if let edited = env.activities.manualSleep(onDay: key) { return AddSleepModel(env: env, editing: edited, night: existing, onDeviceOnly: true) }
+        if let edited = visibleNight(key) { return AddSleepModel(env: env, editing: edited, night: existing, onDeviceOnly: true) }
         return AddSleepModel(env: env, day: day, night: existing, onDeviceOnly: true)
     }
 
     private func night(_ key: String, fallback: RecoveryCheckin?) -> DirectionNoDeviceReadings.Night? {
-        if let local = state.env.activities.manualSleep(onDay: key) {
+        if let local = visibleNight(key) {
             let quality = local.perceivedQuality.map { DirectionUnwiredNotice.localized($0, locale: locale) }
             return .init(minutes: Int(local.wake.timeIntervalSince(local.bed) / 60), bedtime: local.bed, wake: local.wake, quality: quality)
         }
@@ -293,7 +298,7 @@ struct DirectionLiveAddSleep: View {
     var body: some View {
         if isCurrent() {
             DirectionAddSleep(entry: entry, days: (weekday(model.bed), weekday(model.wake)),
-                              issue: issue ?? model.issues.first.map(AddSleepModel.message), onDevice: model.staysOnDevice, canSave: model.canSave) {
+                              issue: message, onDevice: model.staysOnDevice, canSave: model.canSave) {
                 guard isCurrent() else { return }
                 if Self.save(model, quality: quality, isCurrent: isCurrent) {
                     finish(true)
@@ -301,6 +306,14 @@ struct DirectionLiveAddSleep: View {
                     issue = DirectionUnwiredNotice.localized("live_sleep_save_failed", locale: locale)
                 }
             }
+        }
+    }
+
+    private var message: String? {
+        switch model.conflict {
+        case .deleting: DirectionUnwiredNotice.localized("live_sleep_deleting", locale: locale)
+        case .changed: DirectionUnwiredNotice.localized("live_sleep_changed", locale: locale)
+        case nil: issue ?? model.issues.first.map(AddSleepModel.message)
         }
     }
 

@@ -136,7 +136,14 @@ struct DirectionLiveFuelHost: View {
 
     @ViewBuilder private func water(_ model: Model) -> some View {
         let data = model.data(locale: locale)
-        if let amount = data.water, model.current, model.hydration.canLogFromDiary {
+        if model.canInspectWater {
+            FuelSheet(title: "fuel_home_water") {
+                if let water = data.water { FuelMetric(amount: water, water: true, visible: true, action: nil) }
+                Text("fuel_read_only_water", tableName: "Direction").directionText(.bodyM)
+                    .accessibilityIdentifier("fuel.water.readOnly")
+            }
+            .presentationDetents([.medium, .large])
+        } else if let amount = data.water, model.current, model.hydration.canLogFromDiary {
             let key = model.day
             let retry: (() -> Void)? = model.drinkFailure == nil ? nil : {
                 Task { await model.retryWater() }
@@ -164,7 +171,7 @@ struct DirectionLiveFuelHost: View {
             case .group(let slot):
                 let rows = model.entries(slot)
                 DirectionFuelMeals(slot: slot, day: date, rows: rows.map { Model.mealRow($0, locale: locale) },
-                                   savedAt: model.diary?.savedAt) {
+                                   savedAt: model.diary?.savedAt, readOnly: model.diary?.isReadOnly == true) {
                     model.openEditor(slot: slot, source: .search)
                 } edit: { id in
                     guard let row = rows.first(where: { $0.id == id }) else { return }
@@ -176,7 +183,8 @@ struct DirectionLiveFuelHost: View {
                 let quality = if case .quality = page { true } else { false }
                 DirectionFuelScores(quality: quality, day: date, values: model.scores(quality: quality, locale: locale), close: close)
             case .goals:
-                DirectionFuelGoals(fields: model.goalFields(locale: locale), failure: model.failure, busy: model.busy,
+                DirectionFuelGoals(fields: model.goalFields(locale: locale), readOnly: model.diary?.isReadOnly == true,
+                                   failure: model.failure, busy: model.busy,
                                    reload: model.conflict || (model.goals == nil && model.failure != nil),
                                    save: { values in Task { await model.saveGoals(values, locale: locale) } },
                                    retry: { model.page = nil; model.openGoals() }, close: close)
@@ -184,6 +192,7 @@ struct DirectionLiveFuelHost: View {
                 if let diary = model.diary {
                     let id = diary.pending?.clientRequestId
                     DirectionFuelPending(needsSave: diary.pendingNeedsResubmission, discardFailed: diary.discardFailed,
+                                         readOnly: diary.isReadOnly,
                                          locked: diary.pendingDispatched, busy: model.busy || diary.sendingPending || model.pendingRetry != nil,
                                          failure: model.failure, retry: { Task { await model.retryPending() } },
                                          discard: { if let id { model.discardPending(id) } }, close: close)

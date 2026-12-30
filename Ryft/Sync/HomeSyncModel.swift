@@ -15,6 +15,8 @@ final class HomeSyncModel {
     private var clockRevision = 0
     @ObservationIgnored private var foregroundBinding: AccountBinding?
     @ObservationIgnored private var foregroundCheck: Task<Void, Never>?
+    @ObservationIgnored private var foregroundAllowed = true
+    @ObservationIgnored private var foregroundRevision = 0
     @ObservationIgnored private var starvedRetries = 0
     @ObservationIgnored private var lastStarvedRetry: Date?
 
@@ -115,13 +117,29 @@ final class HomeSyncModel {
         return start.map { now.timeIntervalSince($0) >= SyncIndicatorState.scoringLimit } ?? false
     }
 
+    /// Record the scene transition synchronously, before scheduling any asynchronous foreground work.
+    func sceneBecameActive() {
+        foregroundAllowed = true
+    }
+
+    /// The foreground eligibility check may be waiting on HealthKit or a status read. Do not let that check
+    /// start a new home run after the scene has left. An admitted upload is still settled by windDown.
+    func sceneEnteredBackground() {
+        foregroundAllowed = false
+        foregroundRevision += 1
+        foregroundCheck?.cancel()
+        foregroundCheck = nil
+    }
+
     /// The scene became active (or bootstrap made the account eligible after it did, `checkedSince`: when its onboarding
     /// check began, whose status read this one may reuse). More than 5 minutes since the last sync, or none: the quiet
     /// `auto_foreground` sync. After the Health prompt, retry sooner while sleep or vitals are missing.
     /// A recent upload gets one status read and a home run if scoring is still pending.
     func enterForeground(eligible: Bool = true, checkedSince: Date? = nil) async {
+        guard foregroundAllowed else { return }
+        let revision = foregroundRevision
         await coordinator.enterForeground()
-        guard eligible, app.hasDataSource, !app.isDemo else { return }
+        guard foregroundAllowed, revision == foregroundRevision, eligible, app.hasDataSource, !app.isDemo else { return }
         if let foregroundCheck { return await foregroundCheck.value }
         guard active == nil else { return }
         let binding = AccountBinding(app.env)
@@ -133,13 +151,15 @@ final class HomeSyncModel {
             SyncLog.start(.foregroundCheck)
             let result = await checkForeground(binding: binding, started: checkedSince ?? now)
             SyncLog.end(.foregroundCheck, result)
+            guard !Task.isCancelled, foregroundAllowed, revision == foregroundRevision,
+                  generation == self.generation, binding.isCurrent(in: app.env) else { return }
             if result == .foregroundPendingRerun || result == .foregroundDue {
                 await sync(trigger: .autoForeground)
             }
         }
         foregroundCheck = check
         await check.value
-        if generation == self.generation { foregroundCheck = nil }
+        if generation == self.generation, revision == foregroundRevision { foregroundCheck = nil }
     }
 
     private func resetStarvedRetries() {
@@ -187,13 +207,16 @@ final class HomeSyncModel {
     }
 
     func resumeHeldSync() async {
-        guard active == nil, !(await coordinator.hasWork) else { return }
+        guard foregroundAllowed, active == nil else { return }
+        let revision = foregroundRevision
+        guard !(await coordinator.hasWork), foregroundAllowed, revision == foregroundRevision else { return }
         await sync(trigger: .autoForeground)
     }
 
     /// Pulls stop at the spinner cap. Button and foreground callers can wait for the full shared outcome.
     @discardableResult
     func sync(trigger: SyncTriggerSource) async -> AnalyticsSyncStatus? {
+        guard trigger != .autoForeground || foregroundAllowed else { return .skipped }
         let run = active ?? start(trigger)
         // After `start` read the state for `previous_state`. The quiet foreground sync spins for its run only.
         if trigger != .autoForeground { showSyncing() }
@@ -230,8 +253,13 @@ final class HomeSyncModel {
         let started = clock.uptime()
         let binding = AccountBinding(app.env)
         let generation = generation
+        let revision = foregroundRevision
         let spinner = Task<(Task<SyncCoordinator.Outcome, Never>?, Bool), Never> {
             let joining = await coordinator.hasWork
+            if trigger == .autoForeground {
+                let background = await coordinator.inBackground
+                guard foregroundAllowed, revision == foregroundRevision, !background else { return (nil, false) }
+            }
             guard binding.isCurrent(in: app.env), !Task.isCancelled else {
                 return (nil as Task<SyncCoordinator.Outcome, Never>?, false)
             }

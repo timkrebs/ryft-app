@@ -847,6 +847,40 @@
         }
       }
     },
+    "activity_local_delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aktivität wird von diesem iPhone gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This removes the activity from this iPhone."
+          }
+        }
+      }
+    },
+    "activity_local_save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT speichert diese Aktivität nur auf diesem iPhone. Sie zählt nicht zu deiner Belastung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT saves this activity only on this iPhone. It won’t count toward your strain."
+          }
+        }
+      }
+    },
     "activity_log_train" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9461,13 +9495,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · Verarbeitet. Empfangen %2$@"
+            "value" : "%1$@ · Verarbeitet. Empfangen %2$@ (%3$@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · Processed. Received %2$@"
+            "value" : "%1$@ · Processed. Received %2$@ (%3$@)"
           }
         }
       }
@@ -9495,13 +9529,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Die letzte Lieferung konnte nicht verwendet werden. Die nächste wird automatisch verarbeitet."
+            "value" : "%1$@ · Empfangen am %2$@. RYFT konnte diese Lieferung nicht verwenden. Die nächste wird automatisch verarbeitet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · The latest delivery couldn’t be used. The next one will be processed automatically."
+            "value" : "%1$@ · Received %2$@. RYFT couldn’t use this delivery. The next one will be processed automatically."
           }
         }
       }
@@ -9512,13 +9546,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Empfangen und gespeichert. Noch nicht für deine Scores verwendet."
+            "value" : "%1$@ · Empfangen am %2$@. Gespeichert und noch nicht für deine Scores verwendet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Received and saved. Not used for your scores yet."
+            "value" : "%1$@ · Received %2$@. Saved but not yet used for your scores."
           }
         }
       }
@@ -9546,13 +9580,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Empfangen. Wird verarbeitet …"
+            "value" : "%1$@ · Empfangen am %2$@. Wird verarbeitet …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Received. Processing…"
+            "value" : "%1$@ · Received %2$@. Processing…"
           }
         }
       }
@@ -9916,19 +9950,19 @@
       }
     },
     "direct_last_data" : {
-      "comment" : "Devices & sync, under a connected provider: the date and time the platform last received data from it.",
+      "comment" : "Garmin Connect. last_data_at is the platform storage timestamp. A watch sync does not guarantee another delivery.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzter Datenempfang: %@"
+            "value" : "Zuletzt in RYFT gespeichert am %@.\nWenn du deine Uhr mit Garmin Connect synchronisierst, erhält RYFT nicht immer neue Daten. Die Empfangszeit kann von der Messnacht abweichen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last data received %@"
+            "value" : "Last saved in RYFT on %@.\nSyncing your watch with Garmin Connect doesn’t always send new data to RYFT. The receipt date can differ from the night measured."
           }
         }
       }
@@ -14600,6 +14634,108 @@
         }
       }
     },
+    "fuel_read_only_both" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten und Wasser kannst du in dieser Beta noch nicht speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can search for foods and scan barcodes. You can’t log meals or water in this beta yet."
+          }
+        }
+      }
+    },
+    "fuel_read_only_meals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten kannst du in dieser Beta noch nicht speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can search for foods and scan barcodes. You can’t save meals in this beta yet."
+          }
+        }
+      }
+    },
+    "fuel_read_only_pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Entwurf bleibt auf diesem iPhone. Speichern ist in dieser Beta noch nicht möglich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your draft stays on this iPhone. Saving isn’t available in this beta yet."
+          }
+        }
+      }
+    },
+    "fuel_read_only_search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lebensmittel suchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search foods"
+          }
+        }
+      }
+    },
+    "fuel_read_only_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern pausiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving paused"
+          }
+        }
+      }
+    },
+    "fuel_read_only_water" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst deine Einträge ansehen. Wasser kannst du in dieser Beta noch nicht speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can view your entries. You can’t log water in this beta yet."
+          }
+        }
+      }
+    },
     "fuel_reload" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19099,6 +19235,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to RYFT"
+          }
+        }
+      }
+    },
+    "live_sleep_changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Eintrag hat sich geändert. Öffne die Nacht erneut, bevor du sie bearbeitest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry has changed. Reopen the night before editing it."
+          }
+        }
+      }
+    },
+    "live_sleep_deleting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Löschung steht noch aus. Sobald sie synchronisiert ist, kannst du diese Nacht erneut speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletion is pending. Once it syncs, you can save this night again."
           }
         }
       }
@@ -34631,6 +34801,23 @@
         }
       }
     },
+    "recording_active_time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active time"
+          }
+        }
+      }
+    },
     "recording_checkpoint_failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34678,6 +34865,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "I expressly agree to show my workout metrics on the Lock Screen and connected devices. Others may see them."
+          }
+        }
+      }
+    },
+    "recording_current_lap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktuelle Runde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current lap"
           }
         }
       }
@@ -34733,6 +34937,91 @@
         }
       }
     },
+    "recording_goal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time goal"
+          }
+        }
+      }
+    },
+    "recording_goal_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Timer läuft nach dem Ziel weiter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The timer keeps running after your goal."
+          }
+        }
+      }
+    },
+    "recording_goal_left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        }
+      }
+    },
+    "recording_goal_met" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel erreicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal reached"
+          }
+        }
+      }
+    },
+    "recording_goal_value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal: %@"
+          }
+        }
+      }
+    },
     "recording_interrupted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34746,6 +35035,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recording interrupted. Resume when ready."
+          }
+        }
+      }
+    },
+    "recording_lap_number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runde %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lap %@"
+          }
+        }
+      }
+    },
+    "recording_laps_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rundenzeiten siehst du nur hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lap times are only available here."
+          }
+        }
+      }
+    },
+    "recording_last_lap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Runde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last lap"
           }
         }
       }
@@ -34818,6 +35158,40 @@
         }
       }
     },
+    "recording_mark_lap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runde markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark lap"
+          }
+        }
+      }
+    },
+    "recording_measured_distance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemessene Strecke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measured distance"
+          }
+        }
+      }
+    },
     "recording_memory_only" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34831,6 +35205,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This workout will be lost if the app closes."
+          }
+        }
+      }
+    },
+    "recording_pauses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausenzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused time"
           }
         }
       }
@@ -35073,6 +35464,40 @@
         }
       }
     },
+    "recording_save_workout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save workout"
+          }
+        }
+      }
+    },
+    "recording_saved_device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone gespeichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this iPhone"
+          }
+        }
+      }
+    },
     "recording_searching" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35141,6 +35566,23 @@
         }
       }
     },
+    "recording_temporary_result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorübergehende Aufzeichnung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporary workout"
+          }
+        }
+      }
+    },
     "recording_too_fast" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35154,6 +35596,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Speed too high for this sport. Distance paused."
+          }
+        }
+      }
+    },
+    "recording_total_time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamtzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elapsed"
           }
         }
       }

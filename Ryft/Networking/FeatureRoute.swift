@@ -19,6 +19,20 @@ enum FeatureRoute: Sendable {
         return Self(path: path) ?? origin
     }
 
+    /// Search and barcode lookup use POST but do not store a meal. Preserve erasure and export.
+    static func storesFuel(method: String, path: String) -> Bool {
+        guard method == "POST" || method == "PUT" || method == "PATCH" else { return false }
+        let route = APIClient.route(path)
+        if route.hasPrefix("/v1/hydration/") { return true }
+        switch route {
+        case "/v1/nutrition/foods/search", "/v1/nutrition/foods/barcode": return false
+        default:
+            return route.hasPrefix("/v1/nutrition/meals") || route.hasPrefix("/v1/nutrition/foods/")
+                || route == "/v1/nutrition/goals"
+                || (route.hasPrefix("/v1/nutrition/recognition/") && route.hasSuffix("/confirm"))
+        }
+    }
+
     private struct ConsentChange: Decodable { let choice: AIConsentChoice }
 
     init?(path: String) {

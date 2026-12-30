@@ -15,6 +15,10 @@ extension DirectionLiveFuelModel {
         return day == NutritionDay.key(instant, timezone: scope.zone) && day == hydration.today
     }
 
+    var canInspectWater: Bool {
+        current && scope.hydration && waterToday && hydration.canReadFromDiary && env.fuelWritesPaused
+    }
+
     var canLogWater: Bool { current && waterToday && hydration.canLogFromDiary && drinkFailure == nil && !undoFailure }
 
     var canUndo: Bool {
@@ -35,7 +39,7 @@ extension DirectionLiveFuelModel {
             let template = DirectionUnwiredNotice.localized(key, locale: locale)
             return String(format: template, locale: locale, drink.amount)
         }
-        if hydration.canReadFromDiary && !hydration.canLogFromDiary {
+        if hydration.canReadFromDiary && !hydration.canLogFromDiary && !env.fuelWritesPaused {
             return DirectionUnwiredNotice.localized("fuel_live_water_consent", locale: locale)
         }
         return nil
@@ -88,7 +92,7 @@ extension DirectionLiveFuelModel {
             if !diary.diaryUnavailable {
                 result.search = { slot in self.openEditor(slot: slot, source: .search) }
                 result.barcode = { self.openEditor(slot: nil, source: .barcode) }
-                if diary.online {
+                if diary.online && !diary.isReadOnly {
                     result.manual = { self.openEditor(slot: nil, source: .manual) }
                     if env.flags.isOn(.nutritionRecognition), env.mealPhotoTransport != nil,
                        MealPhotoAvailability.allowsCapture(env: env, user: user) {
@@ -103,7 +107,7 @@ extension DirectionLiveFuelModel {
                         self.page = .group(slot)
                     }
                 }
-                result.goals = { self.openGoals() }
+                if !diary.isReadOnly { result.goals = { self.openGoals() } }
                 if dayReady, let daily = diary.daily {
                     if daily.qualityScore != nil { result.quality = { self.open(.quality) } }
                     if daily.nutritionScore != nil { result.score = { self.open(.score) } }
@@ -113,8 +117,8 @@ extension DirectionLiveFuelModel {
         }
         result.refresh = { await self.refresh() }
         if diary != nil || !hydration.canReadFromDiary { result.retry = { Task { await self.refresh() } } }
+        if canLogWater || canInspectWater { result.water = { self.open(.water) } }
         if canLogWater {
-            result.water = { self.open(.water) }
             result.glass = { self.log(250, on: key) }
         }
         if let id = drink?.id, canUndo { result.undo = { self.undoDrink(id) } }
@@ -144,8 +148,10 @@ extension DirectionLiveFuelModel {
         failure = nil
         switch request {
         case .manual, .scan, .barcode, .search: openEditor(slot: nil, source: request)
-        case .entry: entryRequest = UUID()
-        case .water: waterPresented = canLogWater
+        case .entry:
+            if diary?.isReadOnly == true { openEditor(slot: nil, source: .search) }
+            else { entryRequest = UUID() }
+        case .water: waterPresented = canLogWater || canInspectWater
         case .balance: balanceRequest = UUID()
         case .quality, .score:
             guard dayReady else { return }
@@ -155,8 +161,9 @@ extension DirectionLiveFuelModel {
 
     func openEditor(slot: FuelSlot?, source: FuelEntryPoint, meal: NutritionMeal? = nil) {
         guard current, !busy, editor == nil, let diary, diary.hasCurrentAccount, !diary.diaryUnavailable else { return }
+        if diary.isReadOnly && (source == .manual || source == .scan) { return }
         guard meal == nil || (diary.online && !diary.dailyIsStale && dayReady) else { return }
-        if pending, meal == nil {
+        if pending, meal == nil, !diary.isReadOnly {
             page = .pending
             return
         }
@@ -185,7 +192,7 @@ extension DirectionLiveFuelModel {
             if !diary.discardFailed { page = nil }
             return
         }
-        guard let draft = diary.pending else { return }
+        guard !diary.isReadOnly, let draft = diary.pending else { return }
         guard pendingRetry.map({ $0 <= .now }) ?? true else { return }
         busy = true
         defer { busy = false }
@@ -214,7 +221,7 @@ extension DirectionLiveFuelModel {
     }
 
     func openGoals() {
-        guard current, !covered, let diary else { return }
+        guard current, !covered, let diary, !diary.isReadOnly else { return }
         let id = UUID()
         goalReadID = id
         goals = nil

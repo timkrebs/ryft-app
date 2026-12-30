@@ -76,6 +76,7 @@ final class DirectConnectionsModel {
     private var wearUnavailableProviders: Set<String> = []
     @ObservationIgnored private var feedbackGeneration = UUID()
     @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var activeRead: UUID?
     @ObservationIgnored private var activeBrowser: DirectConnectionBrowser?
 
     init(directionWear: Bool = false) {
@@ -119,6 +120,7 @@ final class DirectConnectionsModel {
     func setAccount(_ value: String?) {
         guard account != value else { return }
         generation = UUID()
+        activeRead = nil
         account = value
         current = nil
         loading = false
@@ -138,18 +140,26 @@ final class DirectConnectionsModel {
         feedbackGeneration = UUID()
     }
 
-    func refresh(_ api: any DirectConnectionsAPI) async {
-        guard account != nil, !loading, activeProvider == nil, !wearRouteNotServed else { return }
-        let scope = generation
+    /// SwiftUI can start a replacement task before the cancelled read has returned.
+    /// Only the latest read may publish a result or end its loading state.
+    func refresh(_ api: any DirectConnectionsAPI, replacing: Bool = false) async {
+        guard !Task.isCancelled, account != nil, replacing || !loading, activeProvider == nil, !wearRouteNotServed else { return }
+        let read = UUID()
+        activeRead = read
         loading = true
         loadFailure = nil
-        defer { if generation == scope { loading = false } }
+        defer {
+            if activeRead == read {
+                activeRead = nil
+                loading = false
+            }
+        }
         do {
             let response = try await api.directConnections()
             try Task.checkCancellation()
-            if generation == scope { current = response.preservingDeliveries(from: current) }
+            if activeRead == read { current = response.preservingDeliveries(from: current) }
         } catch {
-            guard generation == scope, !error.isCancellation, !directionWear || !Task.isCancelled else { return }
+            guard activeRead == read, !error.isCancellation, !Task.isCancelled else { return }
             if directionWear, (error as? APIError)?.status == 404 {
                 current = nil
                 wearRouteNotServed = true
@@ -160,27 +170,36 @@ final class DirectConnectionsModel {
     }
 
     func link(_ provider: String, api: any DirectConnectionsAPI, browser: DirectConnectionBrowser, now: @escaping () -> Date,
-              isCurrent: () -> Bool = { true }) async {
-        guard isCurrent(), account != nil, !loading, activeProvider == nil, providers.first(where: { $0.id == provider })?.canConnect == true else { return }
+              isCurrent: @escaping @MainActor @Sendable () -> Bool = { true }) async {
+        guard !Task.isCancelled, isCurrent(), account != nil, !loading, activeProvider == nil,
+              providers.first(where: { $0.id == provider })?.canConnect == true else { return }
         let scope = generation
         activeProvider = provider
         activeBrowser = browser
         clearActionFeedback()
+        let beforeAttempt: @Sendable () async throws -> Void = { @MainActor in
+            try self.check(scope)
+            guard self.activeProvider == provider, isCurrent() else { throw CancellationError() }
+        }
         do {
-            let start = try await api.startDirectConnection(provider)
+            let start = try await APIClient.$connectionCheck.withValue(beforeAttempt) {
+                try await api.startDirectConnection(provider)
+            }
             try check(scope)
             guard isCurrent() else { throw CancellationError() }
             let callback = try await browser.authorize(DirectConnectionLink.authorizeURL(start, now: now()))
             try check(scope)
             guard isCurrent() else { throw CancellationError() }
             let ticket = try DirectConnectionLink.ticket(from: callback, provider: provider)
-            let result = try await api.confirmDirectConnection(provider, ticket: ticket)
+            let result = try await APIClient.$connectionCheck.withValue(beforeAttempt) {
+                try await api.confirmDirectConnection(provider, ticket: ticket)
+            }
             try check(scope)
             guard isCurrent() else { throw CancellationError() }
             guard result.provider == provider, result.status == "connected" else { throw DirectConnectionFailure.invalidResponse }
             apply(result, to: provider)
         } catch {
-            if generation == scope, !error.isCancellation {
+            if generation == scope, isCurrent(), !Task.isCancelled, !error.isCancellation {
                 if directionWear, let apiError = error as? APIError, apiError.status == 404 {
                     if apiError.code == .unknownProvider {
                         wearUnavailableProviders.insert(provider)

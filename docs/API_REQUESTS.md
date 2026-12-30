@@ -3,6 +3,19 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Diary and water write availability (open, 2026-12-29)
+
+Please document how the app can distinguish read access, a missing grant and a
+policy that omits a purpose, separately for the food diary and hydration. Include
+account switch, withdrawal, cached config, and an example where only one purpose
+is supported. Reads, erasure and export retain their own rules. A rollout flag
+alone cannot authorize a write. See the [pilot handoff](work/2026-12-29-platform-pilot-handoff/README.md).
+
+The app vetoes both writes for the known 2026-12-17 policy or grant. Other
+versions retain existing checks and server enforcement. Replace this temporary
+veto with the documented account-specific decision and fixture tests once
+published. Recheck before enabling either purpose independently.
+
 ## Activity summaries (open, 2026-12-28)
 
 For the [recording review](work/2026-12-28-activity-recording/README.md), please

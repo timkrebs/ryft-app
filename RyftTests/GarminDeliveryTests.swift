@@ -66,12 +66,37 @@ struct GarminDeliveryTests {
         }
     }
 
+    @Test(arguments: ["en_US", "de_US"])
+    func olderSuccessAndNewerReceiptsKeepTheirOwnTimes(language: String) throws {
+        let locale = Locale(identifier: language)
+        let connection = try read(fixture)
+        let first = try #require(connection.lastDataAt)
+        let later = first.addingTimeInterval(14 * 3600)
+        let morning = DirectionDetailFormat.sourceStamp(first, locale: locale)
+        let evening = DirectionDetailFormat.sourceStamp(later, locale: locale)
+        try #require(morning != evening)
+        for state in [DeliveryState.pending, .processing, .failed, .held] {
+            let info = ConnectionDeliveries(state: "known", kinds: [.init(kind: "hrv", state: state, at: later),
+                                                                   .init(kind: "sleep", state: .applied, at: first)], lastAppliedAt: first)
+            let lines = DirectionLiveDirectConnection.deliveryNotes(info, connection: connection, locale: locale, now: later)
+            try #require(lines.count == 3)
+            #expect(lines[0].contains(evening) && !lines[0].contains(morning))
+            #expect(lines[1].contains(morning) && !lines[1].contains(evening))
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = locale
+            formatter.unitsStyle = .abbreviated
+            #expect(lines[2].contains(formatter.localizedString(for: first, relativeTo: later)))
+        }
+    }
+
     @Test func unknownKindsAndStates() throws {
         let row = try read(fixture.replacingOccurrences(of: "applied\"", with: "queued\"")
             .replacingOccurrences(of: "\"kind\": \"sleep\"", with: "\"kind\": \"future\""))
         #expect(row.deliveries?.kinds.first?.state == .pending)
         let lines = try notes(row)
         #expect(lines.count == 2 && lines[0].contains("Processing"))
+        let receipt = try #require(row.deliveries?.kinds.first?.at)
+        #expect(lines[0].contains(DirectionDetailFormat.sourceStamp(receipt, locale: Locale(identifier: "en"))))
     }
 
     @Test func failedAfterEarlierSuccessAndHeld() throws {

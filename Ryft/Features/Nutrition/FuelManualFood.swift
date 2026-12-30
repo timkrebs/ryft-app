@@ -39,7 +39,8 @@ struct FuelManualFood: View {
     @State private var failure: String?
 
     var body: some View {
-        FuelLabelForm(entry: $entry, busy: busy, failure: failure, close: close) {
+        FuelLabelForm(entry: $entry, busy: busy, readOnly: model.isReadOnly,
+                      failure: model.isReadOnly ? NutritionInputError.diaryReadOnly.localizedDescription : failure, close: close) {
             Task { await save() }
         }
     }
@@ -51,7 +52,7 @@ struct FuelManualFood: View {
         failure = nil
         defer { busy = false }
         do {
-            try model.needsCurrentAccount()
+            try model.requireMealWrite()
             guard model.online else { throw NutritionInputError.offline }
             let food = try await api.createNutritionFood(request)
             try model.needsCurrentAccount()
@@ -72,6 +73,7 @@ struct FuelManualFood: View {
 struct FuelLabelForm: View {
     @Binding var entry: FuelLabelEntry
     let busy: Bool
+    var readOnly = false
     let failure: String?
     let close: () -> Void
     let save: () -> Void
@@ -163,7 +165,7 @@ struct FuelLabelForm: View {
                 focus = nil
                 save()
             }
-            .disabled(entry.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || entry.values(locale: locale) == nil)
+            .disabled(readOnly || entry.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || entry.values(locale: locale) == nil)
             .accessibilityIdentifier("fuel.label.save")
         }
     }

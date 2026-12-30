@@ -65,6 +65,7 @@ struct FuelShelfView: View {
 
     let recent: [NutritionFoodMatch]
     let known: [NutritionFoodMatch]
+    var selectedIDs: Set<UUID> = []
     let open: (NutritionFoodMatch) -> Void
     let add: (NutritionFoodMatch) -> Void
 
@@ -166,22 +167,16 @@ struct FuelShelfView: View {
     private func row(_ food: NutritionFoodMatch) -> some View {
         let portion = food.describedSelection?.summary(locale: locale) ?? ""
         let summary = [food.productDescription(), portion].filter { !$0.isEmpty }.joined(separator: " · ")
-        let fast = section == .recent && food.lastUsedPortion != nil
+        let fast = food.quickSelection != nil
         return HStack(spacing: 8) {
             Button { open(food) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: food.name).directionText(.bodyMStrong)
-                    if !summary.isEmpty { Text(verbatim: summary).directionText(.captionMedium) }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                .contentShape(Rectangle())
+                FuelProductLabel(food: food, selected: selectedIDs.contains(food.id))
             }
             Button { fast ? add(food) : open(food) } label: {
                 Image(systemName: fast ? "plus" : "chevron.right").font(.body.weight(.semibold))
                     .frame(width: 44, height: 44).background(DirectionColor.cloud, in: Circle())
             }
-            .accessibilityLabel(fast ? Text("Add last amount") : Text("Check amount"))
+            .accessibilityLabel(fast ? Text("Add \(food.name)") : Text("Check amount"))
             .accessibilityValue(Text(verbatim: [food.name, summary].joined(separator: " ")))
             .accessibilityIdentifier("fuel.shelf.add.\(food.id)")
         }.padding(.vertical, 8)
