@@ -512,3 +512,23 @@ actor FeatureFlags {
         }
     }
 }
+
+extension FeatureFlagProvider {
+    /// Require both server grants for this account, even with local switches set. A fresh evaluation
+    /// gates a new subscription. Expiry alone cannot cut off an ongoing walk between config fetches.
+    func permitsRecordingGPS(_ sport: Sport, account: String, startingAt: Date?) -> Bool {
+        let key: FeatureFlag
+        switch sport {
+        case .walking: key = .activitiesGPSWalking
+        case .running: key = .activitiesGPSRunning
+        default: return false
+        }
+        guard !account.isEmpty, remoteValue(.activitiesRecording) == true, remoteValue(key) == true,
+              newest(.activitiesRecording), newest(key), isOn(.activitiesRecording), isOn(key) else { return false }
+        if let store = self as? FlagStore {
+            guard !store.demo, store.account == account else { return false }
+            if let startingAt, store.isStale(at: startingAt) { return false }
+        }
+        return true
+    }
+}

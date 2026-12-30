@@ -165,7 +165,10 @@ resolve these cross-cutting questions in the platform contract with examples.
    retries and deletes when availability or consent changes.
    For B4/C1, document a separate GPS grant per sport, its expiry and
    revocation. Include a timer-only configuration and a walking/running
-   pilot. Until then the app treats recording access as timer-only.
+   pilot. The internal app pilot uses the existing config dictionary with
+   `activities.recording` and either `activities.gps.walking` or
+   `activities.gps.running`. Confirm these names, migration for older
+   clients and an allow-list-only policy before expanding access.
    Include a measurement gap in the example responses. Keep partial
    distance distinguishable after a read and exclude whole-session average
    rates for such rows. Do not silently upload earlier device-only rows.

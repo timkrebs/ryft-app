@@ -43,7 +43,8 @@ struct FlagStoreTests {
 
     @Test func pilotFlagsStayWithTheirAccountAndHonorARollbackBeforeTheNextScreen() {
         let flags = FlagStore(store: store, defaults: defaults, account: "pilot", readsLocal: false)
-        let keys: [FeatureFlag] = [.nutritionDiaryEnabled, .hydrationEnabled, .activitiesManual, .activitiesRecording]
+        let keys: [FeatureFlag] = [.nutritionDiaryEnabled, .hydrationEnabled, .activitiesManual, .activitiesRecording,
+                                   .activitiesGPSWalking, .activitiesGPSRunning]
         let now = TestClock().now()
         let enabled = RemoteConfig(flags: Dictionary(uniqueKeysWithValues: keys.map { ($0.rawValue, true) }),
                                    evaluatedAt: now, ttlSec: 60)
@@ -59,6 +60,34 @@ struct FlagStoreTests {
         #expect(keys.allSatisfy { !flags.newest($0) })
         flags.applyPending()
         #expect(keys.allSatisfy { !flags.isOn($0) })
+    }
+
+    @Test func gpsRequiresBothRemoteKeysForTheCurrentAccountAndFreshStarts() {
+        let flags = FlagStore(store: store, defaults: defaults, account: "pilot")
+        let now = TestClock().now()
+        func walking(_ at: Date?) -> Bool { flags.permitsRecordingGPS(.walking, account: "pilot", startingAt: at) }
+        flags.setOverride(.activitiesRecording, true)
+        flags.setOverride(.activitiesGPSWalking, true)
+        #expect(!walking(now))
+        flags.apply(.init(flags: ["activities.gps.walking": true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        #expect(!walking(now))
+        flags.clearOverrides()
+        let both = RemoteConfig(flags: ["activities.recording": true, "activities.gps.walking": true], evaluatedAt: now, ttlSec: 60)
+        flags.apply(both, fetchedAt: now)
+        flags.applyPending()
+        #expect(walking(now))
+        #expect(!walking(now.addingTimeInterval(60)))
+        #expect(walking(nil))
+        #expect(!flags.permitsRecordingGPS(.walking, account: "other", startingAt: now))
+        #expect(!flags.permitsRecordingGPS(.running, account: "pilot", startingAt: now))
+        let cached = FlagStore(store: store, defaults: defaults, account: "pilot", readsLocal: false)
+        #expect(cached.permitsRecordingGPS(.walking, account: "pilot", startingAt: now))
+        flags.apply(.init(flags: ["activities.recording": true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        #expect(!walking(now))
+        #expect(!walking(nil))
+        flags.setDemo(true)
+        flags.apply(both, fetchedAt: now)
+        #expect(!walking(now))
     }
 
     @Test func pilotAuthorizationBelongsToTheAccountWhoseFlagsWereEvaluated() {
@@ -77,7 +106,8 @@ struct FlagStoreTests {
         let flags = FlagStore(store: store, defaults: defaults)
         let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled, .appGlass, .designRyft, .designDirection,
                                      .todayRecommendation, .coachEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
-                                     .activitiesRecording, .activityLiveHR, .activitiesManual, .trainImport, .connectGarmin, .connectSuunto, .ageEnabled]
+                                     .activitiesRecording, .activitiesGPSWalking, .activitiesGPSRunning,
+                                     .activityLiveHR, .activitiesManual, .trainImport, .connectGarmin, .connectSuunto, .ageEnabled]
         #expect(Set(FeatureFlag.allCases.filter { !$0.compiledDefault }) == off)
         for flag in FeatureFlag.allCases {
             #expect(flags.isOn(flag) == (flag == .designDirection || flag.compiledDefault))

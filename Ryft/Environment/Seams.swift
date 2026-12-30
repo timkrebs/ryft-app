@@ -222,8 +222,10 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case todayMyDay = "today.my_day"
     /// Add activity, Add sleep, edit and delete.
     case activitiesManual = "activities.manual"
-    /// Reserved for GPS activity recording.
+    /// Timer access. Location additionally requires the corresponding sport grant.
     case activitiesRecording = "activities.recording"
+    case activitiesGPSWalking = "activities.gps.walking"
+    case activitiesGPSRunning = "activities.gps.running"
     /// Reserved for Bluetooth heart-rate sensors.
     case activityLiveHR = "activity.live_hr"
     /// CSV import. When disabled, saved imports wait on the device.
@@ -269,7 +271,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
              .recoveryCheckin:
             return true
         case .todayRecommendation, .coachEnabled, .nutritionEnabled, .nutritionRecognition, .plusEnabled,
-             .nutritionDiaryEnabled, .hydrationEnabled, .activitiesRecording, .activityLiveHR, .activitiesManual,
+             .nutritionDiaryEnabled, .hydrationEnabled, .activitiesRecording, .activitiesGPSWalking, .activitiesGPSRunning,
+             .activityLiveHR, .activitiesManual,
              .trainImport, .appGlass, .pushEnabled, .designRyft, .designDirection, .connectGarmin, .connectSuunto, .ageEnabled:
             return false
         }
