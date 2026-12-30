@@ -678,6 +678,27 @@ struct DirectionLiveDirectConnectionTests {
         }
     }
 
+    @Test func aPreviousAuthorizationCannotResumeAfterWithdrawalAndReopening() async throws {
+        let entry = try await Self.entry()
+        try await Self.run(entry) { window in
+            try await window.wait("the offer") { Self.node(".primary", in: window)?.isEnabled == true }
+            try #require(Self.node(".primary", in: window)?.activate() == true)
+            try await Self.checkDataCard(in: window)
+            try await Self.continueFromCard(in: window)
+            try await window.wait("the browser") { entry.browser.isOpen }
+            let env = entry.rig.env
+            let revision = env.consent.withdrawalRevision
+            env.consent.withdrawalUnresolved(since: entry.rig.clock.now())
+            env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+            try #require(env.consent.withdrawalRevision != revision)
+            entry.browser.answer(try Self.callback())
+            try await window.wait("the request has ended") {
+                !entry.api.confirmations.isEmpty || Self.node(".primary", in: window)?.isEnabled == true
+            }
+            #expect(entry.api.confirmations.isEmpty && entry.api.connections.isEmpty)
+        }
+    }
+
     @Test("Cancelling the provider's page leaves the account as it was, with no error and no confirmation")
     func cancelledAuthorization() async throws {
         let entry = try await Self.entry()

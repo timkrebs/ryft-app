@@ -135,6 +135,47 @@ struct DirectConnectionsTests {
         #expect(model.current == nil && model.providers.isEmpty)
     }
 
+    @Test func aCancelledStatusReadCannotSwallowItsReplacement() async throws {
+        let model = DirectConnectionsModel(directionWear: true)
+        model.setAccount("athlete")
+        let slow = DirectConnectionTestAPI(response: .init(connections: [], available: [], providers: []))
+        let hold = RequestHold()
+        defer { hold.release() }
+        slow.listHold = hold
+        let outgoing = Task { await model.refresh(slow) }
+        try #require(await eventually { hold.waiting == 1 })
+        outgoing.cancel()
+        await model.refresh(DirectConnectionTestAPI(response: available()), replacing: true)
+        hold.release()
+        await outgoing.value
+        #expect(!model.loading && model.loadFailure == nil)
+        #expect(model.providers.first?.id == "garmin")
+    }
+
+    @Test func lateMissingRouteCannotHideTheNewStatusOrEndItsSpinner() async throws {
+        let model = DirectConnectionsModel(directionWear: true)
+        model.setAccount("athlete")
+        let old = DirectConnectionTestAPI(response: available())
+        let fresh = DirectConnectionTestAPI(response: available())
+        let first = RequestHold()
+        let next = RequestHold()
+        defer { first.release(); next.release() }
+        old.listHold = first
+        fresh.listHold = next
+        old.listError = APIError.http(404, "")
+        let earlier = Task { await model.refresh(old) }
+        try #require(await eventually { first.waiting == 1 })
+        let later = Task { await model.refresh(fresh, replacing: true) }
+        try #require(await eventually { next.waiting == 1 })
+        first.release()
+        await earlier.value
+        #expect(model.loading && model.loadFailure == nil)
+        #expect(model.canDiscoverForWear("garmin", account: "athlete"))
+        next.release()
+        await later.value
+        #expect(!model.loading && model.providers.first?.id == "garmin")
+    }
+
     @Test func retainingStatusOnTemporaryFailureNeverCrossesAccounts() async {
         let api = DirectConnectionTestAPI(response: available())
         let model = DirectConnectionsModel()
@@ -166,6 +207,7 @@ struct DirectConnectionsTests {
 }
 
 final class DirectConnectionTestAPI: DirectConnectionsAPI {
+    var listHold: RequestHold?
     var response: DirectConnectionsResponse
     var listError: Error?
     let now: Date
@@ -180,6 +222,7 @@ final class DirectConnectionTestAPI: DirectConnectionsAPI {
     }
 
     func directConnections() async throws -> DirectConnectionsResponse {
+        await listHold?.wait()
         if let listError { throw listError }
         return response
     }
@@ -206,7 +249,7 @@ final class DirectConnectionTestAPI: DirectConnectionsAPI {
 }
 
 @MainActor
-private final class DirectConnectionTestBrowser: DirectConnectionBrowser {
+final class DirectConnectionTestBrowser: DirectConnectionBrowser {
     var callback: URL?
     var onStart: (() -> Void)?
     var cancelled = false

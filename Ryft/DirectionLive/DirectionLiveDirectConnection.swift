@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// A later agreement must never authorize a provider flow opened under a previous one.
+struct DirectConnectionConsent: Equatable {
+    private let withdrawal: Int
+    private let policy: String?
+    private let grant: Consent?
+
+    @MainActor init(_ env: AppEnvironment) {
+        withdrawal = env.consent.withdrawalRevision
+        policy = env.consent.latestPolicyVersion
+        grant = env.confirmedConsent()
+    }
+}
+
 /// Devices & sync's Garmin entry for an account that is already set up. It uses the connector, the rollout flag and the
 /// server's offer exactly as first run's Wear step does (`DirectionLiveDirectTracker`), and adds what a connection that
 /// exists needs: its status, Reconnect, and Disconnect.
@@ -74,8 +87,8 @@ struct DirectionLiveDirectConnection: View {
         DirectionDirectConnectionRows(.init(copy: .garmin, summary: Self.summary(facts, locale: locale),
                                             connect: { await link() }, refresh: { await load() }, disconnect: { await unlink() }))
             // Opening the page, coming back to the app and coming back online each read the status once.
-            .task(id: StatusRead(active: reads, source: syncSource)) {
-                if reads { await load() }
+            .task(id: StatusRead(active: reads, account: account, source: syncSource)) {
+                if reads { await load(replacing: true) }
             }
             // Another account under the same page: its predecessor's answer and any open authorization go at once.
             .onChange(of: account) { _, account in model.setAccount(account) }
@@ -83,28 +96,31 @@ struct DirectionLiveDirectConnection: View {
 
     private struct StatusRead: Equatable {
         let active: Bool
+        let account: String?
         let source: SyncSource?
     }
 
-    private func load() async {
+    private func load(replacing: Bool = false) async {
         let owner = AccountBinding(env)
         guard canDiscover, let connector else { return }
         try? await env.auth.withBoundAccount(owner) {
             guard owner.isCurrent(in: env), canDiscover else { return }
             model.setAccount(owner.account)
-            await model.refresh(connector)
+            await model.refresh(connector, replacing: replacing)
         }
     }
 
     private func link() async {
         let owner = AccountBinding(env)
         guard canLink, let connector else { return }
+        let consent = DirectConnectionConsent(env)
         let session: any DirectConnectionBrowser = browser?() ?? DirectConnectionWebSession()
         try? await env.auth.withBoundAccount(owner) {
-            guard owner.isCurrent(in: env), canLink else { return }
+            guard owner.isCurrent(in: env), canLink, consent == DirectConnectionConsent(env) else { return }
             // Checked again before the server confirms: the rollout, consent and the account can change behind the browser.
             await model.link(Self.provider, api: connector, browser: session, now: { env.clock.now() },
-                             isCurrent: { owner.isCurrent(in: env) && enabled && canManage && shareGate() == nil })
+                             isCurrent: { owner.isCurrent(in: env) && enabled && canManage && shareGate() == nil
+                                 && consent == DirectConnectionConsent(env) })
         }
     }
 

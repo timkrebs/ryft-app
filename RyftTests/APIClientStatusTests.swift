@@ -762,6 +762,51 @@ struct APIClientStatusTests {
         #expect(await status.failures.map(\.code) == ["other"])
     }
 
+    @MainActor
+    @Test(arguments: [false, true])
+    func providerAuthorizationStopsBeforeRetryWhenSharingCloses(confirm: Bool) async throws {
+        let model = DirectConnectionsModel(directionWear: true)
+        model.setAccount("athlete")
+        let offer = DirectConnectionOffer(provider: "garmin", provides: ["sleep"], history: "none", accepting: true)
+        await model.refresh(DirectConnectionTestAPI(response: .init(connections: [], available: [offer], providers: [])))
+        let browser = DirectConnectionTestBrowser()
+        let ticket = String(repeating: "a1", count: 16)
+        browser.callback = URL(string: "ryft://connect/garmin?status=ok&ticket=\(ticket)")
+        let env = AppEnvironment.test()
+        env.connectivityMonitor.update(true)
+        let transport = client(sleep: { _ in await MainActor.run { env.connectivityMonitor.update(false) } }, status: APIStatus())
+        let start = #"{"authorize_url":"https://partner.example/auth","expires_at":"2026-11-24T17:00:00Z"}"#
+        var replies: [StubURLProtocol.Reply] = confirm ? [.init(status: 200, body: Data(start.utf8))] : []
+        replies += [.init(status: 503), .init(status: 400)]
+        StubURLProtocol.script(replies)
+        await model.link("garmin", api: transport, browser: browser, now: { .distantPast },
+                         isCurrent: { env.connectivity.isOnline })
+        #expect(StubURLProtocol.requests.compactMap { $0.url?.lastPathComponent } == (confirm ? ["start", "confirm"] : ["start"]))
+        #expect(model.activeProvider == nil && model.actionFailure == nil)
+    }
+
+    @MainActor
+    @Test func providerStartCannotOutliveItsAccountWhileWaitingForCredentials() async throws {
+        let model = DirectConnectionsModel(directionWear: true)
+        model.setAccount("first")
+        let offer = DirectConnectionOffer(provider: "garmin", provides: ["sleep"], history: "none", accepting: true)
+        await model.refresh(DirectConnectionTestAPI(response: .init(connections: [], available: [offer], providers: [])))
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let api = client(credentials: credentials, status: APIStatus())
+        StubURLProtocol.script([.init(status: 400)])
+        let start = Task {
+            await model.link("garmin", api: api, browser: DirectConnectionTestBrowser(), now: { .distantPast })
+        }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        model.setAccount("second")
+        model.setAccount("first")
+        credentials.hold.release()
+        await start.value
+        #expect(StubURLProtocol.requests.isEmpty)
+        #expect(model.current == nil && model.activeProvider == nil && model.actionFailure == nil)
+    }
+
     @Test func directConnectionsUseAuthenticatedRoutesAndKeepDisconnectOpen() async throws {
         let catalog = #"{"connections":[],"available":[],"providers":[{"provider":"garmin","availability":"partner_onboarding"}]}"#
         let start = #"{"authorize_url":"https://partner.example/auth","expires_at":"2026-11-24T17:00:00Z"}"#
