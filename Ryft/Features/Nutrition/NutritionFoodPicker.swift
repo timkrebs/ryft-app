@@ -67,6 +67,7 @@ struct NutritionFoodPicker: View {
     private let scanSaved: (() -> Void)?
     private let searchMemory: FuelSearchMemory?
     @State private var didPresent = false
+    @State private var scanFeedback = 0
     @State private var cameraCode: String?
     @State private var barcodeMode = false
     @State private var copying = false
@@ -239,6 +240,7 @@ struct NutritionFoodPicker: View {
         }, search: focusPhotoSearch, cancel: {
             if opensScanner && !editing && query.isEmpty && barcode.isEmpty { onBack() }
         }))
+        .sensoryFeedback(.success, trigger: scanFeedback)
         .task(id: model.offlineFoodScope) {
             offlineOwner = model.offlineFoodScope
             offlineRows = model.offlineDiaryFoods()
@@ -301,6 +303,10 @@ struct NutritionFoodPicker: View {
         let route = FoodRoute(food: food, inputMethod: "manual_search", entryPoint: .quickAddButton, editingID: item.id)
         quickAddition = QuickAddition(itemID: item.id, route: route)
         quickAddFeedback += 1
+    }
+
+    private func barcodeChoice(_ result: NutritionBarcodeResult) -> FuelBarcodeChoice {
+        FuelBarcodeChoice(result: result, selected: Set(items.compactMap(\.selection.foodId)))
     }
 
     private func receiveCode(_ value: String) {
@@ -517,7 +523,17 @@ struct NutritionFoodPicker: View {
             if resultFor != lookup {
                 ProgressView().accessibilityLabel(Text("Searching foods"))
             } else {
-                if !matches.isEmpty {
+                if direction, searchesBarcode, let barcodeResult, failure == nil {
+                    FuelBarcodeMatches(choice: barcodeChoice(barcodeResult), open: { food in
+                        guard canAdd, model.hasCurrentAccount else { return }
+                        editing = false
+                        open(food, lookup: lookup)
+                    }, search: focusPhotoSearch, rescan: {
+                        editing = false
+                        barcodeMode = true
+                        scanner = true
+                    }, canAdd: canAdd)
+                } else if !matches.isEmpty {
                     GroupedCard(footer: barcodeFooter) {
                         ForEach(matches) { food in resultRow(food, lookup: lookup).id(food.id) }
                         if nextOffset != nil && failure == nil {
@@ -527,15 +543,7 @@ struct NutritionFoodPicker: View {
                         }
                     }
                 } else if failure == nil {
-                    if direction && searchesBarcode {
-                        Text("fuel_diary_missing", tableName: "Direction").directionText(.bodyM)
-                        Button("Search by name") { focusPhotoSearch() }
-                            .directionText(.bodyMStrong).frame(minHeight: 44)
-                            .accessibilityIdentifier("fuel.barcode.name")
-                        Text("The barcode isn’t saved with this private food.").directionText(.captionMedium)
-                    } else {
-                        GroupFooter(Text("No matches"))
-                    }
+                    GroupFooter(Text("No matches"))
                 }
                 if let failure {
                     InlineMessage(message: failure, systemImage: "exclamationmark.circle", retry: {
@@ -746,7 +754,8 @@ struct NutritionFoodPicker: View {
                 count = result.matches.count
                 if direction, cameraCode == code, !scanner, !Task.isCancelled {
                     cameraCode = nil
-                    if count == 1, !result.conflicted, !result.truncated, let hit = result.matches.first {
+                    if count > 0 { scanFeedback += 1 }
+                    if canAdd, let hit = barcodeChoice(result).single {
                         open(hit, lookup: requested)
                     }
                 }
