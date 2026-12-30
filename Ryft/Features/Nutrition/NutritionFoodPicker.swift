@@ -1040,6 +1040,12 @@ struct NutritionFoodDetailView: View {
             }
             if let portion { multiplierChips(for: portion) }
             quantityControl(household: portion != nil)
+            if direction, portion == nil {
+                FuelAmountScale(current: parsedQuantity, original: originalMetricAmount(detail)) { value in
+                    servingAmount.quantity = NutritionDisplay.editableQuantity(value, locale: locale)
+                    failure = nil
+                }
+            }
             if direction, portion == nil, ["g", "ml"].contains(servingAmount.measure) {
                 FuelAmountChoices(unit: servingAmount.measure, quantity: parsedQuantity) { value in
                     servingAmount.quantity = NutritionDisplay.editableQuantity(value, locale: locale)
@@ -1050,6 +1056,16 @@ struct NutritionFoodDetailView: View {
         .padding(.horizontal, GroupedListSpec.rowInset)
         .padding(.vertical, GroupedListSpec.rowSpacing)
         .groupedRowHairline()
+    }
+
+    private func originalMetricAmount(_ detail: NutritionFoodDetail) -> Double {
+        if let startingSelection, startingSelection.unit == servingAmount.measure, let amount = startingSelection.quantity {
+            return amount
+        }
+        if let previous = detail.lastUsedSelection, previous.unit == servingAmount.measure, previous.isSupported {
+            return previous.quantity
+        }
+        return 100
     }
 
     private func amountChip(_ title: Text, value: String, detail: NutritionFoodDetail, amount: Text? = nil) -> some View {

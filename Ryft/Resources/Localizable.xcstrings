@@ -6375,6 +6375,74 @@
         }
       }
     },
+    "Halve amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge halbieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halve amount"
+          }
+        }
+      }
+    },
+    "Double amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge verdoppeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double amount"
+          }
+        }
+      }
+    },
+    "Original amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ursprüngliche Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original amount"
+          }
+        }
+      }
+    },
+    "Check the amount. Use a positive number with up to six decimal places." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe die Menge. Gib eine positive Zahl mit bis zu sechs Nachkommastellen ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the amount. Use a positive number with up to six decimal places."
+          }
+        }
+      }
+    },
     "Amount" : {
       "localizations" : {
         "de" : {
