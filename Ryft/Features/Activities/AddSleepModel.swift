@@ -6,6 +6,8 @@ import Observation
 @MainActor
 @Observable
 final class AddSleepModel: Identifiable {
+    enum Conflict { case deleting, changed }
+
     enum Issue: Hashable, Sendable {
         case wakeInFuture, wakeBeforeBed, length, tooFarBack
         /// The wake day already has a night the user added on this iPhone (not the one being edited).
@@ -35,6 +37,7 @@ final class AddSleepModel: Identifiable {
 
     let id = UUID()
     @ObservationIgnored private let env: AppEnvironment
+    private let owner: AccountBinding
     /// What a wake day (`yyyy-MM-dd`) already has.
     @ObservationIgnored private let night: (String) -> Night
     /// Loads a wake day's detail when `night` says `unknown` (the sheet asks as the wake day changes).
@@ -51,13 +54,15 @@ final class AddSleepModel: Identifiable {
     var wake: Date
     private(set) var isSaving = false
     /// Saved once: Save stays off while the sheet closes, so a second tap can't write the night again.
-    private(set) var didSave = false
+    private var savedNight: ManualSleepSnapshot?
+    var didSave: Bool { savedNight != nil }
 
     /// The night that ends on `day`: to bed at 23:00 the evening before, up at 07:00 (no later than now). `night`
     /// says what a wake day already has, so a night isn't added twice or over a tracker's.
     init(env: AppEnvironment, day: Date, night: @escaping (String) -> Night = { _ in .none },
          checkDay: @escaping (String) async -> Void = { _ in }, onDeviceOnly: Bool = false) {
         self.env = env
+        owner = AccountBinding(env)
         self.onDeviceOnly = onDeviceOnly
         self.night = night
         self.checkDay = checkDay
@@ -76,6 +81,7 @@ final class AddSleepModel: Identifiable {
     init(env: AppEnvironment, editing edited: ManualSleepSnapshot, night: @escaping (String) -> Night = { _ in .none },
          checkDay: @escaping (String) async -> Void = { _ in }, onDeviceOnly: Bool = false) {
         self.env = env
+        owner = AccountBinding(env)
         self.onDeviceOnly = onDeviceOnly
         self.night = night
         self.checkDay = checkDay
@@ -115,8 +121,28 @@ final class AddSleepModel: Identifiable {
         let existing = targetDay == editedDay ? Night.none : night(targetDay)
         return Self.issues(bed: bed, wake: wake, now: now, earliestWake: earliestWake, existing: existing)
     }
-    var enabled: Bool { onDeviceOnly || env.flags.newest(.activitiesManual) }
-    var canSave: Bool { enabled && issues.isEmpty && !isSaving && !didSave && !trackerHasNight }
+    var enabled: Bool { owner.isCurrent(in: env) && (onDeviceOnly || env.flags.newest(.activitiesManual)) }
+
+    // An upload acknowledgement may change sync metadata without changing what the user edited.
+    private func matches(_ baseline: ManualSleepSnapshot) -> Bool {
+        guard let current = env.activities.manualSleep(onDay: baseline.day), !current.isTombstone else { return false }
+        return current.localRevision == baseline.localRevision && current.localOnly == baseline.localOnly
+            && current.bed == baseline.bed && current.wake == baseline.wake && current.perceivedQuality == baseline.perceivedQuality
+    }
+
+    var conflict: Conflict? {
+        guard owner.isCurrent(in: env) else { return .changed }
+        guard !didSave else { return nil }
+        if let original, !matches(original) { return .changed }
+        // The store deliberately reuses a synced row's mode. A local-only replacement must never
+        // turn a queued DELETE into a PUT or inherit the erased night's quality.
+        if staysOnDevice, targetDay != editedDay, let other = env.activities.manualSleep(onDay: targetDay) {
+            return other.isTombstone ? .deleting : .changed
+        }
+        return nil
+    }
+
+    var canSave: Bool { enabled && conflict == nil && issues.isEmpty && !isSaving && !didSave && !trackerHasNight }
 
     /// Loads the wake day's detail when it isn't on this iPhone, so its night can be checked (the sheet runs this
     /// whenever the wake day changes). Offline it stays unchecked, and Save waits.
@@ -182,7 +208,7 @@ final class AddSleepModel: Identifiable {
             }
         }
         if !saved.localOnly { env.uploader.sleepSaved(day: day) }
-        didSave = true
+        savedNight = saved
         if editedDay == nil, !staysOnDevice { env.analytics.track(.featureUsed(.sleepAdded)) }
         return true
     }
@@ -190,7 +216,9 @@ final class AddSleepModel: Identifiable {
     /// Delete this entry (after the confirmation).
     func delete() {
         guard enabled else { return }
-        guard let editedDay else { return }
-        env.uploader.sleepDeleted(day: editedDay)
+        guard let original else { return }
+        let baseline = savedNight ?? original
+        guard matches(baseline) else { return }
+        env.uploader.sleepDeleted(day: baseline.day)
     }
 }

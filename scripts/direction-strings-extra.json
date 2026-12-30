@@ -1321,6 +1321,14 @@
       "en": "Sign in to RYFT",
       "de": "Bei RYFT anmelden"
     },
+    "live_sleep_changed": {
+      "en": "This entry has changed. Reopen the night before editing it.",
+      "de": "Der Eintrag hat sich geändert. Öffne die Nacht erneut, bevor du sie bearbeitest."
+    },
+    "live_sleep_deleting": {
+      "en": "Deletion is pending. Once it syncs, you can save this night again.",
+      "de": "Die Löschung steht noch aus. Sobald sie synchronisiert ist, kannst du diese Nacht erneut speichern."
+    },
     "live_sleep_save_failed": {
       "en": "Couldn’t save your sleep times. Please try again.",
       "de": "RYFT konnte deine Schlafzeiten nicht speichern. Versuch es noch einmal."
