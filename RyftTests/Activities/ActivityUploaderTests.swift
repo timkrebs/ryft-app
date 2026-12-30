@@ -305,6 +305,30 @@ struct ActivityUploaderErrorTests {
 @Suite("Activity uploader: offline, contract, account")
 @MainActor
 struct ActivityUploaderScopeTests {
+    @Test func partialDistanceNeedsItsOwnContractEvenIfOrdinaryUploadsAreAvailable() async throws {
+        let h = UploadHarness()
+        let owner = try #require(h.account)
+        let end = h.clock.now()
+        let start = end.addingTimeInterval(-120)
+        var pipeline = TrackPipeline(configuration: .liveGPS(Sport.running.trackProfile))
+        pipeline.start(at: SyntheticTrack.t0)
+        _ = SyntheticTrack.run(&pipeline, SyntheticTrack.fixes([.init(seconds: 45, speed: 3)]))
+        let finish = SyntheticTrack.t0.addingTimeInterval(120)
+        _ = pipeline.finish(at: finish)
+        let result = pipeline.snapshot(at: finish, partialGPS: true)
+        let row = try #require(h.store.saveRecording(id: UUID(), owner: owner, sport: .running, startedAt: start,
+                                                    endedAt: end, snapshot: result, gps: true))
+        #expect(!row.localOnly && row.partialGPS && DataExport.UnconfirmedActivity(row)?.partialGPS == true)
+        #expect(!h.uploader.canSendBeforeLogout)
+        let other = try #require(h.save())
+        await h.uploader.flush(userInitiated: true)
+        #expect(h.platform.puts.map(\.id) == [other])
+        #expect(h.uploader.state(of: row.id) == .pending(.notAvailableYet))
+        #expect(h.store.snapshot(id: row.id)?.sentAt == nil)
+        h.uploader.deleted(row.id)
+        #expect(h.store.snapshot(id: row.id) == nil)
+    }
+
     @Test func aTranscribedDistanceStaysLocalWithoutBlockingOtherWrites() async throws {
         let h = UploadHarness()
         let owner = try #require(h.account)

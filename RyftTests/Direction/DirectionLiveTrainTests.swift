@@ -614,7 +614,7 @@ struct DirectionLiveTrainTests {
     @Test func favoriteAndRecentGroupsDoNotDuplicateOrExposeUnavailableSports() {
         let locale = Locale(identifier: "de")
         let data = DirectionLiveTrain.catalog(recents: [.running, .walking], query: "", filter: nil, locale: locale,
-                                              purpose: .start([.yoga, .running]))
+                                              purpose: .start([.yoga, .running]), gpsSports: [.running, .walking])
         let rows = data.groups.flatMap(\.rows)
         #expect(rows.compactMap(\.id).count == Sport.allCases.count)
         #expect(data.groups.first?.rows.compactMap(\.id) == ["yoga", "running"])

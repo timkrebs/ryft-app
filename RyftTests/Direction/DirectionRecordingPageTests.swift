@@ -383,6 +383,29 @@ struct DirectionRecordingPageTests {
         try #require(image.pngData()).write(to: folder.appendingPathComponent("b2-\(name).png"))
     }
 
+    @Test func partialDistanceInReview() async throws {
+        let rig = Rig()
+        let fixes = SyntheticTrack.fixes([.init(seconds: 85, speed: 3)])
+        let end = start.addingTimeInterval(85)
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .running, now: { end },
+                                          save: { _, _, _, _ in true }, close: {})
+        page.input.start(true, start)
+        for fix in fixes where fix.timestamp <= start.addingTimeInterval(25) || fix.timestamp >= start.addingTimeInterval(55) {
+            rig.source.send?(.fix(fix, receivedAt: fix.timestamp))
+            if fix.timestamp == start { #expect(page.input.reading(start)?.distance == nil) }
+        }
+        #expect(page.input.reading(end)?.partialGPS == true)
+        let view = page.directionPresented().environment(\.locale, german)
+            .environment(\.scenePhase, .active).environment(\.directionQuietMotion, true)
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, view) { window in
+            try await capture(window, "gps-live-de")
+            try await tap("finish", window)
+            try await window.wait("review") { node("confirm", window, sheet: true) != nil }
+            try await capture(window, "gps-review-de")
+        }
+    }
+
     @Test func noFixOrAuthorizationIsNeverMeasuredGPS() throws {
         for event in [ActivityLocationEvent.denied, .unavailable] {
             let rig = Rig()

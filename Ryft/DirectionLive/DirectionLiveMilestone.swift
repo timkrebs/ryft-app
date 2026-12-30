@@ -10,6 +10,7 @@ struct DirectionLiveMilestone: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     let isCurrent: () -> Bool
+    private let arguments: [String]
 
     @State private var goalsShown = false
     @State private var draftGoal: DirectionProfileGoal?
@@ -18,7 +19,9 @@ struct DirectionLiveMilestone: View {
     /// nothing is written until Continue).
     private var goal: DirectionProfileGoal? { draftGoal ?? Self.savedChoice(for: model.user) ?? model.directionGoalProposal }
 
-    init(milestone: OnboardingCoordinator.DirectionMilestone, model: OnboardingCoordinator, isCurrent: @escaping () -> Bool) {
+    init(milestone: OnboardingCoordinator.DirectionMilestone, model: OnboardingCoordinator,
+         arguments: [String] = ProcessInfo.processInfo.arguments, isCurrent: @escaping () -> Bool) {
+        self.arguments = arguments
         self.milestone = milestone
         self.model = model
         self.isCurrent = isCurrent
@@ -159,18 +162,9 @@ struct DirectionLiveMilestone: View {
 
     private var recordingAvailable: Bool {
         guard isCurrent(), let train else { return false }
-        return DirectionRecordingAccess(env: env, train: train, onboarding: model) != nil
+        let access = DirectionRecordingAccess(env: env, train: train, onboarding: model, arguments: arguments)
+        return access?.gpsSports.isEmpty == false
     }
-
-    #if DEBUG
-    /// Fixture onboarding has no account. Mirror the rollout and exact preview argument only for its static copy.
-    static func fixtureRecordingAvailable(flags: any FeatureFlagProvider, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
-        if flags.isOn(.activitiesRecording) && flags.newest(.activitiesRecording) { return true }
-        let key = "-RyftRecordingPreview"
-        guard let index = arguments.firstIndex(of: key), index == arguments.lastIndex(of: key) else { return false }
-        return arguments.dropFirst(index + 1).first == "1"
-    }
-    #endif
 
     private func summary(wearable: Bool) -> DirectionSetupSummary {
         let trackers = screens.devices.directionTrackerIDs

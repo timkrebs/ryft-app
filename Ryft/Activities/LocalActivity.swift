@@ -23,6 +23,8 @@ final class LocalActivity {
     /// Local provenance. Only a sensor-free treadmill timer created here can accept a transcribed distance.
     /// Legacy, adopted and GPS rows leave this nil, regardless of later sport changes.
     var treadmillTimer: Bool?
+    /// Only a subset of active time had usable GPS. Never pair these metres with the full duration.
+    var partialGPS: Bool?
     var ascentM: Double?
     var descentM: Double?
     var perceivedEffort: Int?
@@ -113,7 +115,8 @@ extension LocalActivity {
                               splits: splits, localRevision: localRevision, confirmedRevision: confirmedRevision,
                               deletedAt: deletedAt, lastAttempt: lastAttempt, createdAt: createdAt,
                               updatedAt: updatedAt, unknownSport: unknownSport, sentAt: sentAt,
-                              treadmillTimer: treadmillTimer == true, createdWithUploadSupport: createdWithUploadSupport)
+                              treadmillTimer: treadmillTimer == true, partialGPS: partialGPS == true,
+                              createdWithUploadSupport: createdWithUploadSupport)
     }
 }
 
@@ -243,6 +246,7 @@ struct LocalActivitySnapshot: Identifiable, Equatable, Sendable {
     var sentAt: Date?
 
     var treadmillTimer = false
+    var partialGPS = false
     var hasEnteredDistance: Bool { treadmillTimer && distanceM != nil }
     var createdWithUploadSupport: Bool?
 

@@ -163,6 +163,12 @@ resolve these cross-cutting questions in the platform contract with examples.
    The current client shares a publication check and queue with manual sleep.
    Define the handling of existing local-only entries, in-progress recordings,
    retries and deletes when availability or consent changes.
+   For B4/C1, document a separate GPS grant per sport, its expiry and
+   revocation. Include a timer-only configuration and a walking/running
+   pilot. Until then the app treats recording access as timer-only.
+   Include a measurement gap in the example responses. Keep partial
+   distance distinguishable after a read and exclude whole-session average
+   rates for such rows. Do not silently upload earlier device-only rows.
 2. Which of the [58 prototype choices](work/2026-12-28-training-delivery/Sportarten.csv)
    are sports, variants or search aliases? Separate sport from interval format
    and input method. Specify unknown-value round trips and matching with less

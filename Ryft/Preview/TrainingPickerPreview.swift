@@ -8,7 +8,7 @@ struct TrainingPickerPreview: View {
     var body: some View {
         DirectionSelectActivity(catalog: { query, filter in
             var data = DirectionLiveTrain.catalog(recents: [.cycling], query: query, filter: filter, locale: locale,
-                                                  purpose: .start(favorites))
+                                                  purpose: .start(favorites), gpsSports: [.walking, .running])
             data.setFavorite = { id, selected in
                 favorites.removeAll { $0.rawValue == id }
                 if selected, let sport = Sport(rawValue: id) { favorites.insert(sport, at: 0) }

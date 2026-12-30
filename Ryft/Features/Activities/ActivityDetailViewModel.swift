@@ -163,27 +163,30 @@ final class ActivityDetailViewModel {
     func stats(locale: Locale) -> [Stat] {
         guard let a = activity else { return [] }
         var out: [Stat] = []
+        let partial = local?.partialGPS == true
         if let d = a.distanceM, d > 0 {
             let (value, unit) = Self.splitUnit(Fmt.distance(meters: d, locale: locale))
-            out.append(Stat(id: "distance", title: String(localized: "Distance"), value: value, unit: unit,
+            out.append(Stat(id: "distance", title: partial ? DirectionDetailFormat.text("recording_partial_distance", locale: locale)
+                            : String(localized: "Distance"), value: value, unit: unit,
                             spoken: StrainFormat.spokenDistance(d, locale: locale)))
         }
         let minutes = StrainFormat.minutes(a.movingSec)
         let duration = StrainFormat.duration(minutes: minutes)
         out.append(Stat(id: "duration", title: String(localized: "Duration"), value: duration.value, unit: duration.unit,
                         spoken: Fmt.spokenDuration(minutes: minutes, locale: locale)))
+        let rateDistance = partial ? nil : a.distanceM
         if a.sport.paceStyle == .speed {
-            if let v = ActivityFormat.speed(movingSec: a.movingSec, distanceM: a.distanceM, locale: locale) {
+            if let v = ActivityFormat.speed(movingSec: a.movingSec, distanceM: rateDistance, locale: locale) {
                 let (value, unit) = Self.splitUnit(v)
                 out.append(Stat(id: "speed", title: String(localized: "Avg speed", comment: "Activity detail: average moving speed."),
                                 value: value, unit: unit,
-                                spoken: ActivityFormat.spokenSpeed(movingSec: a.movingSec, distanceM: a.distanceM, locale: locale)))
+                                spoken: ActivityFormat.spokenSpeed(movingSec: a.movingSec, distanceM: rateDistance, locale: locale)))
             }
-        } else if let v = ActivityFormat.pace(movingSec: a.movingSec, distanceM: a.distanceM, locale: locale) {
+        } else if let v = ActivityFormat.pace(movingSec: a.movingSec, distanceM: rateDistance, locale: locale) {
             let (value, unit) = Self.splitUnit(v)
             out.append(Stat(id: "pace", title: String(localized: "Avg pace", comment: "Activity detail: average time per kilometre or mile."),
                             value: value, unit: unit,
-                            spoken: ActivityFormat.spokenPace(movingSec: a.movingSec, distanceM: a.distanceM, locale: locale)))
+                            spoken: ActivityFormat.spokenPace(movingSec: a.movingSec, distanceM: rateDistance, locale: locale)))
         }
         if let up = ActivityFormat.elevation(a.ascentM, locale: locale), (a.ascentM ?? 0) > 0 {
             let (value, unit) = Self.splitUnit(up)

@@ -247,7 +247,8 @@ final class OutdoorActivityCoordinator {
         let paused = snapshot.state == .paused || snapshot.state == .autoPaused
         let running = snapshot.state == .recording ? snapshot.movingAnchor?.addingTimeInterval(Double(elapsed)) : nil
         let weak = snapshot.gps == .weak || location == .interrupted || location == .denied || location == .unavailable
-        let measured = snapshot.gps != .off && (location == .active || snapshot.distanceM > 0)
+        // This compact surface cannot label a partial total. Keep the timer and signal indicator.
+        let measured = snapshot.gps != .off && !snapshot.partialGPS && snapshot.distanceM >= 5
         let distance = measured ? Int(exactly: (snapshot.distanceM / 10).rounded() * 10) : nil
         var pace: Int?
         var speed: Double?

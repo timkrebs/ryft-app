@@ -200,7 +200,8 @@ private struct DirectionRecordingFace: View {
                 let layout = size >= .xxLarge ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
                 layout {
-                    metric("workout_distance", icon: input.usesSpeed ? .bike : .run, value: reading.length(locale))
+                    metric(reading.partialGPS ? "recording_partial_distance" : "workout_distance",
+                           icon: input.usesSpeed ? .bike : .run, value: reading.length(locale))
                         .accessibilityIdentifier("direction.recording.distance")
                     metric(input.usesSpeed ? "recording_speed" : "workout_pace", icon: .gauge,
                            value: reading.rate(speed: input.usesSpeed, locale: locale))

@@ -45,7 +45,7 @@ struct DirectionRecordingStats: View {
                 if summary, let length = reading.length(locale) {
                     divider
                     // Gaps may leave only partial distance. Never pair it with the full active time for a rate.
-                    metric("recording_measured_distance", length)
+                    metric(reading.partialGPS ? "recording_partial_distance" : "recording_measured_distance", length)
                 }
                 if !summary, let last = reading.lapSeconds.last {
                     divider

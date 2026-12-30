@@ -171,6 +171,7 @@ final class ActivityStore {
               metres == 0 || ((snapshot.movingSec / metres * 1_000).isFinite && (metres / snapshot.movingSec * 3.6).isFinite),
               [ascent, descent].compactMap({ $0 }).allSatisfy({ $0.isFinite && $0 >= 0 }) else { return nil }
         let distance = metres > 0 ? metres : nil
+        let partial = measured && distance != nil && snapshot.partialGPS
 
         let persistence = store
         let context = persistence.context
@@ -181,7 +182,7 @@ final class ActivityStore {
             guard row.account == owner, row.parkedAt == nil, row.deletedAt == nil,
                   row.origin == .recorded, row.localRevision > 0,
                   row.sport == sport, row.start == startedAt, row.end == endedAt,
-                  treadmillMetres == nil || row.treadmillTimer == true,
+                  treadmillMetres == nil || row.treadmillTimer == true, (row.partialGPS == true) == partial,
                   row.movingSec == snapshot.movingSec, row.distanceM == distance, row.ascentM == ascent,
                   row.descentM == descent else { return nil }
             return row.snapshot
@@ -209,6 +210,7 @@ final class ActivityStore {
             context.insert(row)
         }
         row.treadmillTimer = treadmill ? true : nil
+        row.partialGPS = partial ? true : nil
         row.createdWithUploadSupport = uploadSupported()
         row.distanceM = distance
         row.ascentM = ascent

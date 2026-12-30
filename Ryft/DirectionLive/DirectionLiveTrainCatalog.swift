@@ -43,18 +43,19 @@ extension DirectionLiveTrain {
             }
         }
 
-        func mode(_ sport: Sport, locale: Locale) -> String? {
+        func mode(_ sport: Sport, locale: Locale, gpsSports: Set<Sport>) -> String? {
             switch self {
             case .change, .log: return nil
             case .start:
-                let key = sport == .strength ? "train_mode_sets" : sport.hasGPS ? "train_mode_gps" : "train_mode_timer"
+                let key = sport == .strength ? "train_mode_sets" : gpsSports.contains(sport) ? "train_mode_gps" : "train_mode_timer"
                 return DirectionDetailFormat.text(key, locale: locale)
             }
         }
     }
 
     static func catalog(recents: [Sport], query: String, filter: String?, locale: Locale,
-                        sports: [Sport] = Sport.allCases, purpose: PickerPurpose = .start([])) -> DirectionActivityData {
+                        sports: [Sport] = Sport.allCases, purpose: PickerPurpose = .start([]),
+                        gpsSports: Set<Sport> = []) -> DirectionActivityData {
         let changingSport = if case .change = purpose { true } else { false }
         let selected = categories.first { $0.id == filter && $0.sports.contains(where: sports.contains) }
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -69,7 +70,7 @@ extension DirectionLiveTrain {
                       shown.insert(sport).inserted else { return nil }
                 var row = activity(sport, locale: locale, changingSport: changingSport)
                 row.isFavorite = favorites.contains(sport)
-                row.modeTitle = purpose.mode(sport, locale: locale)
+                row.modeTitle = purpose.mode(sport, locale: locale, gpsSports: gpsSports)
                 return row
             }
             if !rows.isEmpty { groups.append(.init(title: title, rows: rows)) }
