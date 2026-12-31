@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Bundled articles. Neither the catalogue nor the worked examples have access to user data.
 enum KnowledgeTopic: String, CaseIterable, Identifiable {
@@ -7,7 +7,7 @@ enum KnowledgeTopic: String, CaseIterable, Identifiable {
     case meal, protein, carbs, fat, water, receipt, week
 
     var id: String { rawValue }
-    func key(_ field: String) -> String { "learn_" + rawValue + "_" + field }
+    func key(_ field: String) -> String { "learn_" + (self == .spo2 ? "oxygen" : rawValue) + "_" + field }
 
     static let groups: [(name: String, topics: [Self])] = [
         ("health", [.hrv, .rmssd, .sdnn, .rhr, .spo2, .respiration, .sleep]),
@@ -76,26 +76,17 @@ enum KnowledgeReference: String, Identifiable {
     case hrv, pulse, spo2, fda, breath, stages, trackers, rest, sports, muscle, protein, carbs, fat, water
 
     var id: String { rawValue }
-    var key: String { "learn_ref_" + rawValue }
+    var key: String { "learn_ref_" + (self == .spo2 ? "oxygen" : rawValue) }
+}
 
-    /// An external source opens only on an explicit tap.
-    var url: URL? {
-        let address: String = switch self {
-        case .hrv: "https://www.frontiersin.org/journals/public-health/articles/10.3389/fpubh.2017.00258/full"
-        case .pulse: "https://www.heart.org/en/health-topics/high-blood-pressure/the-facts-about-high-blood-pressure/all-about-heart-rate-pulse/"
-        case .spo2: "https://medlineplus.gov/lab-tests/pulse-oximetry/"
-        case .fda: "https://www.fda.gov/medical-devices/products-and-medical-procedures/pulse-oximeters"
-        case .breath: "https://medlineplus.gov/healthdefinitions/generalhealthdefinitions.html"
-        case .stages: "https://www.nhlbi.nih.gov/health/sleep/stages-of-sleep"
-        case .trackers: "https://pubmed.ncbi.nlm.nih.gov/33378539/"
-        case .rest: "https://medlineplus.gov/ency/patientinstructions/000807.htm"
-        case .sports: "https://www.betterhealth.vic.gov.au/health/healthyliving/sporting-performance-and-food"
-        case .muscle: "https://pubmed.ncbi.nlm.nih.gov/29368185/"
-        case .protein: "https://medlineplus.gov/ency/article/002467.htm"
-        case .carbs: "https://medlineplus.gov/ency/article/002469.htm"
-        case .fat: "https://medlineplus.gov/ency/patientinstructions/000104.htm"
-        case .water: "https://medlineplus.gov/ency/article/002471.htm"
-        }
-        return URL(string: address)
-    }
+struct KnowledgeReferenceAction {
+    let didSelect: @MainActor (KnowledgeReference) -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var knowledgeReferenceAction: KnowledgeReferenceAction?
+}
+
+#Preview("Blood oxygen and related topics") {
+    NavigationStack { KnowledgeArticle(topic: .spo2) {} }.directionPresented()
 }

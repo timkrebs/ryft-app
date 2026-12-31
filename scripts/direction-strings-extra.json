@@ -128,19 +128,19 @@
       "en": "High",
       "de": "Hoch"
     },
-    "learn_band0": {
+    "learn_band_calibrate": {
       "en": "Grey · Not yet classified",
       "de": "Grau · Noch keine Einstufung"
     },
-    "learn_band1": {
+    "learn_band_low": {
       "en": "Red · Low, 1 to 33 %",
       "de": "Rot · Niedrig, 1 bis 33 %"
     },
-    "learn_band2": {
+    "learn_band_mid": {
       "en": "Yellow · Medium, 34 to 66 %",
       "de": "Gelb · Mittel, 34 bis 66 %"
     },
-    "learn_band3": {
+    "learn_band_high": {
       "en": "Green · High, 67 to 100 %",
       "de": "Grün · Hoch, 67 bis 100 %"
     },
@@ -168,15 +168,15 @@
       "en": "Nuts",
       "de": "Nüsse"
     },
-    "learn_meal0": {
+    "learn_meal_oats": {
       "en": "Digestion breaks starch down into smaller sugars. Glucose can supply energy to your muscles.",
       "de": "Die Stärke wird bei der Verdauung in kleinere Zuckerbausteine zerlegt. Glukose kann die Muskeln mit Energie versorgen."
     },
-    "learn_meal1": {
+    "learn_meal_yoghurt": {
       "en": "Protein supplies amino acids. Your body uses them to build its own proteins.",
       "de": "Eiweiß liefert Aminosäuren. Der Körper nutzt sie unter anderem zum Aufbau eigener Muskelproteine."
     },
-    "learn_meal2": {
+    "learn_meal_nuts": {
       "en": "Nuts supply unsaturated fatty acids. Fat helps your body absorb fat-soluble vitamins.",
       "de": "Nüsse liefern unter anderem ungesättigte Fettsäuren. Fett hilft dabei, fettlösliche Vitamine aufzunehmen."
     },
@@ -196,39 +196,39 @@
       "en": "Evening",
       "de": "Abends"
     },
-    "learn_time0": {
+    "learn_time_before": {
       "en": "7:30 am · Before the run",
       "de": "07:30 Uhr · Vor der Runde"
     },
-    "learn_time1": {
+    "learn_time_after": {
       "en": "8:30 am · After the run",
       "de": "08:30 Uhr · Nach dem Laufen"
     },
-    "learn_time2": {
+    "learn_time_evening": {
       "en": "10 pm · Before bed",
       "de": "22:00 Uhr · Vor dem Schlafen"
     },
-    "learn_phase0": {
+    "learn_phase_before": {
       "en": "The arc is green, but your legs feel heavy. A score can only say so much about your muscles. How do you feel compared with other days?",
       "de": "Der Bogen ist grün, aber die Beine sind noch schwer. Die Zahl erfasst dein Muskelgefühl nur begrenzt. Wie fühlst du dich im Vergleich zu sonst?"
     },
-    "learn_phase1": {
+    "learn_phase_after": {
       "en": "A breakfast of oats, yoghurt and nuts brings the three nutrients together. Tap the ingredients to explore what each one does.",
       "de": "Ein Frühstück aus Haferflocken, Joghurt und Nüssen verbindet die drei Nährstoffe. Tippe auf die Zutaten und entdecke, was jede davon beiträgt."
     },
-    "learn_phase2": {
+    "learn_phase_evening": {
       "en": "The run is over. Find out what your watch can tell you about the next night’s sleep and why two watches might disagree about sleep stages.",
       "de": "Die Laufeinheit ist vorbei. Was deine Uhr über den anschließenden Schlaf verrät und warum die Schlafphasen auf zwei Uhren unterschiedlich aussehen können, liest du hier."
     },
-    "learn_link0": {
+    "learn_link_before": {
       "en": "Understand your recovery",
       "de": "Deine Erholung verstehen"
     },
-    "learn_link1": {
+    "learn_link_after": {
       "en": "Explore breakfast",
       "de": "Frühstück entdecken"
     },
-    "learn_link2": {
+    "learn_link_evening": {
       "en": "How your watch estimates sleep",
       "de": "Wie deine Uhr Schlaf schätzt"
     },
@@ -256,15 +256,15 @@
       "en": "%lld comparable nights",
       "de": "%lld vergleichbare Nächte"
     },
-    "learn_week0": {
+    "learn_week_complete": {
       "en": "Sunday adds 64 ms RMSSD. The average rises from 50 to 52 ms.",
       "de": "Am Sonntag kommen 64 ms RMSSD dazu. Der Mittelwert steigt von 50 auf 52 ms."
     },
-    "learn_week1": {
+    "learn_week_gap": {
       "en": "There’s no reading on Sunday. The other six nights average 50 ms.",
       "de": "Am Sonntag fehlt ein Messwert. Die sechs anderen Nächte ergeben im Mittel 50 ms."
     },
-    "learn_week2": {
+    "learn_week_switch": {
       "en": "Sunday has a reading of 64 ms SDNN. We’re comparing RMSSD, so there are six matching nights with an average of 50 ms.",
       "de": "Für Sonntag liegen 64 ms SDNN vor. Da wir RMSSD vergleichen, bleiben sechs passende Nächte mit einem Mittelwert von 50 ms."
     },
@@ -368,35 +368,35 @@
       "en": "Longer recordings also capture slower changes. Compare SDNN readings from recordings of similar lengths. A switch to RMSSD can leave a gap in your trend in RYFT.",
       "de": "Eine längere Aufnahme erfasst auch langsamere Schwankungen. Vergleiche deshalb SDNN-Werte ähnlicher Messdauer. Ein Wechsel zu RMSSD kann in RYFT zu einer Lücke im Verlauf führen."
     },
-    "learn_spo2_title": {
+    "learn_oxygen_title": {
       "en": "Blood oxygen (SpO₂)",
       "de": "Blutsauerstoff (SpO₂)"
     },
-    "learn_spo2_tease": {
+    "learn_oxygen_tease": {
       "en": "What the percentage tells you and what a watch can’t tell you.",
       "de": "Was der Prozentwert sagt und wo die Grenzen einer Uhr liegen."
     },
-    "learn_spo2_heading": {
+    "learn_oxygen_heading": {
       "en": "What does SpO₂ measure?",
       "de": "Was misst SpO₂?"
     },
-    "learn_spo2_lead": {
+    "learn_oxygen_lead": {
       "en": "SpO₂ estimates oxygen saturation. It describes the proportion of oxygen binding sites on haemoglobin in your arterial blood that carry oxygen.",
       "de": "SpO₂ ist ein Schätzwert für die Sauerstoffsättigung. Er gibt an, welcher Anteil der Bindungsstellen im roten Blutfarbstoff deines arteriellen Blutes Sauerstoff trägt."
     },
-    "learn_spo2_why": {
+    "learn_oxygen_why": {
       "en": "From light to a reading",
       "de": "Wie Licht zum Messwert wird"
     },
-    "learn_spo2_body": {
+    "learn_oxygen_body": {
       "en": "Haemoglobin is the red pigment in your blood. How much light it absorbs depends on how much oxygen it carries. An optical sensor detects changes with each pulse and uses them to estimate saturation.",
       "de": "Der rote Blutfarbstoff heißt Hämoglobin. Je nachdem, wie viel Sauerstoff er trägt, nimmt er Licht unterschiedlich stark auf. Ein optischer Sensor erfasst die pulsierenden Veränderungen und schätzt daraus die Sättigung."
     },
-    "learn_spo2_how": {
+    "learn_oxygen_how": {
       "en": "What affects the reading",
       "de": "Was den Wert beeinflusst"
     },
-    "learn_spo2_hint": {
+    "learn_oxygen_hint": {
       "en": "Movement, circulation and skin pigmentation can affect accuracy. A dash means the reading is missing. A watch can’t diagnose illness. Seek medical advice about symptoms regardless of the reading.",
       "de": "Bewegung, Durchblutung und die Pigmentierung der Haut können die Genauigkeit beeinflussen. Ein Strich bedeutet, dass der Messwert fehlt. Eine Uhr kann keine Diagnose stellen. Lass Beschwerden unabhängig vom angezeigten Wert medizinisch abklären."
     },
@@ -856,7 +856,7 @@
       "en": "American Heart Association · Heart rate",
       "de": "American Heart Association · Herzfrequenz"
     },
-    "learn_ref_spo2": {
+    "learn_ref_oxygen": {
       "en": "MedlinePlus · Pulse oximetry",
       "de": "MedlinePlus · Pulsoximetrie"
     },

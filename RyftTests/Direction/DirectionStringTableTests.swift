@@ -288,8 +288,14 @@ struct DirectionStringTableTests {
     func catalogHasExactlyTheKeys() throws {
         let catalog = try Self.json(Self.catalogPath)
         #expect(catalog["sourceLanguage"] as? String == "en")
-        let keys = Set(try Self.catalogStrings().keys)
-        let expected = try Self.expectedKeys()
+        let allKeys = Set(try Self.catalogStrings().keys)
+        let allExpected = try Self.expectedKeys()
+        // Check the editorial set independently so it cannot hide a missing product string.
+        let knowledge = allExpected.filter { $0.hasPrefix("learn_") }
+        #expect(knowledge.count == 226)
+        #expect(allKeys.filter { $0.hasPrefix("learn_") } == knowledge)
+        let keys = allKeys.subtracting(knowledge)
+        let expected = allExpected.subtracting(knowledge)
         let guide: Set<String> = [
             "guide_open", "guide_close", "guide_side", "guide_image", "guide_scrub", "guide_start", "guide_lift", "guide_top",
             "guide_lower", "guide_play", "guide_pause", "guide_replay", "guide_speed", "guide_reset", "guide_reduced", "guide_note",

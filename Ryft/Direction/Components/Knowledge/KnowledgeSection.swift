@@ -1,5 +1,12 @@
 import SwiftUI
 
+enum KnowledgeCopy {
+    static func label(_ suffix: String) -> Text {
+        let key = "learn_" + suffix
+        return Text(LocalizedStringKey(key), tableName: "Direction")
+    }
+}
+
 /// A section owns only its sheet and reading preferences for this visit.
 /// Metric tiles, the profile avatar and the sync control keep their usual actions.
 struct KnowledgeSection: View {
@@ -159,7 +166,7 @@ struct KnowledgeSelector: View {
     private var options: some View {
         ForEach(keys.indices, id: \.self) { index in
             Button { selection = index } label: {
-                Text(LocalizedStringKey("learn_" + keys[index]), tableName: "Direction")
+                KnowledgeCopy.label(keys[index])
                     .directionText(.captionStrong).multilineTextAlignment(.center)
                     .padding(.horizontal, 7).frame(maxWidth: .infinity, minHeight: 44)
                     .background(index == selection ? DirectionColor.pure : .clear, in: RoundedRectangle(cornerRadius: 10))

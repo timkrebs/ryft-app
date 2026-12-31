@@ -59,6 +59,8 @@ final class KnowledgeUITests: XCTestCase {
         let result = app.staticTexts["knowledge.rmssd"].firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         XCTAssertTrue(result.label.contains("100 ms"))
+        let source = app.descendants(matching: .any)["knowledge.source.hrv"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
         try capture("heart")
         tap("knowledge.close", in: app)
         tapCentre(reveal("knowledge.all", in: app))

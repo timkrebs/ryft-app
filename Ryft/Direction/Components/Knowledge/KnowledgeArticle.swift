@@ -9,7 +9,7 @@ struct KnowledgeLibrary: View {
                 Text("learn_all", tableName: "Direction").directionText(.titleLarge)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(KnowledgeTopic.groups, id: \.name) { group in
-                    Text(LocalizedStringKey("learn_group_" + group.name), tableName: "Direction")
+                    KnowledgeCopy.label("group_" + group.name)
                         .directionText(.titleSection).accessibilityAddTraits(.isHeader).padding(.top, 8)
                     links(group.topics)
                 }
@@ -51,6 +51,7 @@ struct KnowledgeArticle: View {
     let topic: KnowledgeTopic
     let close: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.knowledgeReferenceAction) private var referenceAction
     @State private var choice = 0
 
     private var illustration: String {
@@ -71,8 +72,8 @@ struct KnowledgeArticle: View {
                     Text("learn_read", tableName: "Direction")
                         .directionText(.smallStrong).foregroundStyle(DirectionColor.muted)
                     let title = DirectionUnwiredNotice.localized(topic.key("heading"), locale: locale)
-                    Text(DirectionIntro.hyphenatable(title, locale: locale)).directionText(.titleSheet)
-                        .accessibilityLabel(Text(title))
+                    Text(String(DirectionIntro.hyphenatable(title, locale: locale))).directionText(.titleSheet)
+                        .accessibilityLabel(Text(String(title)))
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("knowledge.article." + topic.id)
                     copy("lead").directionText(.bodyLParagraph)
@@ -116,8 +117,8 @@ struct KnowledgeArticle: View {
                     .directionText(.caption).foregroundStyle(DirectionColor.muted)
             }
             ForEach(topic.references) { reference in
-                if let url = reference.url {
-                    Link(destination: url) {
+                if let referenceAction {
+                    Button { referenceAction.didSelect(reference) } label: {
                         HStack {
                             Text(LocalizedStringKey(reference.key), tableName: "Direction")
                                 .directionText(.labelStrong).multilineTextAlignment(.leading)
@@ -126,6 +127,11 @@ struct KnowledgeArticle: View {
                         }.frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(DirectionPressStyle())
+                    .accessibilityAddTraits(.isLink)
+                    .accessibilityIdentifier("knowledge.source." + reference.id)
+                } else {
+                    Text(LocalizedStringKey(reference.key), tableName: "Direction")
+                        .directionText(.labelStrong)
                 }
             }
         }

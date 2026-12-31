@@ -21024,7 +21024,7 @@
         }
       }
     },
-    "learn_band0" : {
+    "learn_band_calibrate" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21041,7 +21041,24 @@
         }
       }
     },
-    "learn_band1" : {
+    "learn_band_high" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grün · Hoch, 67 bis 100 %"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Green · High, 67 to 100 %"
+          }
+        }
+      }
+    },
+    "learn_band_low" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21058,7 +21075,7 @@
         }
       }
     },
-    "learn_band2" : {
+    "learn_band_mid" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21071,23 +21088,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yellow · Medium, 34 to 66 %"
-          }
-        }
-      }
-    },
-    "learn_band3" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grün · Hoch, 67 bis 100 %"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Green · High, 67 to 100 %"
           }
         }
       }
@@ -21857,24 +21857,7 @@
         }
       }
     },
-    "learn_link0" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Erholung verstehen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Understand your recovery"
-          }
-        }
-      }
-    },
-    "learn_link1" : {
+    "learn_link_after" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21891,7 +21874,24 @@
         }
       }
     },
-    "learn_link2" : {
+    "learn_link_before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung verstehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understand your recovery"
+          }
+        }
+      }
+    },
+    "learn_link_evening" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22078,57 +22078,6 @@
         }
       }
     },
-    "learn_meal0" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Stärke wird bei der Verdauung in kleinere Zuckerbausteine zerlegt. Glukose kann die Muskeln mit Energie versorgen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Digestion breaks starch down into smaller sugars. Glucose can supply energy to your muscles."
-          }
-        }
-      }
-    },
-    "learn_meal1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eiweiß liefert Aminosäuren. Der Körper nutzt sie unter anderem zum Aufbau eigener Muskelproteine."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protein supplies amino acids. Your body uses them to build its own proteins."
-          }
-        }
-      }
-    },
-    "learn_meal2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nüsse liefern unter anderem ungesättigte Fettsäuren. Fett hilft dabei, fettlösliche Vitamine aufzunehmen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuts supply unsaturated fatty acids. Fat helps your body absorb fat-soluble vitamins."
-          }
-        }
-      }
-    },
     "learn_meal_body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22214,6 +22163,40 @@
         }
       }
     },
+    "learn_meal_nuts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nüsse liefern unter anderem ungesättigte Fettsäuren. Fett hilft dabei, fettlösliche Vitamine aufzunehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuts supply unsaturated fatty acids. Fat helps your body absorb fat-soluble vitamins."
+          }
+        }
+      }
+    },
+    "learn_meal_oats" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stärke wird bei der Verdauung in kleinere Zuckerbausteine zerlegt. Glukose kann die Muskeln mit Energie versorgen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digestion breaks starch down into smaller sugars. Glucose can supply energy to your muscles."
+          }
+        }
+      }
+    },
     "learn_meal_tease" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22261,6 +22244,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "One bowl, three roles"
+          }
+        }
+      }
+    },
+    "learn_meal_yoghurt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eiweiß liefert Aminosäuren. Der Körper nutzt sie unter anderem zum Aufbau eigener Muskelproteine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein supplies amino acids. Your body uses them to build its own proteins."
           }
         }
       }
@@ -22367,24 +22367,143 @@
         }
       }
     },
-    "learn_phase0" : {
+    "learn_oxygen_body" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Bogen ist grün, aber die Beine sind noch schwer. Die Zahl erfasst dein Muskelgefühl nur begrenzt. Wie fühlst du dich im Vergleich zu sonst?"
+            "value" : "Der rote Blutfarbstoff heißt Hämoglobin. Je nachdem, wie viel Sauerstoff er trägt, nimmt er Licht unterschiedlich stark auf. Ein optischer Sensor erfasst die pulsierenden Veränderungen und schätzt daraus die Sättigung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The arc is green, but your legs feel heavy. A score can only say so much about your muscles. How do you feel compared with other days?"
+            "value" : "Haemoglobin is the red pigment in your blood. How much light it absorbs depends on how much oxygen it carries. An optical sensor detects changes with each pulse and uses them to estimate saturation."
           }
         }
       }
     },
-    "learn_phase1" : {
+    "learn_oxygen_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was misst SpO₂?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does SpO₂ measure?"
+          }
+        }
+      }
+    },
+    "learn_oxygen_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegung, Durchblutung und die Pigmentierung der Haut können die Genauigkeit beeinflussen. Ein Strich bedeutet, dass der Messwert fehlt. Eine Uhr kann keine Diagnose stellen. Lass Beschwerden unabhängig vom angezeigten Wert medizinisch abklären."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movement, circulation and skin pigmentation can affect accuracy. A dash means the reading is missing. A watch can’t diagnose illness. Seek medical advice about symptoms regardless of the reading."
+          }
+        }
+      }
+    },
+    "learn_oxygen_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was den Wert beeinflusst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What affects the reading"
+          }
+        }
+      }
+    },
+    "learn_oxygen_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpO₂ ist ein Schätzwert für die Sauerstoffsättigung. Er gibt an, welcher Anteil der Bindungsstellen im roten Blutfarbstoff deines arteriellen Blutes Sauerstoff trägt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpO₂ estimates oxygen saturation. It describes the proportion of oxygen binding sites on haemoglobin in your arterial blood that carry oxygen."
+          }
+        }
+      }
+    },
+    "learn_oxygen_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was der Prozentwert sagt und wo die Grenzen einer Uhr liegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the percentage tells you and what a watch can’t tell you."
+          }
+        }
+      }
+    },
+    "learn_oxygen_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blutsauerstoff (SpO₂)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blood oxygen (SpO₂)"
+          }
+        }
+      }
+    },
+    "learn_oxygen_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie Licht zum Messwert wird"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From light to a reading"
+          }
+        }
+      }
+    },
+    "learn_phase_after" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22401,7 +22520,24 @@
         }
       }
     },
-    "learn_phase2" : {
+    "learn_phase_before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bogen ist grün, aber die Beine sind noch schwer. Die Zahl erfasst dein Muskelgefühl nur begrenzt. Wie fühlst du dich im Vergleich zu sonst?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arc is green, but your legs feel heavy. A score can only say so much about your muscles. How do you feel compared with other days?"
+          }
+        }
+      }
+    },
+    "learn_phase_evening" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22945,6 +23081,23 @@
         }
       }
     },
+    "learn_ref_oxygen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Pulsoximetrie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Pulse oximetry"
+          }
+        }
+      }
+    },
     "learn_ref_protein" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22992,23 +23145,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MedlinePlus · Recovery in training"
-          }
-        }
-      }
-    },
-    "learn_ref_spo2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MedlinePlus · Pulsoximetrie"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MedlinePlus · Pulse oximetry"
           }
         }
       }
@@ -23846,142 +23982,6 @@
         }
       }
     },
-    "learn_spo2_body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der rote Blutfarbstoff heißt Hämoglobin. Je nachdem, wie viel Sauerstoff er trägt, nimmt er Licht unterschiedlich stark auf. Ein optischer Sensor erfasst die pulsierenden Veränderungen und schätzt daraus die Sättigung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haemoglobin is the red pigment in your blood. How much light it absorbs depends on how much oxygen it carries. An optical sensor detects changes with each pulse and uses them to estimate saturation."
-          }
-        }
-      }
-    },
-    "learn_spo2_heading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was misst SpO₂?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What does SpO₂ measure?"
-          }
-        }
-      }
-    },
-    "learn_spo2_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bewegung, Durchblutung und die Pigmentierung der Haut können die Genauigkeit beeinflussen. Ein Strich bedeutet, dass der Messwert fehlt. Eine Uhr kann keine Diagnose stellen. Lass Beschwerden unabhängig vom angezeigten Wert medizinisch abklären."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Movement, circulation and skin pigmentation can affect accuracy. A dash means the reading is missing. A watch can’t diagnose illness. Seek medical advice about symptoms regardless of the reading."
-          }
-        }
-      }
-    },
-    "learn_spo2_how" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was den Wert beeinflusst"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What affects the reading"
-          }
-        }
-      }
-    },
-    "learn_spo2_lead" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpO₂ ist ein Schätzwert für die Sauerstoffsättigung. Er gibt an, welcher Anteil der Bindungsstellen im roten Blutfarbstoff deines arteriellen Blutes Sauerstoff trägt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpO₂ estimates oxygen saturation. It describes the proportion of oxygen binding sites on haemoglobin in your arterial blood that carry oxygen."
-          }
-        }
-      }
-    },
-    "learn_spo2_tease" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was der Prozentwert sagt und wo die Grenzen einer Uhr liegen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What the percentage tells you and what a watch can’t tell you."
-          }
-        }
-      }
-    },
-    "learn_spo2_title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blutsauerstoff (SpO₂)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blood oxygen (SpO₂)"
-          }
-        }
-      }
-    },
-    "learn_spo2_why" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie Licht zum Messwert wird"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From light to a reading"
-          }
-        }
-      }
-    },
     "learn_steady" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24169,24 +24169,7 @@
         }
       }
     },
-    "learn_time0" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "07:30 Uhr · Vor der Runde"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7:30 am · Before the run"
-          }
-        }
-      }
-    },
-    "learn_time1" : {
+    "learn_time_after" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -24203,7 +24186,24 @@
         }
       }
     },
-    "learn_time2" : {
+    "learn_time_before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "07:30 Uhr · Vor der Runde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7:30 am · Before the run"
+          }
+        }
+      }
+    },
+    "learn_time_evening" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -24543,57 +24543,6 @@
         }
       }
     },
-    "learn_week0" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Am Sonntag kommen 64 ms RMSSD dazu. Der Mittelwert steigt von 50 auf 52 ms."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunday adds 64 ms RMSSD. The average rises from 50 to 52 ms."
-          }
-        }
-      }
-    },
-    "learn_week1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Am Sonntag fehlt ein Messwert. Die sechs anderen Nächte ergeben im Mittel 50 ms."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There’s no reading on Sunday. The other six nights average 50 ms."
-          }
-        }
-      }
-    },
-    "learn_week2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für Sonntag liegen 64 ms SDNN vor. Da wir RMSSD vergleichen, bleiben sechs passende Nächte mit einem Mittelwert von 50 ms."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunday has a reading of 64 ms SDNN. We’re comparing RMSSD, so there are six matching nights with an average of 50 ms."
-          }
-        }
-      }
-    },
     "learn_week_body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24611,6 +24560,23 @@
         }
       }
     },
+    "learn_week_complete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Sonntag kommen 64 ms RMSSD dazu. Der Mittelwert steigt von 50 auf 52 ms."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunday adds 64 ms RMSSD. The average rises from 50 to 52 ms."
+          }
+        }
+      }
+    },
     "learn_week_count" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24624,6 +24590,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld comparable nights"
+          }
+        }
+      }
+    },
+    "learn_week_gap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Sonntag fehlt ein Messwert. Die sechs anderen Nächte ergeben im Mittel 50 ms."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no reading on Sunday. The other six nights average 50 ms."
           }
         }
       }
@@ -24709,6 +24692,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Example · RMSSD in ms"
+          }
+        }
+      }
+    },
+    "learn_week_switch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Sonntag liegen 64 ms SDNN vor. Da wir RMSSD vergleichen, bleiben sechs passende Nächte mit einem Mittelwert von 50 ms."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunday has a reading of 64 ms SDNN. We’re comparing RMSSD, so there are six matching nights with an average of 50 ms."
           }
         }
       }

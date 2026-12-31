@@ -26,6 +26,10 @@ struct KnowledgeExample: View {
             }
         }
 
+        func label(_ prefix: String, at index: Int) -> String {
+            prefix + "_" + options[index]
+        }
+
         var options: [String] {
             switch self {
             case .beats: ["steady", "alternating"]
@@ -50,16 +54,16 @@ struct KnowledgeExample: View {
             case .beats: beats
             case .bands: bands
             case .meal:
-                paragraph("meal" + String(selection))
+                paragraph(kind.label("meal", at: selection))
                 let target = [KnowledgeTopic.carbs, .protein, .fat][selection]
                 next(target, key: target.key("title"))
             case .run:
                 display {
-                    Text(LocalizedStringKey("learn_time" + String(selection)), tableName: "Direction")
+                    KnowledgeCopy.label(kind.label("time", at: selection))
                         .directionText(.bodyMStrong).foregroundStyle(DirectionColor.volt)
                 }
-                paragraph("phase" + String(selection))
-                next([.recovery, .meal, .sleep][selection], key: "learn_link" + String(selection))
+                paragraph(kind.label("phase", at: selection))
+                next([.recovery, .meal, .sleep][selection], key: "learn_" + kind.label("link", at: selection))
             case .week: week
             }
         }
@@ -68,7 +72,7 @@ struct KnowledgeExample: View {
     }
 
     private func paragraph(_ key: String) -> some View {
-        Text(LocalizedStringKey("learn_" + key), tableName: "Direction")
+        KnowledgeCopy.label(key)
             .directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -122,7 +126,7 @@ struct KnowledgeExample: View {
                 .frame(height: 54).padding(.horizontal, 6)
             }
             mean(sample.mean)
-            Text(DirectionDetailFormat.text("learn_method", locale: locale, sample.rmssd))
+            Text(String(DirectionDetailFormat.text("learn_method", locale: locale, sample.rmssd)))
                 .directionText(.labelMedium).accessibilityIdentifier("knowledge.rmssd")
         }
         paragraph(selection == 0 ? "steady_note" : "alternating_note")
@@ -137,21 +141,21 @@ struct KnowledgeExample: View {
         }
         display {
             Text("learn_example", tableName: "Direction").directionText(.caption)
-            let score = Text(DirectionDetailFormat.percent(value, locale: locale)).directionText(.titleSheet)
+            let score = Text(String(DirectionDetailFormat.percent(value, locale: locale))).directionText(.titleSheet)
             DirectionScoreArc(fraction: Double(value) / 100, tint: tint, animated: true)
                 .frame(width: 164)
                 .overlay(alignment: .bottom) {
                     if size < .xxLarge { score.padding(.bottom, 6) }
                 }
             if size >= .xxLarge { score }
-            Text(LocalizedStringKey("learn_band" + String(selection)), tableName: "Direction")
+            KnowledgeCopy.label(kind.label("band", at: selection))
                 .directionText(.labelStrong).foregroundStyle(tint)
         }
         paragraph("colours")
     }
 
     private func mean(_ number: Int) -> some View {
-        Text(DirectionDetailFormat.text("learn_mean", locale: locale, number))
+        Text(String(DirectionDetailFormat.text("learn_mean", locale: locale, number)))
             .directionText(.headline).accessibilityIdentifier("knowledge.mean")
     }
 
@@ -167,7 +171,7 @@ struct KnowledgeExample: View {
                     let value = sample.values[index]
                     let labels = stacked ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout())
                     labels {
-                        Text(names[index]).directionText(.caption)
+                        Text(String(names[index])).directionText(.caption)
                         if !stacked {
                             Capsule().fill(DirectionColor.volt).frame(width: 6, height: CGFloat(value ?? 0))
                                 .frame(height: 64, alignment: .bottom).accessibilityHidden(true)
@@ -175,16 +179,17 @@ struct KnowledgeExample: View {
                         if let value {
                             Text(String(value)).directionText(.captionStrong)
                         } else {
-                            Text(verbatim: "–").accessibilityLabel(Text("learn_no_reading", tableName: "Direction"))
+                            Text("unavailable_readout", tableName: "Direction")
+                                .accessibilityLabel(Text("learn_no_reading", tableName: "Direction"))
                         }
                     }
                     .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
                 }
             }
             mean(sample.mean)
-            Text(DirectionDetailFormat.text("learn_week_count", locale: locale, sample.count)).directionText(.caption)
+            Text(String(DirectionDetailFormat.text("learn_week_count", locale: locale, sample.count))).directionText(.caption)
         }
-        paragraph("week" + String(selection))
+        paragraph(kind.label("week", at: selection))
     }
 }
 

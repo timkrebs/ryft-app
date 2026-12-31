@@ -75,6 +75,24 @@ struct KnowledgeTests {
                 #expect(!text.isEmpty && text != key)
             }
         }
+        var labels = KnowledgeTopic.groups.map { "group_" + $0.name }
+        labels += ["steady_note", "alternating_note", "colours", "endurance", "weights"]
+        for kind in KnowledgeTopic.allCases.compactMap(KnowledgeExample.Kind.init) {
+            labels += kind.options
+            let prefixes: [String] = switch kind {
+            case .run: ["time", "phase", "link"]
+            case .meal: ["meal"]
+            case .week: ["week"]
+            case .bands: ["band"]
+            case .beats: []
+            }
+            for prefix in prefixes { labels += kind.options.indices.map { kind.label(prefix, at: $0) } }
+        }
+        for label in labels {
+            let key = "learn_" + label
+            let text = DirectionUnwiredNotice.localized(key, locale: locale)
+            #expect(!text.isEmpty && text != key)
+        }
         let title = DirectionUnwiredNotice.localized("learn_hrv_title", locale: locale)
         #expect(title == (localeID == "de_DE" ? "Was ist HRV?" : "What is HRV?"))
         #expect(DirectionDetailFormat.text("learn_mean", locale: locale, 52).contains("52 ms"))

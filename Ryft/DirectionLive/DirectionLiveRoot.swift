@@ -22,10 +22,14 @@ struct DirectionLiveRoot: View {
 }
 
 struct DirectionLiveTabs: View {
+    @Environment(\.openURL) private var openURL
     @Environment(\.appEnvironment) private var env
     var body: some View {
         let owner = AccountBinding(env)
         DirectionLiveShell().modifier(DirectionLiveAge())
+            .environment(\.knowledgeReferenceAction, KnowledgeReferenceAction { reference in
+                if let destination = reference.url { openURL(destination) }
+            })
             .modifier(DirectionLiveAthlete(owner: owner))
             #if DEBUG
             .modifier(JourneyPilot { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
