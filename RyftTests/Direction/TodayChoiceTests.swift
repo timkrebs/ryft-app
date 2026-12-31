@@ -125,8 +125,11 @@ struct TodayChoiceTests {
         #expect(try TodayChoiceStore.read(disk, account: "a", grant: "1").effort == nil)
     }
 
+    // Large-text previews can leave a session in TrainPreview.store. The choice card
+    // correctly hides during a workout, so start both hosted scenarios with a fresh store.
     @Test func signedInOfflineCardAcceptsAnIntentionAndLeavesDuringTraining() async throws {
-        let rig = DirectionLiveHostedTests.Rig(online: false)
+        let rig = DirectionLiveHostedTests.Rig(online: false, isolatedTrain: true)
+        try #require(rig.train.active == nil)
         let env = rig.env
         try #require(await eventually { rig.auth.isSignedIn && env.reads.ownsRecord })
         let now = rig.clock.now()
@@ -157,7 +160,8 @@ struct TodayChoiceTests {
     @Test func optedInWindowFollowsTheLivePlannerWithoutPolling() async throws {
         let calendar = Calendar.current
         let now = SleepSchedule.date("21:44", on: MockData.today, calendar: calendar)
-        let rig = DirectionLiveHostedTests.Rig(extraFlags: [.sleepPlanner: true], now: now)
+        let rig = DirectionLiveHostedTests.Rig(extraFlags: [.sleepPlanner: true], now: now, isolatedTrain: true)
+        try #require(rig.train.active == nil)
         let env = rig.env
         try #require(await eventually { rig.auth.isSignedIn && env.reads.ownsRecord })
         let config = RemoteConfig(flags: ["sleep.planner": true], evaluatedAt: now, ttlSec: 3600, privacyPolicyVersion: "2026-12-17")
