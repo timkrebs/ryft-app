@@ -1,6 +1,6 @@
 ## Nutrition · Separate access for meals and water · 2026-12-31
 
-Branch `fix/fuel-purpose-drafts`
+PR #383 · `fix/fuel-purpose-drafts`
 
 ## Done
 
@@ -8,6 +8,8 @@ Branch `fix/fuel-purpose-drafts`
 - Use the existing account record, config reader, consent flow and outboxes. Keep refused entries out of automatic replay. Manual water drafts retain the ID, amount and original time, appear individually in today’s Nutrition view, and count toward the logout warning. Withdrawal removes them. Legacy bare hydration 404s without D478 retain service recovery.
 - Compared hosted light simulator captures with the Direction Fuel layout, type, button and card tokens. The new draft and consent states have no dedicated frame. Tested with local fixtures only. Lint including the platform exercise seed, 257 tests across ten suites and eight Nutrition UI tests passed on the simulator.
 - A refused meal creation or conflict requires explicit review. PATCH edits stay in the open editor, with a separate missing-entry message after a fresh config. Existing NFC sticker and HealthKit correction flows are outside the manual entry change.
+
+- The first CI run caught an early consent read during cold tab selection and a redundant preview appearance modifier. Check flags first and rely on the Direction appearance. All 164 tests in the six rerun suites passed, including both cold-start cases and the design scan.
 
 ## Open
 

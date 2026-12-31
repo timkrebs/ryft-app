@@ -468,7 +468,7 @@ extension FuelHomeData {
     }()
     ScrollView {
         DirectionFuelHome(data: data, actions: .init(saveWaterDraft: {}, discardWaterDraft: {})).padding(.horizontal, 14)
-    }.background(DirectionColor.cloud).directionPresented().preferredColorScheme(.light)
+    }.background(DirectionColor.cloud).directionPresented()
 }
 
 #Preview("Fuel · Read only") {

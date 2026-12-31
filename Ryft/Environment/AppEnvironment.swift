@@ -123,7 +123,10 @@ final class AppEnvironment {
     var mealPhotoEnabled: Bool { flags.newest(.nutritionRecognition) && flags.nutritionAccess != .unavailable }
 
     var diaryAccess: NutritionAccess {
-        !isDemo && consent.purposes?.foodDiary.read == false ? .unavailable : flags.nutritionAccess
+        // Tab selection runs during cold start. A disabled feature must not prime the consent cache.
+        let access = flags.nutritionAccess
+        guard access != .unavailable, !isDemo else { return access }
+        return consent.purposes?.foodDiary.read == false ? .unavailable : access
     }
 
     var showsNutritionTab: Bool { diaryAccess != .unavailable || hydrationEnabled }
@@ -172,7 +175,7 @@ final class AppEnvironment {
     var waterWritesPaused: Bool { fuelWritesPaused || (purposeWrite(water: true) ?? .open) != .open }
 
     var hydrationEnabled: Bool {
-        (isDemo || consent.purposes?.hydration.read != false) && flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
+        flags.newest(.hydrationEnabled) && (isDemo || (auth.isSignedIn && consent.purposes?.hydration.read != false))
     }
     var knownHydrationFlag: Bool? {
         if let flags = flags as? FlagStore, flags.account != auth.accountID || flags.demo != isDemo { return nil }
