@@ -22,6 +22,17 @@ let decoder: JSONDecoder = {
 }()
 
 let types: [String: (Data) throws -> Void] = [
+    "ActivityPut": { _ = try decoder.decode(ActivityContract.ActivityPut.self, from: $0) },
+    "ActivityPause": { _ = try decoder.decode(ActivityContract.ActivityPause.self, from: $0) },
+    "ActivityDay": { _ = try decoder.decode(ActivityContract.ActivityDay.self, from: $0) },
+    "ActivityScoring": { _ = try decoder.decode(ActivityContract.ActivityScoring.self, from: $0) },
+    "ActivityLink": { _ = try decoder.decode(ActivityContract.ActivityLink.self, from: $0) },
+    "Activity": { _ = try decoder.decode(ActivityContract.Activity.self, from: $0) },
+    "ActivityList": { _ = try decoder.decode(ActivityContract.ActivityList.self, from: $0) },
+    "ActivityChanges": { _ = try decoder.decode(ActivityContract.ActivityChanges.self, from: $0) },
+    "ActivityConflict": { _ = try decoder.decode(ActivityContract.ActivityConflict.self, from: $0) },
+    "ActivityGone": { _ = try decoder.decode(ActivityContract.ActivityGone.self, from: $0) },
+    "[ActivityDay]": { _ = try decoder.decode([ActivityContract.ActivityDay].self, from: $0) },
     "SyncResponse": { _ = try decoder.decode(SyncResponse.self, from: $0) },
     "User": { _ = try decoder.decode(User.self, from: $0) },
     "AccountDeleted": { _ = try decoder.decode(AccountDeleted.self, from: $0) },

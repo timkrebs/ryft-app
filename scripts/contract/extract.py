@@ -43,6 +43,18 @@ MAP = [
 ]
 
 TAGGED_TYPES = {
+    "model.RemoteConfig": "RemoteConfig",
+    "model.ActivityPut": "ActivityPut",
+    "model.ActivityPause": "ActivityPause",
+    "model.ActivityDay": "ActivityDay",
+    "model.ActivityScoring": "ActivityScoring",
+    "model.ActivityLink": "ActivityLink",
+    "model.Activity": "Activity",
+    "model.ActivityList": "ActivityList",
+    "model.ActivityChanges": "ActivityChanges",
+    "model.ActivityConflict": "ActivityConflict",
+    "model.ActivityGone": "ActivityGone",
+    "[]model.ActivityDay": "[ActivityDay]",
     "model.GoalProfile": "GoalProfile",
     "model.GoalProfilePreconditionFailed": "GoalProfilePreconditionFailed",
     "model.APIError": "APIErrorBody",
@@ -104,9 +116,17 @@ def main() -> int:
         examples.append((needle, typ, name, found[index]))
     for tag, typ in TAGGED_TYPES.items():
         name = f"{typ[1:-1]}-list" if typ.startswith("[") else typ
-        pattern = rf"<!-- type: {re.escape(tag)} -->\s*^```json\n(.*?)\n```"
-        for index, body in enumerate(re.findall(pattern, doc, re.M | re.S), start=1):
-            examples.append((tag, typ, f"{name}-{index}", body))
+        pattern = rf"<!-- type: {re.escape(tag)}(?:\*(\d+))? -->\s*^```json\n(.*?)\n```"
+        index = 0
+        for count, block in re.findall(pattern, doc, re.M | re.S):
+            # API.md uses *N for N independent JSON values, one per line.
+            bodies = [line for line in block.splitlines() if line.strip()] if count else [block]
+            if count and (not bodies or len(bodies) != int(count)):
+                print(f"expected {count} examples for {tag}, found {len(bodies)}")
+                failed += 1
+            for body in bodies:
+                index += 1
+                examples.append((tag, typ, f"{name}-{index}", body))
     for needle, typ, name, example in examples:
         body = resolve(clean(example), known)
         if needle in FRAGMENTS:
