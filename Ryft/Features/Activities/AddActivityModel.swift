@@ -47,7 +47,10 @@ final class AddActivityModel: Identifiable {
     var start: Date
     var end: Date
     var distanceText: String
-    var effort: Int?
+    var effort: Int? {
+        // Only an untouched picker can carry forward a half step. Clearing is an explicit edit.
+        didSet { originalHalfStep = nil }
+    }
     var notes: String {
         didSet { if notes.count > Self.notesLimit { notes = String(notes.prefix(Self.notesLimit)) } }
     }

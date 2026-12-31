@@ -68,6 +68,22 @@ struct AddActivityModelTests {
         #expect(g.env.activities.save(manual: draft) == nil && g.env.activities.update(first.id, draft) == nil)
     }
 
+    @Test func clearingAnEditedEffortDoesNotRestoreThePreviousHalfStep() throws {
+        let g = Graph()
+        var draft = AddActivityModel(env: g.env, day: g.today).draft
+        draft.rpe = 6.5
+        let first = try #require(g.env.activities.save(manual: draft))
+        let edit = AddActivityModel(env: g.env, editing: first.activity, merged: false)
+        #expect(edit.draft.rpe == 6.5)
+        edit.effort = 7
+        #expect(edit.draft.rpe == 7)
+        edit.effort = nil
+        #expect(edit.draft.rpe == nil)
+        try #require(edit.save())
+        let row = try #require(g.env.activities.snapshot(id: first.id))
+        #expect(row.rpe == nil && row.perceivedEffort == nil && row.localRevision == 2)
+    }
+
     @Test func addingTodayDefaultsToTheLastHourAndSavesOnThisIPhone() throws {
         let g = Graph()
         let model = AddActivityModel(env: g.env, day: g.today)
