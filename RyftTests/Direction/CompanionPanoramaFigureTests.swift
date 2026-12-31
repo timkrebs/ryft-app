@@ -61,6 +61,29 @@ struct CompanionPanoramaFigureTests {
         try #require(sheet.pngData()).write(to: folder.appendingPathComponent(name))
     }
 
+    @Test func portraitsAndJumpsStayInsideThePanorama() throws {
+        var stills: [UIImage] = []
+        for level in CompanionDrawing.levels {
+            for kind in CompanionKind.allCases {
+                let key = "\(kind.name) L\(level)"
+                let still = try render(kind, level, .idle, 0)
+                let clear = try clearEdges(still)
+                #expect(clear, "Edge contact at \(key)")
+                if stills.count >= CompanionKind.allCases.count {
+                    let prior = stills[stills.count - CompanionKind.allCases.count]
+                    #expect(prior.pngData() != still.pngData(), "Unchanged stage at \(key)")
+                }
+                stills.append(still)
+                for phase in [0.16, 0.31, 0.45, 0.5, 0.55, 0.6, 0.65, 0.81, 0.9, 1.11, 1.34, 1.69, 1.84] {
+                    let jump = try render(kind, level, .celebrate, phase / kind.tempo)
+                    let inside = try clearEdges(jump)
+                    #expect(inside, "Edge contact at \(key), jump \(phase)")
+                }
+            }
+        }
+        try save(stills, pose: .idle, seconds: 0)
+    }
+
     @Test func matrix() throws {
         let csv = try DirectionSources.read("docs/work/2026-12-23-companions/Animationsmatrix.csv")
         let rows = csv.split(separator: "\n").dropFirst().map { $0.split(separator: ";") }

@@ -6,6 +6,7 @@ struct CompanionPanoramaFigure: View {
     let level: Int
     let pose: CompanionPose
     let seconds: Double
+    var attention = CrewAttention()
 
     var body: some View {
         Canvas { context, size in
@@ -13,7 +14,9 @@ struct CompanionPanoramaFigure: View {
             context.translateBy(x: size.width / 2, y: size.height - 14 * scale)
             context.scaleBy(x: scale * 122 / 160, y: scale * 122 / 160)
             let phase = seconds.isFinite ? max(0, seconds) : 0
-            CrewFrame.sample(kind, level, pose, phase).drawGrounded(context)
+            var frame = CrewFrame.sample(kind, level, pose, phase)
+            frame.attention = attention
+            frame.drawGrounded(context)
         }
         .accessibilityHidden(true)
     }

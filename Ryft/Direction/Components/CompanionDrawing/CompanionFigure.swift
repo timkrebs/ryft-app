@@ -17,10 +17,13 @@ struct CompanionFigure: View {
     var level = 1
     var pose = CompanionPose.idle
     var seconds = 0.0
+    var attention = CrewAttention()
 
     var body: some View {
         Canvas { context, size in
-            CrewFrame.sample(kind, level, pose, seconds).draw(context, size: size)
+            var frame = CrewFrame.sample(kind, level, pose, seconds)
+            frame.attention = attention
+            frame.draw(context, size: size)
         }
         .aspectRatio(160.0 / 144, contentMode: .fit)
         .accessibilityHidden(true)

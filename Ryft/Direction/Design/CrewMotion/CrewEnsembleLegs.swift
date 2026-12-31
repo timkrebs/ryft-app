@@ -23,11 +23,7 @@ extension CrewEnsemble {
                 c.p("M-6 -4L7 -7M-6 1L8 -2M-5 6L7 3M-4 11L6 8", nil, k, 1.6)
                 return
             }
-            c.p("M-9 -4Q-9 -9 -6 -9Q0 -4 5 -10Q9 -12 12 -7L19 -3Q24 0 22 7Q16 10 -8 9Q-14 8 -9 -4Z", w, k, 2.8)
-            c.p("M-10 3Q-1 5 22 2M8 -8L5 -5M13 -6L10 -3", nil, k, 1.85)
-            if q > 1 { c.p("M-7 -2L-3 1L1 -2", nil, l, 3) }
-            if q > 2 { c.p("M-7 6H14", nil, k, 1.45) }
-            if q == 4 { c.p("M4 0L7 -3H10L7 0ZM10 0L13 -3H16L13 0Z", l, nil) }
+            c.sneaker(stage: q)
         }
     }
 

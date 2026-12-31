@@ -97,7 +97,8 @@ struct JourneyPage: View {
 
     @ViewBuilder private func overview(_ week: JourneyWeekInput) -> some View {
         if let kind = input.illustrated {
-            CompanionDetailHero(kind: kind, level: input.level, enabled: ascent == nil && !editing && !choosing, responsive: true) {
+            CompanionDetailHero(kind: kind, level: input.level, enabled: ascent == nil && !editing && !choosing,
+                                responsive: true, confirmed: week.paid) {
                 choice = kind
                 choosing = true
             }.disabled(!input.canConfigure)

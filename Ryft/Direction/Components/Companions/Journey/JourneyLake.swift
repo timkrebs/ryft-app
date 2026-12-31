@@ -38,7 +38,7 @@ struct JourneyLake: View {
         .journeyCard()
         .task(id: start) {
             guard start != nil else { return }
-            try? await Task.sleep(for: .seconds(2.4))
+            try? await Task.sleep(for: .seconds(selection == .waves ? 4.7 : 2.4))
             if !Task.isCancelled { start = nil }
         }
         .onChange(of: motion.paused) { if motion.paused { start = nil } }
@@ -74,7 +74,8 @@ struct JourneyLake: View {
                         }
                     }
                 }
-                CompanionFigure(kind: .pli, level: input.level, pose: selection == .stone && time > 0 ? .celebrate : .idle, seconds: time)
+                CompanionFigure(kind: .pli, level: input.level, seconds: time,
+                                attention: .reaction(.pli, selection == .stone ? .celebrate : .listen, age: time))
                     .frame(width: 132, height: 126)
                     .padding(.bottom, 6)
             }

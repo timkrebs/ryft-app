@@ -61,6 +61,7 @@ struct DawnWelcome: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var rotation: DawnRotation
     @State private var previous: CompanionKind?
+    @State private var previousAge = 0.0
     @State private var entry: ContinuousClock.Instant?
     @State private var change: ContinuousClock.Instant?
     @State private var countdown: ContinuousClock.Instant?
@@ -126,6 +127,7 @@ struct DawnWelcome: View {
 
     private func switched(from old: CompanionKind) {
         guard old != rotation.current else { return }
+        previousAge = (change ?? entry).map { $0.duration(to: .now) / .seconds(1) } ?? 0
         previous = reduceMotion ? nil : old
         change = .now
     }
@@ -176,7 +178,7 @@ struct DawnWelcome: View {
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !active)) { _ in
                     let now = ContinuousClock.now
                     let seconds = entry.map { $0.duration(to: now) / .seconds(1) } ?? 0
-                    let elapsed = change.map { $0.duration(to: now) / .seconds(1) } ?? 1
+                    let elapsed = (change ?? entry).map { $0.duration(to: now) / .seconds(1) } ?? 0
                     ZStack {
                         DawnPanorama(seconds: seconds, quiet: reduceMotion)
                         actors(seconds: seconds, elapsed: elapsed)
@@ -192,15 +194,28 @@ struct DawnWelcome: View {
     }
 
     private func actors(seconds: Double, elapsed: Double) -> some View {
-        let arriving = reduceMotion ? 1 : 1 - pow(max(0, 1 - elapsed / 0.46), 3)
+        let arriving = reduceMotion || previous == nil ? 1 : 1 - pow(max(0, 1 - elapsed / 0.46), 3)
         return ZStack {
             if let previous, elapsed < 0.28, !reduceMotion {
-                CompanionFigure(kind: previous, pose: previous.dawnPose, seconds: max(0, seconds - elapsed) * previous.dawnSpeed)
+                actor(previous, seconds: max(0, seconds - elapsed), elapsed: previousAge)
                     .offset(x: -54 * elapsed / 0.28).opacity(1 - elapsed / 0.28)
             }
-            CompanionFigure(kind: rotation.current, pose: rotation.current.dawnPose,
-                            seconds: reduceMotion ? 1.1 : seconds * rotation.current.dawnSpeed)
+            actor(rotation.current, seconds: seconds, elapsed: elapsed)
                 .offset(x: 58 * (1 - arriving)).opacity(arriving)
+        }
+    }
+
+    private func actor(_ kind: CompanionKind, seconds: Double, elapsed: Double) -> some View {
+        let blend = reduceMotion ? 1 : CrewAttention.smooth((elapsed - 1.92 / kind.tempo) / 0.26)
+        return ZStack {
+            if blend < 1 {
+                CompanionFigure(kind: kind, seconds: seconds, attention: .reaction(kind, .greet, age: elapsed))
+                    .opacity(1 - blend)
+            }
+            if blend > 0 {
+                CompanionFigure(kind: kind, pose: kind.dawnPose, seconds: reduceMotion ? 1.1 : seconds * kind.dawnSpeed)
+                    .opacity(blend)
+            }
         }
     }
 
@@ -275,7 +290,7 @@ struct DawnWelcome: View {
             switched(from: old)
         } label: {
             VStack(spacing: 1) {
-                CompanionFigure(kind: kind, pose: kind.dawnPose, seconds: 1.1)
+                CompanionFigure(kind: kind)
                     .frame(maxWidth: 58).frame(height: 46)
                 Text(String(kind.name)).directionText(.captionStrong).fixedSize(horizontal: false, vertical: true)
             }

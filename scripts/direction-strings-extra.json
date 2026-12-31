@@ -212,6 +212,42 @@
       "en": "1 activity",
       "de": "1 Aktivität"
     },
+    "lakeside_title": {
+      "en": "Meet the companions",
+      "de": "Begleiter kennenlernen"
+    },
+    "lakeside_location": {
+      "en": "By the lake",
+      "de": "Am Seeufer"
+    },
+    "lakeside_greet": {
+      "en": "Say hi",
+      "de": "Begrüßen"
+    },
+    "lakeside_listen": {
+      "en": "Listen",
+      "de": "Zuhören"
+    },
+    "lakeside_celebrate": {
+      "en": "Goal reached",
+      "de": "Ziel erreicht"
+    },
+    "lakeside_pause": {
+      "en": "Pause animation",
+      "de": "Animation pausieren"
+    },
+    "lakeside_play": {
+      "en": "Play animation",
+      "de": "Animation abspielen"
+    },
+    "lakeside_hint": {
+      "en": "Move your finger across the scene to guide their gaze.",
+      "de": "Bewege deinen Finger über die Szene. Der Blick folgt dir."
+    },
+    "lakeside_close": {
+      "en": "Done",
+      "de": "Fertig"
+    },
     "agenda_pli": {
       "en": "Say hi to Pli",
       "de": "Pli begrüßen"

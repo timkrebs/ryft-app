@@ -75,10 +75,10 @@ struct CompanionGesture: View {
             if let start, !reduceMotion {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tick in
                     let elapsed = max(0, tick.date.timeIntervalSince(start))
-                    CompanionFigure(kind: kind, level: level, pose: .celebrate, seconds: min(1.82, elapsed * 1.14))
+                    CompanionFigure(kind: kind, level: level, seconds: elapsed, attention: .reaction(kind, .greet, age: elapsed))
                 }
                 .task(id: start) {
-                    try? await Task.sleep(for: .milliseconds(1600))
+                    try? await Task.sleep(for: .seconds(2.1 / kind.tempo))
                     if !Task.isCancelled { self.start = nil }
                 }
             } else {
