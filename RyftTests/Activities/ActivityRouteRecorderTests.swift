@@ -33,6 +33,67 @@ struct ActivityRouteRecorderTests {
 
     private func time(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
 
+    @Test(arguments: [true, false])
+    func storageKeepsStartZoneAndClosedPausesAcrossRecovery(gps: Bool) throws {
+        let clock = TestClock()
+        let store = ActivityStore(store: TrainStore(inMemory: true), clock: clock, account: { "owner" })
+        let t = clock.now().addingTimeInterval(-240)
+        func at(_ seconds: Double) -> Date { t.addingTimeInterval(seconds) }
+        let zone = try #require(TimeZone(identifier: "Pacific/Auckland"))
+        let recorder = ActivityRouteRecorder(source: FakeActivityRouteSource())
+        recorder.start(.walking, gps: gps, at: t, timezone: zone)
+        recorder.pause(at: at(10.25))
+        recorder.resume(at: at(15.75))
+        let first = try #require(recorder.checkpoint(id: UUID(), grant: "grant", at: at(40)))
+        try #require(store.checkpointRecording(first, owner: "owner", replacing: nil))
+        #expect(store.snapshot(id: first.id)?.timezone == zone.identifier)
+        let saved = try #require(store.interruptedRecording(owner: "owner", grant: "grant"))
+        let restored = ActivityRouteRecorder(source: FakeActivityRouteSource())
+        try #require(restored.restore(saved))
+        restored.resume(at: at(60))
+        restored.pause(at: at(100))
+        restored.finish(at: at(110))
+        let frozen = try #require(restored.snapshot(at: at(110)))
+        func save(_ snapshot: TrackSnapshot) -> LocalActivitySnapshot? {
+            // No fix. The presentation layer passes false for measured distance.
+            store.saveRecording(id: first.id, owner: "owner", sport: .walking, startedAt: t, endedAt: at(110),
+                                snapshot: snapshot, gps: false, replacing: saved)
+        }
+        let row = try #require(save(frozen))
+        #expect(row.timezone == zone.identifier && row.inputRaw == (gps ? "gps" : "timer"))
+        #expect(row.distanceM == nil && row.createdAt == clock.now() && row.updatedAt == row.createdAt)
+        #expect(row.movingSec == 74.5 && row.localOnly && row.serverRevision == nil)
+        #expect(row.pauses == [DateInterval(start: at(10.25), end: at(15.75)), DateInterval(start: at(40), end: at(60)),
+                               DateInterval(start: at(100), end: at(110))])
+        #expect(save(frozen) == row)
+        var changed = frozen
+        changed.timezone = "Europe/Berlin"
+        #expect(save(changed) == nil)
+        changed = frozen
+        changed.pauses?[0] = PauseInterval(kind: .manual, start: at(11), end: at(16.5))
+        #expect(save(changed) == nil)
+        #expect(store.snapshot(id: row.id) == row)
+    }
+
+    @Test func preUpgradeCheckpointDoesNotInheritTodaysTimezoneOrInventAnInterruption() throws {
+        let recorder = ActivityRouteRecorder(source: FakeActivityRouteSource())
+        recorder.start(.yoga, gps: false, at: start)
+        var old = try #require(recorder.checkpoint(id: UUID(), grant: "g", at: time(55)))
+        old.timezone = nil
+        let data = try JSONEncoder().encode(old)
+        let recovered = try JSONDecoder().decode(RecordingCheckpoint.self, from: data)
+        let restored = ActivityRouteRecorder(source: FakeActivityRouteSource())
+        try #require(restored.restore(recovered))
+        restored.finish(at: recovered.time)
+        let result = try #require(restored.snapshot(at: recovered.time))
+        #expect(result.timezone == nil && result.movingSec == 55)
+        let store = ActivityStore(store: TrainStore(inMemory: true), clock: TestClock(now: time(80)), account: { "owner" })
+        try #require(store.checkpointRecording(recovered, owner: "owner", replacing: nil))
+        let row = try #require(store.saveRecording(id: old.id, owner: "owner", sport: .yoga, startedAt: start, endedAt: recovered.time,
+                                                   snapshot: result, gps: false, replacing: recovered))
+        #expect(row.timezone == nil && row.pauses == [] && row.localOnly)
+    }
+
     @Test func changesReportSettledControlStatesSynchronously() {
         let recorder = ActivityRouteRecorder(source: FakeActivityRouteSource())
         var times: [Date] = []

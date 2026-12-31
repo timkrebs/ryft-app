@@ -10,6 +10,8 @@ struct RecordingCheckpoint: Codable, Equatable, Sendable {
     let paused: Bool
     let pipeline: TrackPipeline.Resume
     var goalMinutes: Int?
+    /// Missing on older checkpoints. Never substitute the time zone at recovery.
+    var timezone: String?
     static let goalRange = 1...1440
 
     var phase: String { paused ? "paused" : "recording" }

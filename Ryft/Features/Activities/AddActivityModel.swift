@@ -41,11 +41,16 @@ final class AddActivityModel: Identifiable {
     /// The activity being edited, as shown (the platform's copy, or this iPhone's row).
     @ObservationIgnored private let original: SportActivity?
 
+    private let entryTimezone = TimeZone.current
+    private var originalHalfStep: Double?
     var sport: Sport
     var start: Date
     var end: Date
     var distanceText: String
-    var effort: Int?
+    var effort: Int? {
+        // Only an untouched picker can carry forward a half step. Clearing is an explicit edit.
+        didSet { originalHalfStep = nil }
+    }
     var notes: String {
         didSet { if notes.count > Self.notesLimit { notes = String(notes.prefix(Self.notesLimit)) } }
     }
@@ -109,6 +114,7 @@ final class AddActivityModel: Identifiable {
         distanceText = treadmillRevision == nil ? ActivityFormat.input(fromMeters: activity.distanceM, locale: locale)
             : ActivityFormat.treadmillInput(activity.distanceM, locale: locale)
         effort = activity.perceivedEffort
+        if let exact = local?.rpe, Int(exactly: exact) == nil { originalHalfStep = exact }
         notes = activity.notes ?? ""
     }
 
@@ -205,6 +211,8 @@ final class AddActivityModel: Identifiable {
         var draft = ActivityDraft(sport: sport, start: measured ? original?.start ?? start : start,
                                   end: measured ? original?.end ?? end : end, distanceM: distance,
                                   perceivedEffort: effort, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines))
+        draft.timezone = entryTimezone
+        if effort == nil { draft.rpe = originalHalfStep }
         draft.treadmillRevision = treadmillRevision
         return draft
     }
