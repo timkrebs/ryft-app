@@ -158,6 +158,7 @@ final class HydrationStore {
     }
 
     nonisolated static func stateKey(_ account: String) -> String { "hydration.state.\(account)" }
+    nonisolated static func refusalKey(_ account: String) -> String { "hydration.refusals.\(account)" }
     nonisolated static func deletesKey(_ account: String) -> String { "hydration.deletes.\(account)" }
 
     var enabled: Bool { env.hydrationEnabled }
@@ -582,6 +583,7 @@ final class HydrationStore {
     func consentClosed() {
         healthSink.consentClosed()
         guard prepareAccount(), state.waterDrafts?.isEmpty == false || state.queue.contains(where: { !$0.write.isErasure }) else { return }
+        rememberRefusal(state.queue, withdraw: true)
         state.waterDrafts = nil
         dropDataWrites()
         staged()
@@ -657,6 +659,7 @@ final class HydrationStore {
             state.queue.removeAll { $0.write.isErasure && !ids.contains($0.id) }
             let present = Set(state.queue.map(\.id))
             state.queue += erasures.filter { !present.contains($0.id) }
+            restoreRefusal(account)
         } else {
             state = .init()
         }
@@ -723,6 +726,37 @@ final class HydrationStore {
         return true
     }
 
+    // A failed document save leaves the pre-refusal grant and queue on disk. Keep only
+    // opaque queue IDs here. An explicit retry uses a new queue ID for the same drink.
+    private struct Refusal: Codable {
+        var ids: Set<UUID> = []
+        var withdrawn = false
+    }
+
+    private func rememberRefusal(_ entries: [Entry], withdraw: Bool = false) {
+        guard let account = binding?.account else { return }
+        let key = Self.refusalKey(account)
+        var refusal = WireCoding.decode(Refusal.self, env.defaults.data(forKey: key)) ?? Refusal()
+        let ids = Set(entries.filter { !$0.write.isErasure }.map(\.id))
+        refusal.ids.formUnion(ids)
+        refusal.withdrawn = refusal.withdrawn || withdraw
+        env.defaults.set(WireCoding.encode(refusal), forKey: key)
+        // A failed save falls back to this snapshot for the diary total.
+        durableState.queue.removeAll { ids.contains($0.id) }
+    }
+
+    private func restoreRefusal(_ account: String) {
+        guard let refusal = WireCoding.decode(Refusal.self, env.defaults.data(forKey: Self.refusalKey(account))) else { return }
+        let rejected = state.queue.filter { !$0.write.isErasure && refusal.ids.contains($0.id) }
+        if refusal.withdrawn || env.consentWithdrawn {
+            state.waterDrafts = nil
+        } else {
+            state.keepWaterDrafts(from: rejected)
+        }
+        state.queue.removeAll { !$0.write.isErasure && refusal.ids.contains($0.id) }
+        needsSave = true
+    }
+
     private func savedErasures(_ account: String) -> [Entry] {
         WireCoding.decode([Entry].self, env.defaults.data(forKey: Self.deletesKey(account))) ?? []
     }
@@ -750,6 +784,11 @@ final class HydrationStore {
         guard let data = WireCoding.encode(state) else { throw StorageFailure() }
         disk.saveDocumentData(data, key: Self.stateKey(account), at: now)
         guard disk.save(), !env.isLive || disk.isDurable else { throw StorageFailure() }
+        let key = Self.refusalKey(account)
+        if env.defaults.data(forKey: key) != nil {
+            guard try disk.committedDocumentData(key: Self.stateKey(account)) == data else { throw StorageFailure() }
+            env.defaults.removeObject(forKey: key)
+        }
         if erasures != saved + added {
             try storeErasures(erasures, account: account)
         }
@@ -1040,14 +1079,12 @@ extension HydrationStore {
                             }
                         }
                         if !entry.write.isErasure {
-                            let count = state.queue.count
-                            if !env.consentWithdrawn {
-                                state.keepWaterDrafts(from: state.queue.filter { $0.grant == rejectedGrant || $0.grant == nil })
-                            }
-                            state.queue.removeAll {
-                                !$0.write.isErasure && ($0.grant == rejectedGrant || $0.grant == nil)
-                            }
-                            if state.queue.count != count {
+                            let refused = state.queue.filter { !$0.write.isErasure && ($0.grant == rejectedGrant || $0.grant == nil) }
+                            if !refused.isEmpty {
+                                rememberRefusal(refused, withdraw: env.consentWithdrawn)
+                                if !env.consentWithdrawn { state.keepWaterDrafts(from: refused) }
+                                let ids = Set(refused.map(\.id))
+                                state.queue.removeAll { ids.contains($0.id) }
                                 rejectionRevision += 1
                                 try persist()
                             }
@@ -1076,6 +1113,7 @@ extension HydrationStore {
                     if code == 404, response.code == nil {
                         if env.consent.purposes != nil, case .createLog(let input) = entry.write,
                            input.source != .nfc, input.drinkType == "water", !env.consentWithdrawn {
+                            rememberRefusal(state.queue.filter { $0.write.logID == input.clientLogId })
                             state.keepWaterDrafts(from: [entry])
                             state.queue.removeAll { !$0.write.isErasure && $0.write.logID == input.clientLogId }
                             rejectionRevision += 1
