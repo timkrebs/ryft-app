@@ -43,6 +43,31 @@ struct AddActivityModelTests {
         }
     }
 
+    @Test func editingNotesWithTheWholeStepPickerKeepsHalfEffortAndOriginalZone() throws {
+        let g = Graph()
+        var draft = AddActivityModel(env: g.env, day: g.today).draft
+        draft.timezone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        draft.variant = "future_variant"
+        draft.format = .intervals
+        draft.rpe = 6.5
+        let first = try #require(g.env.activities.save(manual: draft))
+        #expect(first.rpe == 6.5 && first.perceivedEffort == nil && first.pauses == [])
+        let edit = AddActivityModel(env: g.env, editing: first.activity, merged: false)
+        edit.notes = "Lunch"
+        try #require(edit.save())
+        let row = try #require(g.env.activities.snapshot(id: first.id))
+        #expect(row.rpe == 6.5 && row.variant == "future_variant" && row.inputRaw == "manual")
+        #expect(row.formatRaw == "intervals")
+        #expect(row.timezone == "Asia/Tokyo" && row.createdAt == first.createdAt)
+        #expect(row.localRevision == 2 && row.notes == "Lunch")
+        draft.perceivedEffort = 7
+        draft.sport = .cycling
+        let changed = try #require(g.env.activities.update(first.id, draft))
+        #expect(changed.rpe == 7 && changed.perceivedEffort == 7 && changed.variant == nil)
+        draft.rpe = 7.25
+        #expect(g.env.activities.save(manual: draft) == nil && g.env.activities.update(first.id, draft) == nil)
+    }
+
     @Test func addingTodayDefaultsToTheLastHourAndSavesOnThisIPhone() throws {
         let g = Graph()
         let model = AddActivityModel(env: g.env, day: g.today)

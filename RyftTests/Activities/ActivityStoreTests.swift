@@ -88,6 +88,71 @@ private final class Harness {
 @Suite("Activity store: documents")
 @MainActor
 struct ActivityStoreDocumentTests {
+    @Test func serverRevisionIsIndependentAccountBoundAndAtomic() throws {
+        let disk = RefusingPersistence()
+        let clock = TestClock()
+        let store = ActivityStore(store: disk, clock: clock, account: { "owner" })
+        let t = clock.now()
+        let row = LocalActivity(account: "owner", sport: .yoga, origin: .manual, start: t.addingTimeInterval(-600),
+                                end: t, movingSec: 600, localRevision: 3, createdAt: t)
+        row.createdWithUploadSupport = true
+        disk.context.insert(row)
+        try disk.context.save()
+        let id = row.id
+        func confirm(_ sent: Int, _ received: Int, owner: String = "owner") -> Bool {
+            store.confirmSummary(id, owner: owner, localRevision: sent, serverRevision: received)
+        }
+        #expect(store.snapshot(id: id)?.baseRevision == 0)
+        store.setSent(id, t)
+        #expect(store.snapshot(id: id)?.baseRevision == nil)
+        #expect(!confirm(3, 42, owner: "other") && !confirm(4, 42) && !confirm(0, 42) && !confirm(3, 0))
+        disk.refuses = true
+        #expect(!confirm(2, 42))
+        let failed = try #require(store.snapshot(id: id))
+        #expect(failed.sentAt == t && failed.confirmedRevision == 0 && failed.serverRevision == nil)
+        disk.refuses = false
+        try #require(confirm(2, 42))
+        let edited = try #require(store.snapshot(id: id))
+        #expect(edited.baseRevision == 42 && edited.confirmedRevision == 2 && edited.localRevision == 3 && edited.needsUpload)
+        let version = store.revision
+        #expect(confirm(2, 42) && store.revision == version)
+        #expect(!confirm(1, 43) && !confirm(2, 43) && !confirm(3, 41))
+        // A no-op PUT can confirm the next local edit without incrementing the server counter.
+        try #require(confirm(3, 42))
+        #expect(store.snapshot(id: id)?.needsUpload == false)
+        let draft = ActivityDraft(sport: .yoga, start: t.addingTimeInterval(-600), end: t, notes: "Later")
+        let updated = try #require(store.update(id, draft))
+        #expect(updated.localRevision == 4 && updated.baseRevision == 42)
+        try #require(store.tombstone(id))
+        try #require(confirm(4, 43))
+        let tombstone = try #require(store.snapshot(id: id))
+        #expect(tombstone.isTombstone && tombstone.needsUpload && tombstone.baseRevision == 43 && tombstone.notes.isEmpty)
+    }
+
+    @Test func localOnlyAndLegacyConfirmationsNeverBecomeServerRevisions() throws {
+        let h = Harness()
+        let saved = try #require(h.store.save(manual: h.run(7)))
+        #expect(saved.localOnly && saved.baseRevision == nil && saved.timezone == TimeZone.current.identifier)
+        #expect(!h.store.confirmSummary(saved.id, owner: "account-a", localRevision: 1, serverRevision: 8))
+        try #require(h.store.confirm(saved.id, revision: 1))
+        let confirmed = try #require(h.store.snapshot(id: saved.id))
+        #expect(confirmed.confirmedRevision == 1 && confirmed.serverRevision == nil && confirmed.baseRevision == nil)
+    }
+
+    @Test func failedManualWritesNeverPublishASnapshotOrAdvanceTheRevision() throws {
+        let disk = RefusingPersistence()
+        let store = ActivityStore(store: disk, clock: TestClock(), account: { "owner" })
+        var draft = Harness().run(8)
+        disk.refuses = true
+        #expect(store.save(manual: draft) == nil && store.allSnapshots().isEmpty)
+        disk.refuses = false
+        let saved = try #require(store.save(manual: draft))
+        disk.refuses = true
+        draft.notes = "Changed"
+        #expect(store.update(saved.id, draft) == nil)
+        #expect(store.snapshot(id: saved.id) == saved && store.revision == 1)
+    }
+
     @Test func aManualSaveIsARevisionOneDocumentOnItsDay() throws {
         let h = Harness()
         let saved = try #require(h.store.save(manual: h.run(7, notes: "Easy loop")))
@@ -571,6 +636,28 @@ struct ActivityStoreRecordingTests {
         _ = pipeline.finish(at: end)
         let row = try #require(save(pipeline.snapshot(at: end)))
         #expect(row.movingSec == 5 && row.distanceM == nil && h.store.revision == 1)
+    }
+
+    @Test func pauseValidationRejectsOpenOverlappingAndInconsistentIntervals() throws {
+        let h = Harness()
+        let end = h.clock.now()
+        let start = end.addingTimeInterval(-360)
+        func save(_ pauses: [PauseInterval]) -> LocalActivitySnapshot? {
+            var snapshot = finished()
+            snapshot.pauses = pauses
+            return h.store.saveRecording(id: UUID(), owner: "account-a", sport: .running, startedAt: start, endedAt: end,
+                                         snapshot: snapshot, gps: true)
+        }
+        let one = PauseInterval(kind: .manual, start: start, end: start.addingTimeInterval(30))
+        #expect(save([]) == nil && save([one]) == nil && save([one, one]) == nil)
+        #expect(save([PauseInterval(kind: .manual, start: start)]) == nil)
+        #expect(save([PauseInterval(kind: .manual, start: end, end: end.addingTimeInterval(60))]) == nil)
+        #expect(h.store.revision == 0 && h.store.allSnapshots().isEmpty)
+        let two = PauseInterval(kind: .auto, start: end.addingTimeInterval(-30), end: end)
+        let saved = try #require(save([one, two]))
+        #expect(saved.pauses?.count == 2 && saved.movingSec == 300)
+        let updated = try #require(h.store.update(saved.id, h.run(4)))
+        #expect(updated.pauses == saved.pauses && updated.movingSec == saved.movingSec)
     }
 
     @Test func rejectsInvalidMeasurementsAndWindowsBeforeWriting() {
