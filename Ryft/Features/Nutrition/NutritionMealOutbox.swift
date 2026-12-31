@@ -103,7 +103,6 @@ final class NutritionMealOutbox {
         persist(draft, account: account, in: env)
         guard entry(account, in: env) == draft else { throw NutritionInputError.storage }
         guard env.connectivity.isOnline else { throw NutritionInputError.offline }
-        if gate == .policyUnknown && !withdrawn { throw CancellationError() }
         guard draft.grant != nil else { throw NutritionInputError.mealConsent }
         return try await send(draft, account: account, api: api, env: env, owner: owner)
     }
@@ -115,6 +114,23 @@ final class NutritionMealOutbox {
             sending[owner]?.remove(meal.clientRequestId)
             if sending[owner]?.isEmpty == true { sending[owner] = nil }
             if isDispatched(meal, owner: owner) { dispatched[owner] = nil }
+        }
+        // An expired config is not a refusal. Refresh it once while holding the same request's sending lock.
+        // Never substitute a later grant or a different account for the one that saved this draft.
+        if env.nutritionDiaryGate() == .policyUnknown {
+            do {
+                try await env.consent.revalidate()
+            } catch {
+                if error.isCancellation { throw error }
+                throw NutritionInputError.mealPolicyUnavailable
+            }
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: env), entry(account, in: env) == draft else { throw CancellationError() }
+            guard !env.fuelWritesPaused else { throw NutritionInputError.diaryReadOnly }
+            guard env.nutritionDiaryGate() != .policyUnknown else { throw NutritionInputError.mealPolicyUnavailable }
+            guard env.nutritionDiaryGate() == nil, !env.consentWithdrawn, isBound(draft, in: env) else {
+                throw NutritionInputError.mealConsent
+            }
         }
         let saved = try await env.auth.withBoundAccount(owner) {
             try await api.createNutritionMeal(meal) { @MainActor in

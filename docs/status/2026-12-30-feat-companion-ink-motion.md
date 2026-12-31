@@ -12,6 +12,7 @@ PR #380 · `feat/companion-ink-motion`
 - Reproduced the app-icon source scan failure from CI, renamed two ambiguous portrait helpers and left the scan intact. The expanded run passed 172 tests in 21 suites and four UI tests, including the profile form that had timed out. The rendered animation and three stills matched byte for byte.
 - Integrated #375, checked the exact union of 3,525 keys and repeated the 172 focused tests and four UI tests successfully.
 - Integrated Today choices from #379 after the profile identifier timeout in CI. Verified 3,553 strings, 181 focused tests and six UI tests. The profile identifier case also passed three isolated repetitions. The animation remained byte-identical.
+- CI passed for fe1bf1b8. Reconciled the three new strings in #376 and verified the merged catalog contains exactly the union of 3,556 keys.
 
 ### Open
 

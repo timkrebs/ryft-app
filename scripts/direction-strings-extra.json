@@ -20,6 +20,18 @@
       "de": "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten kannst du in dieser Beta noch nicht speichern.",
       "en": "You can search for foods and scan barcodes. You can’t save meals in this beta yet."
     },
+    "fuel_keep_draft": {
+      "de": "Entwurf behalten",
+      "en": "Keep draft"
+    },
+    "fuel_pending_consent": {
+      "de": "Dein Entwurf ist auf diesem iPhone gespeichert. RYFT konnte die Freigabe für dein Ernährungstagebuch nicht bestätigen. Sobald sie vorliegt, kannst du die Mahlzeit unter „Offenen Eintrag prüfen“ speichern.",
+      "en": "Your draft is saved on this iPhone. RYFT couldn’t confirm permission to use your food diary. Once confirmed, you can save the meal from Review pending entry."
+    },
+    "fuel_policy_unavailable": {
+      "de": "RYFT konnte die aktuelle Datenschutzerklärung nicht prüfen. Prüfe deine Verbindung und versuche es später erneut.",
+      "en": "RYFT couldn’t check the current privacy policy. Check your connection and try again later."
+    },
     "fuel_read_only_pending": {
       "de": "Dein Entwurf bleibt auf diesem iPhone. Speichern ist in dieser Beta noch nicht möglich.",
       "en": "Your draft stays on this iPhone. Saving isn’t available in this beta yet."

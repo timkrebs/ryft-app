@@ -350,6 +350,66 @@ struct NutritionDayLayoutTests {
         #expect(NutritionOverviewURLProtocol.requests.count == 1)
     }
 
+    @Test func noGrantKeepsTheExactDraftUntilAnExplicitSave() async throws {
+        let clock = TestClock(now: Self.today)
+        let env = AppEnvironment.test(clock: clock, flags: [.nutritionDiaryEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let api = diaryAPI()
+        let diary = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        let fixture = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let meal = draft(id: fixture.clientRequestId)
+        env.confirmedConsent = { nil }
+        env.nutritionDiaryGate = { .gate(.consentRequired) }
+        await #expect(throws: NutritionInputError.mealConsent) { try await diary.create(meal) }
+        #expect(diary.pendingNeedsConsent && diary.pendingNeedsResubmission)
+        #expect(NutritionMealOutbox().pending(account, in: env) == meal)
+        #expect(NutritionOverviewURLProtocol.requests.isEmpty)
+
+        let grant = Consent(policyVersion: "2026-12-08", grantedAt: clock.now())
+        env.confirmedConsent = { grant }
+        #expect(diary.pendingNeedsConsent)
+        env.nutritionDiaryGate = { nil }
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(!diary.pendingNeedsConsent && diary.pendingNeedsResubmission)
+        #expect(diary.pending == meal && NutritionOverviewURLProtocol.requests.isEmpty)
+        let result = try await diary.create(meal)
+        #expect(result.clientRequestId == meal.clientRequestId)
+        #expect(diary.pending == nil)
+        #expect(NutritionOverviewURLProtocol.requests.map(\.path) == ["/v1/nutrition/meals"])
+    }
+
+    @Test(arguments: [false, true])
+    func aStaleMealPolicyRefreshesBeforeSending(locked: Bool) async throws {
+        let clock = TestClock(now: Self.today)
+        let platform = MockPlatformAPI()
+        let env = AppEnvironment.test(api: platform, clock: clock, flags: [.nutritionEnabled: true])
+        let grant = Consent(policyVersion: "2026-12-08", grantedAt: clock.now())
+        env.confirmedConsent = { grant }
+        let consent = env.consent
+        consent.received(RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 60, privacyPolicyVersion: grant.policyVersion),
+                         at: clock.now(), binding: AccountBinding(env))
+        clock.advance(by: .seconds(61))
+        let version = locked ? "2026-12-17" : grant.policyVersion
+        platform.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 60, privacyPolicyVersion: version)
+        env.nutritionDiaryGate = { consent.isPolicyFresh(at: clock.now()) ? nil : .policyUnknown }
+        let account = try #require(env.auth.accountID)
+        let api = diaryAPI()
+        let diary = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        let fixture = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let meal = draft(id: fixture.clientRequestId)
+        if locked {
+            await #expect(throws: NutritionInputError.diaryReadOnly) { try await diary.create(meal) }
+            await env.mealOutbox.resume(in: env, api: api)
+            #expect(diary.isReadOnly && diary.pending == meal)
+            #expect(NutritionOverviewURLProtocol.requests.isEmpty)
+        } else {
+            let result = try await diary.create(meal)
+            #expect(result.clientRequestId == meal.clientRequestId && diary.pending == nil)
+            #expect(NutritionOverviewURLProtocol.requests.map(\.path) == ["/v1/nutrition/meals"])
+        }
+        #expect(platform.count("config") == 1)
+    }
+
     @Test func aMealSavedOfflineWithStalePolicyReplaysOnceAfterRevalidation() async throws {
         let clock = TestClock(now: MockData.today)
         let platform = MockPlatformAPI()

@@ -7,6 +7,43 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct BetaPilotTests {
+    @Test(arguments: ["de_DE", "en_US"], [false, true])
+    func pendingMealOffersToKeepTheDraft(language: String, readOnly: Bool) async throws {
+        let view = DirectionFuelPending(needsSave: true, discardFailed: false, readOnly: readOnly, needsConsent: !readOnly,
+                                        locked: false, busy: false, failure: "Stale retry error", retry: {}, discard: {}, close: {})
+            .directionPresented().environment(\.locale, Locale(identifier: language))
+        try await HostedWindow.run(width: 402, height: 874, view) { host in
+            try await host.wait("draft") { host.nodes().contains { $0.identifier == "nutrition.pending.keep" } }
+            #expect(!host.nodes().contains { $0.identifier == "nutrition.pending.retry" })
+            #expect(host.node("Stale retry error", exactly: true) == nil)
+            let mode = readOnly ? "pilot" : "consent"
+            try await capture(host, name: "meal-draft-\(mode)-\(language)")
+        }
+    }
+
+    @Test func heldMealShowsReceiptInsteadOfRetry() async throws {
+        let env = AppEnvironment.test(flags: [.nutritionDiaryEnabled: true])
+        env.nutritionDiaryGate = { .gate(.consentRequired) }
+        let account = try #require(env.auth.accountID)
+        let api = APIClient(tokens: FakeTokens(), baseURL: URL(string: "https://meal-receipt.test"))
+        let diary = NutritionDiaryModel(env: env, api: api, account: account, timezone: "Europe/Berlin")
+        let item = NutritionDraftItem(name: "Müsli", inputMethod: "manual_search",
+                                      selection: .init(foodId: UUID(), quantity: 100, unit: "g"))
+        let meal = NutritionMealEditor.mealWrite(consumedAt: env.clock.now(), timezone: diary.timezone, mealType: .breakfast,
+                                                 name: "", notes: "", items: [item])
+        await #expect(throws: NutritionInputError.mealConsent) { try await diary.create(meal) }
+        let view = NavigationStack {
+            NutritionMealEditor(previewing: meal, items: [item], model: diary, api: api)
+        }
+        .environment(\.appEnvironment, env).environment(\.directionDiary, true)
+        .environment(\.locale, Locale(identifier: "de_DE")).directionPresented()
+        try await HostedWindow.run(width: 402, height: 874, view) { host in
+            try await host.wait("receipt") { host.nodes().contains { $0.identifier == "nutrition.meal.keep" } }
+            #expect(!host.nodes().contains { $0.identifier == "nutrition.meal.save" })
+            try await capture(host, name: "meal-receipt")
+        }
+    }
+
     @Test func localActivityForm() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesManual: true, .todayMyDay: true])
         rig.api.activitySource.publishesActivities = false
