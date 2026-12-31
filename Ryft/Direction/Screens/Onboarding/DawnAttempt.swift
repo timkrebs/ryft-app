@@ -1,7 +1,12 @@
 import Foundation
 
 /// Only choices, never points, permissions or account data.
-enum DirectionSignInRoute: Hashable, CaseIterable { case goal, lesson, forms, signup, existing }
+enum DirectionSignInRoute: Hashable, CaseIterable {
+    case goal, signup, existing
+    #if DEBUG
+    case lesson, forms
+    #endif
+}
 
 struct DawnAttempt {
     typealias Step = DirectionSignInRoute
@@ -26,7 +31,11 @@ struct DawnAttempt {
 
     mutating func begin(_ kind: CompanionKind?) {
         guard path.isEmpty, !busy else { return }
+        #if DEBUG
         self.kind = kind
+        #else
+        self.kind = nil
+        #endif
         deferred = false
         path = [.goal]
     }
@@ -36,9 +45,17 @@ struct DawnAttempt {
         switch step {
         case .goal:
             deferred = skip
-            path.append(kind == nil || skip ? .signup : .lesson)
+            #if DEBUG
+            if kind != nil && !skip {
+                path.append(.lesson)
+                return
+            }
+            #endif
+            path.append(.signup)
+        #if DEBUG
         case .lesson: path.append(skip ? .signup : .forms)
         case .forms: path.append(.signup)
+        #endif
         case .signup, .existing: break
         }
     }

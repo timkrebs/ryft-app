@@ -4,7 +4,7 @@ extension EnvironmentValues {
     @Entry var todayFirstName: String?
 }
 
-/// The decorative figure has no account progression. A selected companion owns its own briefing instead.
+/// Keep the greeting and landscape in the beta. Only explicit Debug rehearsals have a figure.
 struct TodayPanorama: View {
     let calendar: Calendar
     let subtitle: String
@@ -12,6 +12,7 @@ struct TodayPanorama: View {
     var showDetail: (() -> Void)?
     #if DEBUG
     @Environment(\.journeyInput) private var journey
+    @Environment(\.companionSample) private var sample
     var focusTitle: String?
     var focusPose = CompanionPose.review
     #endif
@@ -70,10 +71,10 @@ struct TodayPanorama: View {
         let now = header?.now() ?? Date.now
         let (key, pose) = period(calendar.component(.hour, from: now))
         #if DEBUG
-        let character: CompanionKind? = journey == nil ? .pli : journey?.illustrated
+        let character: CompanionKind? = journey == nil ? (sample == nil ? nil : .pli) : journey?.illustrated
         let level = journey?.level ?? CrewFrame.signatureLevel
         #else
-        let character: CompanionKind? = .pli
+        let character: CompanionKind? = nil
         let level = CrewFrame.signatureLevel
         #endif
         let stacked = type.isAccessibilitySize
@@ -91,8 +92,8 @@ struct TodayPanorama: View {
         }
         .foregroundStyle(DirectionColor.carbon)
         .padding(DirectionSpacing.cardPadding)
-        .padding(.trailing, stacked ? 0 : 118)
-        .padding(.bottom, stacked ? 138 : 20)
+        .padding(.trailing, stacked ? 0 : (character == nil ? 44 : 118))
+        .padding(.bottom, character == nil ? 0 : (stacked ? 138 : 20))
         .frame(maxWidth: .infinity, minHeight: 172, alignment: .leading)
         .background {
             TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: paused)) { tick in
@@ -107,7 +108,7 @@ struct TodayPanorama: View {
                     }
                         .overlay(DirectionColor.carbon.opacity(pose == .night ? 0.45 : 0))
                     LinearGradient(colors: [DirectionColor.pure, DirectionColor.pure.opacity(0.82), DirectionColor.pure.opacity(0)],
-                                   startPoint: stacked ? .top : .leading, endPoint: stacked ? .bottom : .trailing)
+                                   startPoint: stacked && character != nil ? .top : .leading, endPoint: stacked && character != nil ? .bottom : .trailing)
                     if let character {
                         CompanionPanoramaFigure(kind: character, level: level, pose: waving ? .idle : pose, seconds: seconds,
                                                 attention: waving ? .reaction(character, .greet, age: elapsed) : CrewAttention())

@@ -10144,6 +10144,18 @@
       "en": "Training plans",
       "de": "Trainingspläne"
     },
+    "week_manual_subtitle": {
+      "en": "Import a training plan or build your own.",
+      "de": "Importiere einen Trainingsplan oder erstelle deinen eigenen."
+    },
+    "week_manual_headline": {
+      "en": "Plan your training week",
+      "de": "Plane deine Trainingswoche"
+    },
+    "week_setup": {
+      "en": "Choose training days",
+      "de": "Trainingstage wählen"
+    },
     "week_subtitle": {
       "en": "Bring your own plan or plan with Pli.",
       "de": "Einen Plan übernehmen oder mit Pli starten."

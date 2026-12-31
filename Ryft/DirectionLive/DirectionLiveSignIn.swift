@@ -24,11 +24,7 @@ struct DirectionLiveSignIn: View {
 
     var body: some View {
         NavigationStack(path: path) {
-            DawnWelcome(initial: attempt.kind, choose: { kind in
-                guard !busy, attempt.path.isEmpty else { return }
-                screens?.onboarding.discardDirectionPreview()
-                withTransaction(\.disablesAnimations, reduceMotion) { attempt.begin(kind) }
-            }, login: { if attempt.path.isEmpty { switchEntry(existing: true) } })
+            welcome
             .environment(\.directionPageVisible, attempt.path.isEmpty && !launchCoversRoot)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DawnAttempt.Step.self) { step in
@@ -47,11 +43,47 @@ struct DirectionLiveSignIn: View {
         }
     }
 
+    @ViewBuilder private var welcome: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-RyftCompanions") {
+            DawnWelcome(initial: attempt.kind, choose: begin, login: login)
+        } else {
+            standardWelcome
+        }
+        #else
+        standardWelcome
+        #endif
+    }
+
+    private var standardWelcome: some View {
+        DirectionOnboardingFrame(route: .welcome) {
+            DirectionOnboardingWelcome(visible: attempt.path.isEmpty && !launchCoversRoot)
+        } actions: {
+            VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+                DirectionPrimaryButton("get_started") { begin(nil) }
+                    .accessibilityIdentifier("direction.welcome.getStarted")
+                DirectionQuietButton("i_have_an_account", action: login)
+                    .accessibilityIdentifier("direction.welcome.existingAccount")
+            }
+        }
+    }
+
+    private func begin(_ kind: CompanionKind?) {
+        guard !busy, attempt.path.isEmpty else { return }
+        screens?.onboarding.discardDirectionPreview()
+        withTransaction(\.disablesAnimations, reduceMotion) { attempt.begin(kind) }
+    }
+
+    private func login() {
+        if attempt.path.isEmpty { switchEntry(existing: true) }
+    }
+
     @ViewBuilder private func page(_ step: DawnAttempt.Step) -> some View {
         switch step {
         case .goal:
             DawnGoalPage(kind: attempt.kind, goal: $attempt.goal, next: { advance(step) },
                          back: { back(step) }, deferGoal: { advance(step, skip: true) })
+        #if DEBUG
         case .lesson:
             if let kind = attempt.kind {
                 DawnXPPage(kind: kind, goal: attempt.goal, stages: { advance(step) },
@@ -64,6 +96,7 @@ struct DirectionLiveSignIn: View {
                     withTransaction(\.disablesAnimations, reduceMotion) { attempt.path = [] }
                 }, signup: { advance(step) }, back: { back(step) })
             }
+        #endif
         case .signup, .existing:
             DawnAccount(existing: step == .existing, kind: step == .existing ? nil : attempt.kind, busy: busy,
                         notice: auth.signOutNotice, error: auth.errorMessage ?? SupabaseConfig.problem,

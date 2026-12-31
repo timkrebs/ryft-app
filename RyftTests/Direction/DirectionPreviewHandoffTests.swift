@@ -678,18 +678,12 @@ struct DirectionPreviewHandoffTests {
             try await press("direction.welcome.getStarted")
             try await press("direction.dawn.goal.strength")
             try await press("direction.dawn.goal.next")
-            try await press("direction.dawn.xp.stages")
-            try await press("direction.dawn.stages.level.30")
-            try await press("direction.dawn.stages.signup")
             try await window.wait("account") { node("welcome.google") != nil }
+            #expect(node("direction.dawn.xp.task") == nil && node("direction.dawn.stages.signup") == nil)
             #expect(model.directionPreview == DirectionPreviewChoice(goal: .strength))
             try await press("firstRun.back")
-            try await window.wait("forms") { node("direction.dawn.stages.signup") != nil && model.directionPreview == nil }
-            for target in ["direction.dawn.xp.task", "direction.dawn.goal.strength"] {
-                try await press("direction.dawn.back")
-                try await window.wait(target) { node(target) != nil }
-                try await window.waitForTransitions()
-            }
+            try await window.wait("goal") { node("direction.dawn.goal.strength") != nil && model.directionPreview == nil }
+            try await window.waitForTransitions()
             #expect(node("direction.dawn.goal.strength")?.isSelected == true)
             try await press("direction.dawn.goal.later")
             try await window.wait("deferred") { model.directionPreview?.skippedGoal == true }

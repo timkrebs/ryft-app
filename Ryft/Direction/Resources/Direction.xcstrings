@@ -55358,6 +55358,40 @@
         }
       }
     },
+    "week_manual_headline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plane deine Trainingswoche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan your training week"
+          }
+        }
+      }
+    },
+    "week_manual_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiere einen Trainingsplan oder erstelle deinen eigenen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import a training plan or build your own."
+          }
+        }
+      }
+    },
     "week_map" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57326,6 +57360,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sets"
+          }
+        }
+      }
+    },
+    "week_setup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingstage wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose training days"
           }
         }
       }
