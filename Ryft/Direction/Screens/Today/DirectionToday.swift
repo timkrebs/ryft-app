@@ -18,6 +18,7 @@ struct DirectionToday: View {
     #endif
     static let strainRoute: DirectionRoute = .strainDetail
 
+    @Environment(\.todayChoices) private var choices
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
     @Environment(\.directionDetailBackdrop) private var backdrop
@@ -236,7 +237,7 @@ struct DirectionToday: View {
                 DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
             }.accessibilityIdentifier("direction.today.briefing")
         } else {
-            TodayPanorama(calendar: calendar, subtitle: data.briefingSubtitle, visible: isVisible && !backdrop) {
+            TodayPanorama(calendar: calendar, subtitle: choices == nil ? data.briefingSubtitle : "", visible: isVisible && !backdrop) {
                 open(.recoveryDetail)
             }
         }
