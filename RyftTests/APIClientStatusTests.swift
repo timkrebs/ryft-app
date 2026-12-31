@@ -79,6 +79,7 @@ struct APIClientStatusTests {
     let base = URL(string: "https://api.test")!
 
     private func client(credentials: AccessTokenProvider? = nil, sleep: (@Sendable (Int) async throws -> Void)? = nil, status: APIStatus? = nil,
+                        fuelEnvironment: (@MainActor @Sendable () -> AppEnvironment)? = nil,
                         fuelWritesPaused: (@MainActor @Sendable () -> Bool)? = nil,
                         allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil) -> APIClient {
         let config = URLSessionConfiguration.ephemeral
@@ -86,7 +87,7 @@ struct APIClientStatusTests {
         let sleeps = self.sleeps
         return APIClient(session: URLSession(configuration: config), tokens: credentials ?? tokens,
                          sleep: sleep ?? { sleeps.record($0) }, baseURL: base, status: status, allowsFeature: allowsFeature,
-                         fuelWritesPaused: fuelWritesPaused)
+                         fuelEnvironment: fuelEnvironment, fuelWritesPaused: fuelWritesPaused)
     }
 
     @MainActor
@@ -242,6 +243,53 @@ struct APIClientStatusTests {
         env.connectivityMonitor.update(true)
         StubURLProtocol.script([.init(status: 200, body: Data(NutritionDiaryFixtures.meal.utf8))])
         return (env, diary, meal, api)
+    }
+
+    @MainActor
+    @Test(arguments: [403, 404])
+    func refusedFuelRefreshesConfigWithoutAutomaticMealReplay(_ status: Int) async throws {
+        let credentials = HeldCredentials()
+        let (env, diary, meal, _) = try await queuedMeal(credentials: credentials)
+        credentials.hold.release()
+        let api = client(status: APIStatus(), fuelEnvironment: { env })
+        let now = env.clock.now()
+        let open = PurposeState(read: true, write: .open)
+        var config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 60, privacyPolicyVersion: "2026-12-31",
+                                  purposes: .init(foodDiary: open, hydration: open))
+        env.consent.received(config, at: now, binding: AccountBinding(env))
+        let platform = try #require(env.api as? MockPlatformAPI)
+        config.purposes = .init(foodDiary: .init(read: true, write: .notSupported), hydration: open)
+        platform.remoteConfig = config
+        StubURLProtocol.script([.init(status: status, body: status == 403 ? Self.codeBody("consent_required") : Data())])
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(await eventually { platform.count("config") == 1 && env.purposeWrite(water: false) == .notSupported })
+        #expect(!env.waterWritesPaused && diary.pending == meal && diary.pendingNeedsResubmission)
+        config.purposes = .init(foodDiary: open, hydration: open)
+        env.consent.received(config, at: now, binding: AccountBinding(env))
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(StubURLProtocol.requests.count == 1)
+        #expect(diary.pending == meal)
+    }
+
+    @MainActor
+    @Test(arguments: [200, 201, 409])
+    func explicitResaveStopsOnConflict(_ response: Int) async throws {
+        let credentials = HeldCredentials()
+        let (env, diary, meal, api) = try await queuedMeal(credentials: credentials)
+        credentials.hold.release()
+        StubURLProtocol.script([.init(status: 404, body: Data()),
+                                .init(status: response, body: Data((response == 409 ? "{}" : NutritionDiaryFixtures.meal).utf8))])
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(diary.pendingNeedsResubmission)
+        if response == 409 {
+            await #expect(throws: APIError.self) { try await diary.create(meal) }
+            #expect(diary.pendingNeedsResubmission && diary.pending == meal)
+        } else {
+            _ = try await diary.create(meal)
+            #expect(diary.pending == nil)
+        }
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(StubURLProtocol.requests.count == 2)
     }
 
     @MainActor

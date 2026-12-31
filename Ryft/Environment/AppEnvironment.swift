@@ -122,10 +122,17 @@ final class AppEnvironment {
 
     var mealPhotoEnabled: Bool { flags.newest(.nutritionRecognition) && flags.nutritionAccess != .unavailable }
 
-    var showsNutritionTab: Bool { flags.nutritionAccess != .unavailable || hydrationEnabled }
+    var diaryAccess: NutritionAccess {
+        // Tab selection runs during cold start. A disabled feature must not prime the consent cache.
+        let access = flags.nutritionAccess
+        guard access != .unavailable, !isDemo else { return access }
+        return consent.purposes?.foodDiary.read == false ? .unavailable : access
+    }
+
+    var showsNutritionTab: Bool { diaryAccess != .unavailable || hydrationEnabled }
 
     var showsNutritionEntry: Bool {
-        !isDemo && auth.accountID != nil && flags.nutritionAccess != .unavailable
+        !isDemo && auth.accountID != nil && diaryAccess != .unavailable
     }
     /// The live graph (previews and tests pin demo mode): only it writes what the widget reads.
     var sharesWithWidget: Bool { demoOverride == nil }
@@ -143,8 +150,32 @@ final class AppEnvironment {
         return consent.latestPolicyVersion == "2026-12-17" || confirmedConsent()?.policyVersion == "2026-12-17"
     }
 
+    func purposeWrite(water: Bool) -> PurposeWrite? {
+        guard !isDemo, let purposes = consent.purposes else { return nil }
+        let state = water ? purposes.hydration : purposes.foodDiary
+        guard state.read else { return .off }
+        if consent.purposeNeedsRefresh(water: water) { return .unknown }
+        return state.write
+    }
+
+    // A previous grant can veto a write, but must not prevent review of the new text.
+    func canReviewFuelConsent(water: Bool) -> Bool {
+        guard let version = consent.latestPolicyVersion, version != "2026-12-17" else { return false }
+        return purposeWrite(water: water) == .consentRequired
+    }
+
+    // A PATCH 404 alone distinguishes neither a rollout change nor a missing meal.
+    var mealPatchTargetMissing: Bool {
+        guard !isDemo, let state = consent.purposes?.foodDiary,
+              !consent.purposeNeedsRefresh(water: false) else { return false }
+        return state.read && state.write != .off
+    }
+
+    var diaryWritesPaused: Bool { fuelWritesPaused || (purposeWrite(water: false) ?? .open) != .open }
+    var waterWritesPaused: Bool { fuelWritesPaused || (purposeWrite(water: true) ?? .open) != .open }
+
     var hydrationEnabled: Bool {
-        flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
+        flags.newest(.hydrationEnabled) && (isDemo || (auth.isSignedIn && consent.purposes?.hydration.read != false))
     }
     var knownHydrationFlag: Bool? {
         if let flags = flags as? FlagStore, flags.account != auth.accountID || flags.demo != isDemo { return nil }
@@ -167,7 +198,9 @@ final class AppEnvironment {
 
     func hydrationWriteHold(_ write: UploadWrite) -> UploadGate? {
         let gate = hydrationGate(write)
-        if write == .data, gate == nil, fuelWritesPaused { return .gate(.consentRequired) }
+        if write == .data, gate == nil, waterWritesPaused {
+            return consent.purposeNeedsRefresh(water: true) ? .policyUnknown : .gate(.consentRequired)
+        }
         if write == .data, (gate == nil || gate == .policyUnknown), consent.refusals.contains(.consentRequired) {
             return .gate(.consentRequired)
         }

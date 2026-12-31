@@ -357,6 +357,105 @@ struct ConsentGateRuleTests {
 @Suite("Consent gates: the record (T2)")
 @MainActor
 struct ConsentRecordTests {
+
+    // API.md, Purposes (D478), the three complete examples.
+    @Test func fuelPurposesDecode() throws {
+        let samples = [
+            #"""
+            { "flags": { "sync.gzip": true, "nutrition.diary_enabled": true, "hydration.enabled": true },
+              "evaluated_at": "2026-12-30T09:00:00Z", "ttl_sec": 21600,
+              "privacy_policy_version": "2026-12-17", "privacy_policy_url": "https://ryftlab.de/privacy",
+              "analytics": null, "app_attest": "off",
+              "invite_required": false,
+              "maintenance": { "state": "known", "paused": [] },
+              "app_update": { "state": "none", "soft_min_build": null, "hard_min_build": null },
+              "purposes": { "food_diary": { "read": true, "write": "not_supported" },
+                            "hydration":  { "read": true, "write": "not_supported" } } }
+            """#,
+            #"""
+            { "flags": { "sync.gzip": true, "nutrition.diary_enabled": true, "hydration.enabled": true },
+              "evaluated_at": "2026-12-31T09:00:00Z", "ttl_sec": 21600,
+              "privacy_policy_version": "2026-12-31", "privacy_policy_url": "https://ryftlab.de/privacy",
+              "analytics": null, "app_attest": "off",
+              "invite_required": false,
+              "maintenance": { "state": "known", "paused": [] },
+              "app_update": { "state": "none", "soft_min_build": null, "hard_min_build": null },
+              "purposes": { "food_diary": { "read": true, "write": "consent_required" },
+                            "hydration":  { "read": true, "write": "consent_required" } } }
+            """#,
+            #"""
+            { "flags": { "sync.gzip": true, "nutrition.diary_enabled": false, "nutrition.enabled": false, "hydration.enabled": true },
+              "evaluated_at": "2026-12-31T09:00:00Z", "ttl_sec": 21600,
+              "privacy_policy_version": "2026-12-31", "privacy_policy_url": "https://ryftlab.de/privacy",
+              "analytics": null, "app_attest": "off",
+              "invite_required": false,
+              "maintenance": { "state": "known", "paused": [] },
+              "app_update": { "state": "none", "soft_min_build": null, "hard_min_build": null },
+              "purposes": { "food_diary": { "read": false, "write": "off" },
+                            "hydration":  { "read": true, "write": "open" } } }
+            """#
+        ]
+        let decoded = try samples.map { try APIClient.jsonDecoder.decode(RemoteConfig.self, from: Data($0.utf8)) }
+        #expect(decoded.map { $0.purposes?.foodDiary.write } == [.notSupported, .consentRequired, .off])
+        #expect(decoded.map { $0.purposes?.hydration.write } == [.notSupported, .consentRequired, .open])
+        #expect(decoded.last?.purposes?.foodDiary.read == false)
+        let future = samples[2].replacingOccurrences(of: "open", with: "later")
+        let config = try APIClient.jsonDecoder.decode(RemoteConfig.self, from: Data(future.utf8))
+        #expect(config.purposes?.hydration.write == .unknown)
+        let old = #"{"flags":{},"evaluated_at":"2026-12-30T09:00:00Z","ttl_sec":21600}"#
+        #expect(try APIClient.jsonDecoder.decode(RemoteConfig.self, from: Data(old.utf8)).purposes == nil)
+    }
+
+    @Test func independentPurposesAndAccountChange() async throws {
+        let rig = ConsentHarness()
+        let binding = AccountBinding(rig.env)
+        var config = rig.config("2026-12-31")
+        let open = PurposeState(read: true, write: .open)
+        for value in [PurposeWrite.unknown, .consentRequired, .off, .notSupported] {
+            let closed = PurposeState(read: value != .off, write: value)
+            config.purposes = .init(foodDiary: closed, hydration: open)
+            rig.consent.received(config, at: rig.clock.now(), binding: binding)
+            #expect(rig.env.diaryWritesPaused && !rig.env.waterWritesPaused)
+            #expect(rig.env.mealPatchTargetMissing == (value != .off))
+            config.purposes = .init(foodDiary: open, hydration: closed)
+            rig.consent.received(config, at: rig.clock.now(), binding: binding)
+            #expect(!rig.env.diaryWritesPaused && rig.env.waterWritesPaused)
+        }
+        await rig.auth.signOut()
+        await rig.signIn(ConsentHarness.b)
+        rig.consent.received(config, at: rig.clock.now(), binding: binding)
+        #expect(rig.consent.purposes == nil)
+    }
+
+    @Test func olderGrantAllowsReviewOfNewPolicyOnly() {
+        let rig = ConsentHarness()
+        let old = Consent(policyVersion: "2026-12-17", grantedAt: rig.clock.now())
+        rig.env.confirmedConsent = { old }
+        let required = PurposeState(read: true, write: .consentRequired)
+        for version in [old.policyVersion, "2026-12-31"] {
+            var config = rig.config(version)
+            config.purposes = .init(foodDiary: required, hydration: .init(read: true, write: .notSupported))
+            rig.consent.received(config, at: rig.clock.now(), binding: AccountBinding(rig.env))
+            #expect(rig.env.diaryWritesPaused && rig.env.waterWritesPaused)
+            #expect(rig.env.canReviewFuelConsent(water: false) == (version != old.policyVersion))
+            #expect(!rig.env.canReviewFuelConsent(water: true))
+        }
+    }
+
+    @Test func consentRefreshesBothPurposes() async {
+        let rig = ConsentHarness()
+        var config = rig.config("2026-12-31")
+        let required = PurposeState(read: true, write: .consentRequired)
+        config.purposes = .init(foodDiary: required, hydration: required)
+        rig.consent.received(config, at: rig.clock.now(), binding: AccountBinding(rig.env))
+        let open = PurposeState(read: true, write: .open)
+        config.purposes = .init(foodDiary: open, hydration: open)
+        rig.api.remoteConfig = config
+        rig.consent.consented(to: "2026-12-31", at: rig.clock.now())
+        #expect(await eventually { rig.consent.purposes?.foodDiary.write == .open })
+        #expect(rig.api.count("config") == 1)
+    }
+
     @Test func freshUntilTheTTLOnThisPhonesClock() {
         let h = ConsentHarness()
         let start = h.clock.now()

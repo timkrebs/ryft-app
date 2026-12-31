@@ -19,7 +19,7 @@ final class DirectionLiveFuelModel {
             self.account = account
             changes = env.auth.accountChanges
             self.zone = zone
-            access = env.flags.nutritionAccess
+            access = env.diaryAccess
             hydration = env.hydrationEnabled
         }
     }
@@ -204,7 +204,17 @@ final class DirectionLiveFuelModel {
         }
         var result = FuelHomeData(day: date, today: now, calendar: calendar, state: status)
         result.diary = available
-        result.readOnly = env.fuelWritesPaused
+        result.readOnly = env.diaryWritesPaused
+        result.waterReadOnly = env.waterWritesPaused
+        result.mealConsent = available && env.canReviewFuelConsent(water: false)
+        result.waterConsent = scope.hydration && waterToday && env.canReviewFuelConsent(water: true)
+        if scope.hydration, waterToday, let draft = hydration.waterDrafts.first,
+           let time = DateParsing.rfc3339(draft.loggedAt) {
+            let format = Date.FormatStyle(date: .numeric, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            let when = time.formatted(format)
+            result.waterDraft = "\(Double(draft.volumeMl).formatted(.number.served(digits: 0).locale(locale))) ml · \(when)"
+            result.canSaveWaterDraft = canLogWater && env.confirmedConsent() != nil
+        }
         result.busy = busy
         result.pending = pending
         result.balanceRequest = balanceRequest

@@ -31,7 +31,7 @@ struct DirectionFuelHome: View {
     private var wideText: Bool { size >= .xxLarge }
     private var canEnter: Bool { data.state == .ready && visible && !covered }
     private var waterAction: (() -> Void)? { data.canLogWater ? actions.water : nil }
-    private var glassAction: (() -> Void)? { !data.readOnly && data.canLogWater ? actions.glass : nil }
+    private var glassAction: (() -> Void)? { !data.waterReadOnly && data.canLogWater ? actions.glass : nil }
     private var canChoose: Bool { data.diary && actions.search != nil || waterAction != nil }
 
     var body: some View {
@@ -76,11 +76,13 @@ struct DirectionFuelHome: View {
 
     private var diaryContent: some View {
         VStack(spacing: 9) {
-            if data.readOnly && data.state == .ready {
+            let mealHold = data.diary && data.readOnly && !data.mealConsent
+            let waterHold = data.water != nil && data.waterReadOnly && !data.waterConsent
+            if (mealHold || waterHold) && data.state == .ready {
                 DirectionCard(radius: 23) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("fuel_read_only_title", tableName: "Direction").directionText(.bodyMStrong)
-                        Text(data.diary ? (data.water == nil ? "fuel_read_only_meals" : "fuel_read_only_both")
+                        Text(mealHold ? (waterHold ? "fuel_read_only_both" : "fuel_read_only_meals")
                              : "fuel_read_only_water", tableName: "Direction")
                             .directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
                     }
@@ -88,6 +90,31 @@ struct DirectionFuelHome: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("fuel.readOnly")
                 }
+            }
+            if data.mealConsent || data.waterConsent {
+                DirectionCard(radius: 23) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(data.mealConsent ? (data.waterConsent ? "fuel_consent_both" : "fuel_consent_meals")
+                             : "fuel_live_water_consent", tableName: "Direction").directionText(.bodyM)
+                        if let review = actions.reviewConsent { feedbackAction("fuel_consent_review", review) }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                }.disabled(data.busy)
+            }
+            if let draft = data.waterDraft {
+                DirectionCard(radius: 23) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("fuel_water_draft", tableName: "Direction").directionText(.bodyMStrong)
+                        Text(String(draft)).directionText(.bodyM)
+                        Text("fuel_water_draft_note", tableName: "Direction").directionText(.captionMedium)
+                        if data.canSaveWaterDraft, let save = actions.saveWaterDraft {
+                            DirectionPrimaryButton("fuel_water_draft_save", action: save)
+                                .accessibilityIdentifier("fuel.waterDraft.save")
+                        }
+                        if let discard = actions.discardWaterDraft {
+                            feedbackAction("fuel_live_discard", discard).accessibilityIdentifier("fuel.waterDraft.discard")
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                }.disabled(data.busy)
             }
             feedback
             switch data.state {
@@ -151,7 +178,7 @@ struct DirectionFuelHome: View {
                 panorama.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
             }
             if let water = data.water {
-                FuelMetric(amount: water, water: true, readOnly: data.readOnly, visible: entered, action: waterAction)
+                FuelMetric(amount: water, water: true, readOnly: data.waterReadOnly, visible: entered, action: waterAction)
                     .fuelGroup(3, visible: entered, reduceMotion: reduceMotion)
                 if data.diary, let glassAction { heroAction("fuel_home_glass", .drop, glassAction) }
             }
@@ -223,7 +250,7 @@ struct DirectionFuelHome: View {
     }
 
     private var hint: LocalizedStringKey {
-        if data.readOnly { return "fuel_home_day" }
+        if data.waterReadOnly { return data.readOnly || !data.diary ? "fuel_home_day" : "fuel_home_add_meal" }
         guard glassAction != nil || waterAction != nil else {
             return data.diary && actions.search != nil ? "fuel_home_add_meal" : "fuel_home_day"
         }
@@ -323,7 +350,7 @@ struct DirectionFuelHome: View {
                 }.buttonStyle(.plain)
             }
         }
-        if !data.readOnly, let waterAction { DirectionPrimaryButton("fuel_home_add_water") { finish(waterAction) } }
+        if !data.waterReadOnly, let waterAction { DirectionPrimaryButton("fuel_home_add_water") { finish(waterAction) } }
     }
 
     private var diary: some View {
@@ -417,6 +444,7 @@ extension FuelHomeData {
     static var readOnlyPreview: Self {
         var data = orchardPreview
         data.readOnly = true
+        data.waterReadOnly = true
         return data
     }
 
@@ -429,6 +457,18 @@ extension FuelHomeData {
                              .lunch: .init(count: 1, kcal: 710, foods: ["Reis", "Brokkoli", "Tofu"]),
                              .snack: .init(count: 1, kcal: 250, foods: ["Apfel", "Mandeln"])])
     }
+}
+
+#Preview("Fuel · Water draft") {
+    let data: FuelHomeData = {
+        var data = FuelHomeData.orchardPreview
+        data.waterDraft = "250 ml · 30.12.2026, 08:35"
+        data.canSaveWaterDraft = true
+        return data
+    }()
+    ScrollView {
+        DirectionFuelHome(data: data, actions: .init(saveWaterDraft: {}, discardWaterDraft: {})).padding(.horizontal, 14)
+    }.background(DirectionColor.cloud).directionPresented()
 }
 
 #Preview("Fuel · Read only") {

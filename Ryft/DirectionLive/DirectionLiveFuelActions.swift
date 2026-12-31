@@ -16,7 +16,7 @@ extension DirectionLiveFuelModel {
     }
 
     var canInspectWater: Bool {
-        current && scope.hydration && waterToday && hydration.canReadFromDiary && env.fuelWritesPaused
+        current && scope.hydration && waterToday && hydration.canReadFromDiary && env.waterWritesPaused
     }
 
     var canLogWater: Bool { current && waterToday && hydration.canLogFromDiary && drinkFailure == nil && !undoFailure }
@@ -39,7 +39,7 @@ extension DirectionLiveFuelModel {
             let template = DirectionUnwiredNotice.localized(key, locale: locale)
             return String(format: template, locale: locale, drink.amount)
         }
-        if hydration.canReadFromDiary && !hydration.canLogFromDiary && !env.fuelWritesPaused {
+        if hydration.canReadFromDiary && !hydration.canLogFromDiary && !env.waterWritesPaused {
             return DirectionUnwiredNotice.localized("fuel_live_water_consent", locale: locale)
         }
         return nil
@@ -121,6 +121,16 @@ extension DirectionLiveFuelModel {
         if canLogWater {
             result.glass = { self.log(250, on: key) }
         }
+        if scope.hydration, waterToday, let id = hydration.waterDrafts.first?.clientLogId {
+            result.saveWaterDraft = {
+                guard self.current, self.canLogWater else { return }
+                self.hydration.resolveWaterDraft(id, save: true)
+            }
+            result.discardWaterDraft = {
+                guard self.current else { return }
+                self.hydration.resolveWaterDraft(id, save: false)
+            }
+        }
         if let id = drink?.id, canUndo { result.undo = { self.undoDrink(id) } }
         if drinkFailure != nil || undoFailure {
             result.retryWater = { Task { await self.retryWater() } }
@@ -133,6 +143,8 @@ extension DirectionLiveFuelModel {
     func refresh() async {
         guard current, !busy, !covered else { return }
         tick()
+        if env.consent.purposes != nil { _ = try? await env.consent.fetchConfig(userInitiated: true) }
+        guard current else { return }
         async let water: Void = refreshWater()
         await load(force: true)
         await water
