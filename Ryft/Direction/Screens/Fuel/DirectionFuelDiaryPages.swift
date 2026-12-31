@@ -235,6 +235,7 @@ struct DirectionFuelPending: View {
     let needsSave: Bool
     let discardFailed: Bool
     var readOnly = false
+    var needsConsent = false
     let locked: Bool
     let busy: Bool
     let failure: String?
@@ -252,13 +253,19 @@ struct DirectionFuelPending: View {
                         Text("fuel_live_not_discarded", tableName: "Direction").directionText(.bodyM)
                     } else if readOnly {
                         Text("fuel_read_only_pending", tableName: "Direction").directionText(.bodyM)
+                    } else if needsConsent {
+                        Text("fuel_pending_consent", tableName: "Direction").directionText(.bodyM)
                     } else {
                         Text(needsSave ? "fuel_live_resubmit" : "fuel_live_pending_detail", tableName: "Direction").directionText(.bodyM)
                     }
-                    if let failure { Text(String(failure)).directionText(.bodyMStrong) }
-                    DirectionPrimaryButton(discardFailed ? "fuel_live_retry_discard" : "workout_try_again", action: retry)
-                        .disabled(busy || (readOnly && !discardFailed))
-                        .accessibilityIdentifier("nutrition.pending.retry")
+                    if (readOnly || needsConsent) && !discardFailed {
+                        DirectionPrimaryButton("fuel_keep_draft", action: close)
+                            .disabled(busy).accessibilityIdentifier("nutrition.pending.keep")
+                    } else {
+                        if let failure { Text(String(failure)).directionText(.bodyMStrong) }
+                        DirectionPrimaryButton(discardFailed ? "fuel_live_retry_discard" : needsSave ? "fuel_save" : "workout_try_again", action: retry)
+                            .disabled(busy).accessibilityIdentifier("nutrition.pending.retry")
+                    }
                     if !discardFailed {
                         DirectionQuietButton("fuel_live_discard") { confirming = true }
                             .disabled(locked || busy)
@@ -294,6 +301,10 @@ struct DirectionFuelPending: View {
 #Preview("Fuel · Goals") {
     DirectionFuelGoals(fields: [.init(id: "protein", title: "fuel_live_protein", value: "110", unit: "g")], failure: nil, busy: false,
                        reload: false, save: { _ in }, retry: {}, close: {}).directionPresented()
+}
+#Preview("Fuel · Draft waiting for consent") {
+    DirectionFuelPending(needsSave: true, discardFailed: false, needsConsent: true, locked: false, busy: false,
+                         failure: nil, retry: {}, discard: {}, close: {}).directionPresented()
 }
 #Preview("Fuel · Pending") {
     DirectionFuelPending(needsSave: true, discardFailed: false, locked: false, busy: false,

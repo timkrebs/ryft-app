@@ -14651,6 +14651,23 @@
         }
       }
     },
+    "fuel_keep_draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep draft"
+          }
+        }
+      }
+    },
     "fuel_leave" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15378,6 +15395,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%d ml of water saved on this device."
+          }
+        }
+      }
+    },
+    "fuel_pending_consent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Entwurf ist auf diesem iPhone gespeichert. RYFT konnte die Freigabe für dein Ernährungstagebuch nicht bestätigen. Sobald sie vorliegt, kannst du die Mahlzeit unter „Offenen Eintrag prüfen“ speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your draft is saved on this iPhone. RYFT couldn’t confirm permission to use your food diary. Once confirmed, you can save the meal from Review pending entry."
+          }
+        }
+      }
+    },
+    "fuel_policy_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte die aktuelle Datenschutzerklärung nicht prüfen. Prüfe deine Verbindung und versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT couldn’t check the current privacy policy. Check your connection and try again later."
           }
         }
       }

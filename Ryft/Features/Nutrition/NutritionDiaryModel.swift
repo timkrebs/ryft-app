@@ -48,12 +48,14 @@ enum NutritionDay {
 }
 
 enum NutritionInputError: LocalizedError, Equatable {
-    case diaryReadOnly, invalidNumber, invalidGlucoseFile, glucoseConsent, mealConsent, invalidMeal, pendingMeal, discardFailed, storage, offline
+    case diaryReadOnly, mealPolicyUnavailable
+    case invalidNumber, invalidGlucoseFile, glucoseConsent, mealConsent, invalidMeal, pendingMeal, discardFailed, storage, offline
 
     var errorDescription: String? {
         switch self {
         case .invalidNumber: String(localized: "Enter valid numbers in the selected units.")
         case .invalidGlucoseFile: String(localized: "Use a CSV with 1–500 unique readings and the headers timestamp,glucose_mg_dl.")
+        case .mealPolicyUnavailable: String(localized: "fuel_policy_unavailable", table: "Direction")
         case .diaryReadOnly: String(localized: "fuel_read_only_meals", table: "Direction")
         case .glucoseConsent, .mealConsent: String(localized: "RYFT needs your consent first.")
         case .invalidMeal: String(localized: "Add at least one food and review its quantity before saving.")
@@ -348,6 +350,12 @@ final class NutritionDiaryModel {
         guard let env, let account, hasCurrentAccount else { return nil }
         return env.mealOutbox.pending(account, in: env)
     }
+    /// Presentation only. An explicit resubmission still goes through every outbox and server check.
+    var pendingNeedsConsent: Bool {
+        guard let env, pending != nil, !isReadOnly else { return false }
+        return env.consentWithdrawn || env.nutritionDiaryGate() == .gate(.consentRequired) || env.confirmedConsent() == nil
+    }
+
     var pendingNeedsResubmission: Bool {
         guard hasCurrentAccount, let env, let account else { return false }
         return env.mealOutbox.needsResubmission(account, in: env)
