@@ -4584,12 +4584,39 @@ struct RecognitionCorrectionContribution: Codable, Sendable {
     let outcome: String
 }
 
+/// A saved food favourite in the account's data export (D284).
+struct NutritionFavorite: Codable, Sendable {
+    let foodId: UUID
+    let foodName: String
+    let favoritedAt: Date
+    // Keep the server timestamp's original RFC 3339 precision in the shared file.
+    private let wireFavoritedAt: String
+
+    enum CodingKeys: String, CodingKey { case foodId, foodName, favoritedAt }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        foodId = try c.decode(UUID.self, forKey: .foodId)
+        foodName = try c.decode(String.self, forKey: .foodName)
+        favoritedAt = try c.decode(Date.self, forKey: .favoritedAt)
+        wireFavoritedAt = try c.decode(String.self, forKey: .favoritedAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(foodId.uuidString.lowercased(), forKey: .foodId)
+        try c.encode(foodName, forKey: .foodName)
+        try c.encode(wireFavoritedAt, forKey: .favoritedAt)
+    }
+}
+
 struct NutritionMealExportPage: Decodable, Sendable {
     static let pageSize = 25
     let meals: [NutritionMeal]
     let nextAfter: UUID?
     var recognitionMemory: [RecognitionMemoryRow]? = nil
     var recognitionCorrectionContributions: [RecognitionCorrectionContribution]? = nil
+    var favorites: [NutritionFavorite]? = nil
 }
 
 struct NutritionTotal: Decodable, Sendable {

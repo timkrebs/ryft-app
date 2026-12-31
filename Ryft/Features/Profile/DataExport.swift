@@ -125,6 +125,7 @@ enum DataExport {
         let meals: [NutritionMeal]?
         var recognitionMemory: [RecognitionMemoryRow]? = nil
         var recognitionCorrectionContributions: [RecognitionCorrectionContribution]? = nil
+        var favorites: [NutritionFavorite]? = nil
     }
 
     /// One activity the platform hasn't confirmed, including its local input provenance.
@@ -257,6 +258,7 @@ enum DataExport {
         var meals: [NutritionMeal] = []
         var recognitionMemory: [RecognitionMemoryRow]?
         var recognitionCorrectionContributions: [RecognitionCorrectionContribution]?
+        var favorites: [NutritionFavorite]?
         var itemCount = 0
         var status = NutritionDiary.Status.partial
         for _ in 0..<maxMealPages {
@@ -270,6 +272,7 @@ enum DataExport {
             if cursor == nil {
                 recognitionMemory = page.recognitionMemory
                 recognitionCorrectionContributions = page.recognitionCorrectionContributions
+                favorites = page.favorites
             }
             guard page.meals.count <= NutritionMealExportPage.pageSize else { throw MealExportError.invalidPage }
             let pageItems = page.meals.reduce(0) { $0 + $1.items.count }
@@ -284,7 +287,7 @@ enum DataExport {
             cursor = next
         }
         return NutritionDiary(status: status, meals: meals, recognitionMemory: recognitionMemory,
-                              recognitionCorrectionContributions: recognitionCorrectionContributions)
+                              recognitionCorrectionContributions: recognitionCorrectionContributions, favorites: favorites)
     }
 
     private static func unique(_ ws: [Workout]) -> [Workout] {
