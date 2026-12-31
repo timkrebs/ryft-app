@@ -20956,6 +20956,3848 @@
         }
       }
     },
+    "learn_after" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After"
+          }
+        }
+      }
+    },
+    "learn_all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Themen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All topics"
+          }
+        }
+      }
+    },
+    "learn_alternating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselnd"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternating"
+          }
+        }
+      }
+    },
+    "learn_alternating_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Abstand unterscheidet sich um 100 ms vom vorherigen. Der Durchschnitt bleibt bei 800 ms. Das vereinfachte Beispiel zeigt nur die Rechnung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each interval differs from the previous one by 100 ms. The average stays at 800 ms. This simplified example illustrates the calculation."
+          }
+        }
+      }
+    },
+    "learn_band0" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grau · Noch keine Einstufung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grey · Not yet classified"
+          }
+        }
+      }
+    },
+    "learn_band1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rot · Niedrig, 1 bis 33 %"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red · Low, 1 to 33 %"
+          }
+        }
+      }
+    },
+    "learn_band2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelb · Mittel, 34 bis 66 %"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow · Medium, 34 to 66 %"
+          }
+        }
+      }
+    },
+    "learn_band3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grün · Hoch, 67 bis 100 %"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Green · High, 67 to 100 %"
+          }
+        }
+      }
+    },
+    "learn_bands" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Farben im Vergleich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparing colours"
+          }
+        }
+      }
+    },
+    "learn_beats" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleicher Puls, andere Abstände"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same pulse, different intervals"
+          }
+        }
+      }
+    },
+    "learn_before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before"
+          }
+        }
+      }
+    },
+    "learn_brand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Wissen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Knowledge"
+          }
+        }
+      }
+    },
+    "learn_calibrate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufbau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baseline"
+          }
+        }
+      }
+    },
+    "learn_carbs_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Körper kann Glukose direkt nutzen oder als Glykogen in Leber und Muskeln speichern. Beim Sport greifen die Muskeln auf diese Vorräte zurück. Wie viel sie brauchen, hängt auch von Dauer und Intensität ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your body can use glucose straight away or store it as glycogen in your liver and muscles. During exercise your muscles draw on these stores. How much they use depends in part on duration and intensity."
+          }
+        }
+      }
+    },
+    "learn_carbs_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Energiespeicher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your energy stores"
+          }
+        }
+      }
+    },
+    "learn_carbs_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haferflocken, Brot, Kartoffeln und Obst liefern Kohlenhydrate. Nach einer Einheit helfen sie, verbrauchtes Glykogen wieder aufzufüllen. Ballaststoffe gehören ebenfalls zu den Kohlenhydraten, werden aber anders verarbeitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oats, bread, potatoes and fruit provide carbohydrates. After exercise they help replace the glycogen you used. Fibre is also a carbohydrate, but your body processes it differently."
+          }
+        }
+      }
+    },
+    "learn_carbs_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück in den Speicher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restocking"
+          }
+        }
+      }
+    },
+    "learn_carbs_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viele Kohlenhydrate aus der Nahrung werden bei der Verdauung zu einfachen Zuckern wie Glukose abgebaut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During digestion, many carbohydrates break down into simple sugars such as glucose."
+          }
+        }
+      }
+    },
+    "learn_carbs_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Glykogen ist und wie es dich bei Bewegung unterstützt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What glycogen is and how it helps you move."
+          }
+        }
+      }
+    },
+    "learn_carbs_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kohlenhydrate als Energie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbohydrates for energy"
+          }
+        }
+      }
+    },
+    "learn_carbs_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist Glykogen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is glycogen?"
+          }
+        }
+      }
+    },
+    "learn_close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wissen schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close knowledge"
+          }
+        }
+      }
+    },
+    "learn_colours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsle von „Aufbau“ zu „Mittel“. Die 52 % bleiben gleich. Erst mit einer Einstufung erscheint die Farbe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch from “Baseline” to “Medium”. The score stays at 52 %. Colour appears once RYFT has a classification."
+          }
+        }
+      }
+    },
+    "learn_complete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complete"
+          }
+        }
+      }
+    },
+    "learn_devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten verstehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understanding your data"
+          }
+        }
+      }
+    },
+    "learn_endurance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endurance"
+          }
+        }
+      }
+    },
+    "learn_evening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abends"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evening"
+          }
+        }
+      }
+    },
+    "learn_example" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example"
+          }
+        }
+      }
+    },
+    "learn_fat_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Vitamine A, D, E und K sind fettlöslich. Fett in einer Mahlzeit hilft dem Körper, sie aufzunehmen. Ein Beispiel ist etwas Pflanzenöl zu Gemüse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitamins A, D, E and K dissolve in fat. Fat in a meal helps your body absorb them. A little vegetable oil with vegetables is one example."
+          }
+        }
+      }
+    },
+    "learn_fat_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was machen Fette im Körper?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What do fats do?"
+          }
+        }
+      }
+    },
+    "learn_fat_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nüsse, Samen, Avocado und Pflanzenöle enthalten viele ungesättigte Fettsäuren. Die Grammzahl im Tagebuch zeigt die Menge. Welche Fettsäuren enthalten sind, hängt von den Lebensmitteln ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuts, seeds, avocado and vegetable oils are rich in unsaturated fatty acids. Grams in your diary tell you the amount of fat. The types of fatty acids depend on the foods."
+          }
+        }
+      }
+    },
+    "learn_fat_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo du Fette findest"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where to find fats"
+          }
+        }
+      }
+    },
+    "learn_fat_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fette liefern Energie und versorgen dich mit Fettsäuren. Einige davon kann dein Körper nicht selbst herstellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fats supply energy and fatty acids. Some fatty acids can only come from your diet."
+          }
+        }
+      }
+    },
+    "learn_fat_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum dein Körper Fett braucht, um bestimmte Vitamine aufzunehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why your body needs fat to absorb certain vitamins."
+          }
+        }
+      }
+    },
+    "learn_fat_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fette und Vitamine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fats and vitamins"
+          }
+        }
+      }
+    },
+    "learn_fat_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Rolle der Vitamine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The role of vitamins"
+          }
+        }
+      }
+    },
+    "learn_fuel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nährstoffe verstehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understanding nutrients"
+          }
+        }
+      }
+    },
+    "learn_gap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lücke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gap"
+          }
+        }
+      }
+    },
+    "learn_group_devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräte & Wochenrückblick"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices & weekly review"
+          }
+        }
+      }
+    },
+    "learn_group_fuel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition"
+          }
+        }
+      }
+    },
+    "learn_group_health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesundheit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health"
+          }
+        }
+      }
+    },
+    "learn_group_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung & Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery & training"
+          }
+        }
+      }
+    },
+    "learn_health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werte verstehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understanding your readings"
+          }
+        }
+      }
+    },
+    "learn_high" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
+          }
+        }
+      }
+    },
+    "learn_hrv_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Puls zählt Schläge pro Minute. Stell dir vor, du hörst jeden Schlag als Klick. Beim Einatmen folgen die Klicks oft etwas schneller aufeinander, beim Ausatmen etwas langsamer. Dein autonomes Nervensystem steuert diese feinen Anpassungen mit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pulse counts beats per minute. Imagine hearing each beat as a click. As you breathe in, the clicks often come a little closer together. As you breathe out, they tend to slow down. Your autonomic nervous system helps make these fine adjustments."
+          }
+        }
+      }
+    },
+    "learn_hrv_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzvariabilität"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart rate variability"
+          }
+        }
+      }
+    },
+    "learn_hrv_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schau auf deinen eigenen Verlauf unter ähnlichen Bedingungen. RMSSD und SDNN beschreiben unterschiedliche Aspekte der HRV. RYFT vergleicht nur Werte derselben Methode. Ein einzelner Wert reicht für eine Trainingsentscheidung nicht aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look at your own trends under similar conditions. RMSSD and SDNN reflect different aspects of HRV. RYFT compares readings taken with the same method. One number alone can’t tell you how to train."
+          }
+        }
+      }
+    },
+    "learn_hrv_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du vergleichen kannst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you can compare"
+          }
+        }
+      }
+    },
+    "learn_hrv_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die HRV zeigt, wie stark sich die Zeit zwischen deinen Herzschlägen verändert. Sie wird in Millisekunden gemessen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HRV measures how much the time between your heartbeats varies. It’s expressed in milliseconds."
+          }
+        }
+      }
+    },
+    "learn_hrv_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum dein Herz selbst in Ruhe nicht wie ein Metronom schlägt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why your heart doesn’t beat like a metronome, even at rest."
+          }
+        }
+      }
+    },
+    "learn_hrv_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist HRV?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is HRV?"
+          }
+        }
+      }
+    },
+    "learn_hrv_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Puls, viele Rhythmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One pulse, many rhythms"
+          }
+        }
+      }
+    },
+    "learn_intervals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel · Abstände in ms"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example · Intervals in ms"
+          }
+        }
+      }
+    },
+    "learn_link0" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung verstehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understand your recovery"
+          }
+        }
+      }
+    },
+    "learn_link1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frühstück entdecken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore breakfast"
+          }
+        }
+      }
+    },
+    "learn_link2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie deine Uhr Schlaf schätzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How your watch estimates sleep"
+          }
+        }
+      }
+    },
+    "learn_load_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du läufst zweimal dieselbe Runde in derselben Zeit. An einem warmen Tag kann dein Herz schneller schlagen. Auch Müdigkeit kann verändern, wie sich das Tempo anfühlt. Der Trainingsreiz lässt sich deshalb nicht allein aus der Strecke ablesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You run the same loop twice in the same time. On a warm day your heart may beat faster. Fatigue can also affect how the pace feels. Distance alone doesn’t tell you the whole training load."
+          }
+        }
+      }
+    },
+    "learn_load_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Strecke, zwei Perspektiven"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One route, two perspectives"
+          }
+        }
+      }
+    },
+    "learn_load_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schau auf vergleichbare Einheiten und darauf, wie du dich danach gefühlt hast. Ein fehlender Zielbereich in RYFT bedeutet, dass gerade kein individueller Bereich vorliegt. Daraus folgt kein Trainingsauftrag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare similar sessions and how you felt afterwards. If RYFT shows no target range, there isn’t a range available for that day."
+          }
+        }
+      }
+    },
+    "learn_load_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Verlauf lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look for patterns"
+          }
+        }
+      }
+    },
+    "learn_load_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz und Dauer beschreiben, was du gemacht hast. Wie anstrengend die Runde für dich war, ist eine zweite Frage."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance and time describe what you did. How hard it felt is a separate question."
+          }
+        }
+      }
+    },
+    "learn_load_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum die gleiche Runde mal leicht und mal anstrengend wirkt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why the same route can feel easy one day and hard the next."
+          }
+        }
+      }
+    },
+    "learn_load_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung und Erholung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training load and recovery"
+          }
+        }
+      }
+    },
+    "learn_load_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Beispiel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An example"
+          }
+        }
+      }
+    },
+    "learn_low" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        }
+      }
+    },
+    "learn_meal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frühstück nach dem Sport"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breakfast after exercise"
+          }
+        }
+      }
+    },
+    "learn_meal0" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stärke wird bei der Verdauung in kleinere Zuckerbausteine zerlegt. Glukose kann die Muskeln mit Energie versorgen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digestion breaks starch down into smaller sugars. Glucose can supply energy to your muscles."
+          }
+        }
+      }
+    },
+    "learn_meal1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eiweiß liefert Aminosäuren. Der Körper nutzt sie unter anderem zum Aufbau eigener Muskelproteine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein supplies amino acids. Your body uses them to build its own proteins."
+          }
+        }
+      }
+    },
+    "learn_meal2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nüsse liefern unter anderem ungesättigte Fettsäuren. Fett hilft dabei, fettlösliche Vitamine aufzunehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuts supply unsaturated fatty acids. Fat helps your body absorb fat-soluble vitamins."
+          }
+        }
+      }
+    },
+    "learn_meal_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denk an Haferflocken mit Joghurt, Beeren und Nüssen. Die Flocken liefern vor allem Kohlenhydrate, der Joghurt Protein und die Nüsse ungesättigte Fette. Viele Lebensmittel tragen zu mehreren Aufgaben bei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture oats with yoghurt, berries and nuts. Oats supply mainly carbohydrates, yoghurt provides protein and nuts provide unsaturated fats. Many foods play more than one role."
+          }
+        }
+      }
+    },
+    "learn_meal_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was steckt in deiner Mahlzeit?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s in your meal?"
+          }
+        }
+      }
+    },
+    "learn_meal_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Menge du brauchst, hängt unter anderem von Dauer und Intensität deiner Einheit und vom Rest des Tages ab. Das Beispiel zeigt das Zusammenspiel der Nährstoffe und gibt keine feste Portion vor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much you need depends in part on the length and intensity of your session and the rest of your day. This example shows how nutrients work together without prescribing a portion."
+          }
+        }
+      }
+    },
+    "learn_meal_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Und nach dem Training?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After training"
+          }
+        }
+      }
+    },
+    "learn_meal_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Sport laufen mehrere Dinge gleichzeitig. Dein Körper füllt Energie auf, erneuert Gewebe und gleicht Flüssigkeitsverluste aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After exercise, several things happen at once. Your body restores energy, renews tissues and replaces lost fluids."
+          }
+        }
+      }
+    },
+    "learn_meal_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie eine Mahlzeit Energie und Bausteine zusammenbringt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How a meal brings together energy and building blocks."
+          }
+        }
+      }
+    },
+    "learn_meal_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essen nach dem Sport"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Food after exercise"
+          }
+        }
+      }
+    },
+    "learn_meal_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Schüssel, drei Aufgaben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One bowl, three roles"
+          }
+        }
+      }
+    },
+    "learn_mean" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittelwert %lld ms"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average %lld ms"
+          }
+        }
+      }
+    },
+    "learn_method" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD %lld ms"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD %lld ms"
+          }
+        }
+      }
+    },
+    "learn_mid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
+          }
+        }
+      }
+    },
+    "learn_no_reading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein passender Messwert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching reading"
+          }
+        }
+      }
+    },
+    "learn_nuts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nüsse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuts"
+          }
+        }
+      }
+    },
+    "learn_oats" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haferflocken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oats"
+          }
+        }
+      }
+    },
+    "learn_phase0" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bogen ist grün, aber die Beine sind noch schwer. Die Zahl erfasst dein Muskelgefühl nur begrenzt. Wie fühlst du dich im Vergleich zu sonst?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arc is green, but your legs feel heavy. A score can only say so much about your muscles. How do you feel compared with other days?"
+          }
+        }
+      }
+    },
+    "learn_phase1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Frühstück aus Haferflocken, Joghurt und Nüssen verbindet die drei Nährstoffe. Tippe auf die Zutaten und entdecke, was jede davon beiträgt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A breakfast of oats, yoghurt and nuts brings the three nutrients together. Tap the ingredients to explore what each one does."
+          }
+        }
+      }
+    },
+    "learn_phase2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Laufeinheit ist vorbei. Was deine Uhr über den anschließenden Schlaf verrät und warum die Schlafphasen auf zwei Uhren unterschiedlich aussehen können, liest du hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The run is over. Find out what your watch can tell you about the next night’s sleep and why two watches might disagree about sleep stages."
+          }
+        }
+      }
+    },
+    "learn_protein_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der Verdauung werden Proteine zerlegt. Dein Körper nutzt die Aminosäuren, um eigene Proteine aufzubauen und Gewebe zu erneuern. Einige Aminosäuren kann er nicht selbst bilden. Diese müssen aus der Nahrung kommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digestion breaks proteins down. Your body uses the amino acids to make its own proteins and renew tissues. Some amino acids must come from food because your body can’t make them."
+          }
+        }
+      }
+    },
+    "learn_protein_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteine als Bausteine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein as building blocks"
+          }
+        }
+      }
+    },
+    "learn_protein_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linsen, Bohnen, Tofu, Eier, Joghurt und Fisch liefern Protein. Nach einem Kraftreiz nutzt der Körper Aminosäuren unter anderem für den Umbau von Muskelgewebe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lentils, beans, tofu, eggs, yoghurt and fish provide protein. After strength training your body uses amino acids for tasks such as rebuilding muscle tissue."
+          }
+        }
+      }
+    },
+    "learn_protein_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo du Protein findest"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where to find protein"
+          }
+        }
+      }
+    },
+    "learn_protein_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteine, auch Eiweiße genannt, sind Teil jeder Körperzelle. Sie bestehen aus Ketten kleinerer Bausteine, den Aminosäuren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteins are part of every cell in your body. They are chains of smaller building blocks called amino acids."
+          }
+        }
+      }
+    },
+    "learn_protein_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie aus Eiweiß Bausteine für Muskeln und andere Gewebe werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How protein provides building blocks for muscles and other tissues."
+          }
+        }
+      }
+    },
+    "learn_protein_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wofür brauchst du Protein?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why do you need protein?"
+          }
+        }
+      }
+    },
+    "learn_protein_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von der Mahlzeit in den Muskel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From a meal to your muscles"
+          }
+        }
+      }
+    },
+    "learn_read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Wissen · 1 Min. Lesezeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Knowledge · 1 min read"
+          }
+        }
+      }
+    },
+    "learn_receipt_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wachst um 7 Uhr auf. Um 8 Uhr empfängt RYFT die Aufzeichnung. Abends aktualisierst du die App erneut. Die letzte Synchronisierung ist jetzt frisch, die Messung gehört weiterhin zur Nacht, die morgens endete."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You wake up at 7 am. RYFT receives the recording at 8 am. In the evening you refresh the app. The sync is now recent, but the reading still belongs to the night that ended that morning."
+          }
+        }
+      }
+    },
+    "learn_receipt_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Sensor zum Tageswert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From sensor to daily value"
+          }
+        }
+      }
+    },
+    "learn_receipt_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Verarbeitet“ bezieht sich auf die Lieferung. Prüfe in Gesundheit den Aufwachtag und die angezeigte Methode. Ein Strich bedeutet, dass ein Wert fehlt. Er verrät allein weder den Grund noch, ob die Verbindung unterbrochen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Processed” refers to the delivery. Check the wake-up date and method shown in Health. A dash means there’s no value. On its own it can’t tell you why or whether the connection is down."
+          }
+        }
+      }
+    },
+    "learn_receipt_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du prüfen kannst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What to check"
+          }
+        }
+      }
+    },
+    "learn_receipt_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Letzter Sync“ zeigt die Aktualisierung der App. Wann eine Aufzeichnung eingetroffen ist, steht bei der jeweiligen Quelle. Für einen HRV-Wert muss die Messung außerdem zur Nacht passen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Last sync” shows when the app updated. Each source shows when a recording arrived. For an HRV reading, the measurement also needs to match the night."
+          }
+        }
+      }
+    },
+    "learn_receipt_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum die Zeit des letzten Syncs wenig über eine einzelne Nacht verrät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why the last sync time tells you little about a single night."
+          }
+        }
+      }
+    },
+    "learn_receipt_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verarbeitet und trotzdem leer?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processed but still empty?"
+          }
+        }
+      }
+    },
+    "learn_receipt_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Nacht, mehrere Uhrzeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One night, several times"
+          }
+        }
+      }
+    },
+    "learn_recovery_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT betrachtet die 30 Tage vor dem jeweiligen Tag. Für die persönliche Basis zählen mindestens sieben Nächte mit derselben HRV-Methode und sieben Tage mit Ruhepuls. Deshalb kann schon ein HRV-Wert erscheinen, während RYFT noch kalibriert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT looks at the previous 30 days. Your baseline needs at least seven nights of HRV measured with the same method and seven days of resting heart rate. You may see an HRV value while RYFT is still calibrating."
+          }
+        }
+      }
+    },
+    "learn_recovery_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung in RYFT"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery in RYFT"
+          }
+        }
+      }
+    },
+    "learn_recovery_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei laufender Kalibrierung oder einer Schätzung per Check-in bleibt der Bogen neutral. Die Farbschwellen sind Regeln von RYFT. Sie sind keine medizinischen Grenzwerte. Wie du dich fühlst, bleibt für deine Entscheidung wichtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During calibration or with a check-in estimate, the arc stays neutral. The colour bands are RYFT rules. They aren’t medical thresholds. How you feel still matters when you decide what to do."
+          }
+        }
+      }
+    },
+    "learn_recovery_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Grau bedeutet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What grey means"
+          }
+        }
+      }
+    },
+    "learn_recovery_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Erholungswert fasst verfügbare Signale wie Schlaf, Ruhepuls und HRV zusammen. Die Farbe zeigt, wie RYFT das Ergebnis einordnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery score combines available signals such as sleep, resting heart rate and HRV. The colour shows how RYFT classifies the result."
+          }
+        }
+      }
+    },
+    "learn_recovery_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie RYFT deinen Vergleich aufbaut und wann eine Farbe erscheint."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How RYFT builds your baseline and when a colour appears."
+          }
+        }
+      }
+    },
+    "learn_recovery_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum ist der Bogen grau?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why is the arc grey?"
+          }
+        }
+      }
+    },
+    "learn_recovery_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie deine Basis entsteht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Building a baseline"
+          }
+        }
+      }
+    },
+    "learn_ref_breath" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Atemfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Breathing rate"
+          }
+        }
+      }
+    },
+    "learn_ref_carbs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Kohlenhydrate"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Carbohydrates"
+          }
+        }
+      }
+    },
+    "learn_ref_fat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Nahrungsfette"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Dietary fats"
+          }
+        }
+      }
+    },
+    "learn_ref_fda" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FDA · Genauigkeit und Grenzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FDA · Accuracy and limitations"
+          }
+        }
+      }
+    },
+    "learn_ref_hrv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shaffer & Ginsberg · HRV-Messmethoden, 2017"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shaffer & Ginsberg · HRV metrics, 2017"
+          }
+        }
+      }
+    },
+    "learn_ref_muscle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipton et al. · Muskelproteine und Training, 2018"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipton et al. · Muscle proteins and training, 2018"
+          }
+        }
+      }
+    },
+    "learn_ref_protein" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Proteine in der Ernährung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Protein in diet"
+          }
+        }
+      }
+    },
+    "learn_ref_pulse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "American Heart Association · Herzfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "American Heart Association · Heart rate"
+          }
+        }
+      }
+    },
+    "learn_ref_rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Erholung im Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Recovery in training"
+          }
+        }
+      }
+    },
+    "learn_ref_spo2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Pulsoximetrie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Pulse oximetry"
+          }
+        }
+      }
+    },
+    "learn_ref_sports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Better Health Channel · Sport und Ernährung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Better Health Channel · Sport and nutrition"
+          }
+        }
+      }
+    },
+    "learn_ref_stages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NHLBI · Schlafphasen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NHLBI · Sleep stages"
+          }
+        }
+      }
+    },
+    "learn_ref_trackers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinoy et al. · Schlaftracker im Vergleich, 2021"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinoy et al. · Sleep trackers compared, 2021"
+          }
+        }
+      }
+    },
+    "learn_ref_water" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Wasser im Körper"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MedlinePlus · Water in diet"
+          }
+        }
+      }
+    },
+    "learn_related" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passend dazu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Related topics"
+          }
+        }
+      }
+    },
+    "learn_respiration_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Atemfrequenz gibt an, wie viele Atemzüge du in einer Minute machst. Wie tief du dabei atmest, lässt sich an der Zahl allein nicht ablesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your breathing rate is the number of breaths you take in a minute. It doesn’t tell you how deep those breaths are."
+          }
+        }
+      }
+    },
+    "learn_respiration_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Atemfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your breathing rate"
+          }
+        }
+      }
+    },
+    "learn_respiration_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Atemfrequenz beschreibt, wie oft du atmest. SpO₂ beschreibt die Sauerstoffsättigung im Blut. Vergleiche Nachtwerte am besten mit anderen Nächten. Die Ursache einer Veränderung lässt sich aus einem Uhrenwert allein nicht bestimmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breathing rate tells you how often you breathe. SpO₂ describes oxygen saturation in your blood. Compare overnight readings with other nights. A watch reading alone can’t identify the cause of a change."
+          }
+        }
+      }
+    },
+    "learn_respiration_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei verschiedene Fragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two different questions"
+          }
+        }
+      }
+    },
+    "learn_respiration_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal einatmen und einmal ausatmen ergeben zusammen einen Atemzug."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breathing in and then out counts as one breath."
+          }
+        }
+      }
+    },
+    "learn_respiration_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was einen Atemzug ausmacht und wie er sich von SpO₂ unterscheidet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What counts as a breath and how it differs from SpO₂."
+          }
+        }
+      }
+    },
+    "learn_respiration_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atemfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breathing rate"
+          }
+        }
+      }
+    },
+    "learn_respiration_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was zählt die Zahl?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does it count?"
+          }
+        }
+      }
+    },
+    "learn_rhr_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Abkürzung steht für „beats per minute“. Stress, Temperatur und bestimmte Medikamente können beeinflussen, wie schnell dein Herz schlägt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It stands for “beats per minute”. Stress, temperature and some medications can affect how fast your heart beats."
+          }
+        }
+      }
+    },
+    "learn_rhr_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Ruhepuls"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your resting heart rate"
+          }
+        }
+      }
+    },
+    "learn_rhr_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleiche Ruhewerte möglichst zur gleichen Tageszeit und in ähnlicher Körperhaltung. Ein einzelner höherer Wert verrät noch keine Ursache. Der Verlauf zeigt, was für dich üblich ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare resting readings at a similar time of day and in a similar position. One higher reading doesn’t tell you why it changed. Your trend shows what’s typical for you."
+          }
+        }
+      }
+    },
+    "learn_rhr_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche Bedingungen helfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep conditions similar"
+          }
+        }
+      }
+    },
+    "learn_rhr_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch wenn du entspannt sitzt oder liegst, pumpt dein Herz Blut durch den Körper. Die Zahl der Schläge pro Minute in Ruhe ist dein Ruhepuls."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Even when you’re sitting or lying down and relaxed, your heart pumps blood through your body. The number of beats per minute at rest is your resting heart rate."
+          }
+        }
+      }
+    },
+    "learn_rhr_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieso der Puls in Ruhe von Tag zu Tag schwanken kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why your pulse at rest can vary from day to day."
+          }
+        }
+      }
+    },
+    "learn_rhr_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Ruhepuls"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your resting heart rate"
+          }
+        }
+      }
+    },
+    "learn_rhr_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was bedeutet bpm?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does bpm mean?"
+          }
+        }
+      }
+    },
+    "learn_rmssd_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Abstände zwischen normalen Schlägen werden paarweise verglichen. Jede Differenz wird quadriert. Aus dem Mittelwert dieser Quadrate zieht man die Quadratwurzel. Daher kommt der Name „Root Mean Square of Successive Differences“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take the difference between each pair of successive intervals between normal beats. Square each difference, average those squares and take the square root. That’s where the name “root mean square of successive differences” comes from."
+          }
+        }
+      }
+    },
+    "learn_rmssd_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was bedeutet RMSSD?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does RMSSD mean?"
+          }
+        }
+      }
+    },
+    "learn_rmssd_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD erfasst vor allem kurzfristige Schwankungen. Darin zeigt sich unter anderem der Einfluss des Parasympathikus, eines Teils deines autonomen Nervensystems. Auch Atmung und Messfehler beeinflussen den Wert. Vergleiche ihn mit deinen eigenen RMSSD-Messungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD mainly captures short-term changes. These reflect, in part, the influence of the parasympathetic branch of your autonomic nervous system. Breathing and measurement errors also affect the result. Compare it with your own RMSSD readings."
+          }
+        }
+      }
+    },
+    "learn_rmssd_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum das interessant ist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why it matters"
+          }
+        }
+      }
+    },
+    "learn_rmssd_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD fasst zusammen, wie stark sich die Abstände zwischen den Herzschlägen von einem Schlag zum nächsten verändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD describes how much the time between heartbeats changes from one beat to the next."
+          }
+        }
+      }
+    },
+    "learn_rmssd_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was sich von Herzschlag zu Herzschlag ändert und warum das zählt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What changes from beat to beat and why it matters."
+          }
+        }
+      }
+    },
+    "learn_rmssd_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD verstehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understanding RMSSD"
+          }
+        }
+      }
+    },
+    "learn_rmssd_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schritt für Schritt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step by step"
+          }
+        }
+      }
+    },
+    "learn_run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Lauftag als Beispiel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An example running day"
+          }
+        }
+      }
+    },
+    "learn_sdnn_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDNN ist die Standardabweichung aller gültigen Herzschlagabstände. Sortiert man dieselben Abstände anders, bleibt die Streuung gleich. Bei RMSSD kann sich das Ergebnis ändern, weil dort benachbarte Abstände zählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDNN is the standard deviation of the intervals between normal beats. Rearranging the same intervals leaves that spread unchanged. RMSSD can change because it depends on which intervals sit next to each other."
+          }
+        }
+      }
+    },
+    "learn_sdnn_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDNN und die Streuung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDNN and spread"
+          }
+        }
+      }
+    },
+    "learn_sdnn_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine längere Aufnahme erfasst auch langsamere Schwankungen. Vergleiche deshalb SDNN-Werte ähnlicher Messdauer. Ein Wechsel zu RMSSD kann in RYFT zu einer Lücke im Verlauf führen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longer recordings also capture slower changes. Compare SDNN readings from recordings of similar lengths. A switch to RMSSD can leave a gap in your trend in RYFT."
+          }
+        }
+      }
+    },
+    "learn_sdnn_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Messdauer zählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording length matters"
+          }
+        }
+      }
+    },
+    "learn_sdnn_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDNN beschreibt, wie stark die Zeitabstände zwischen normalen Herzschlägen von ihrem Mittelwert abweichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDNN describes how far the intervals between normal heartbeats tend to fall from their mean."
+          }
+        }
+      }
+    },
+    "learn_sdnn_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie weit die Abstände über die gesamte Messung streuen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much the intervals vary across the whole recording."
+          }
+        }
+      }
+    },
+    "learn_sdnn_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was bedeutet SDNN?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does SDNN mean?"
+          }
+        }
+      }
+    },
+    "learn_sdnn_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Reihenfolge macht den Unterschied"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why order matters"
+          }
+        }
+      }
+    },
+    "learn_sleep_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten Non-REM-Phasen sind leichter. Die dritte Phase ist der Tiefschlaf. REM steht für die schnellen Augenbewegungen, die für diese Phase typisch sind."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first stages of non-REM sleep are lighter. The third is deep sleep. REM stands for the rapid eye movements typical of that stage."
+          }
+        }
+      }
+    },
+    "learn_sleep_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Nacht in Phasen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A night in stages"
+          }
+        }
+      }
+    },
+    "learn_sleep_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Schlaflabor helfen Hirnaktivität, Augenbewegungen und Muskelaktivität dabei, Phasen zu unterscheiden. Uhren schätzen sie etwa aus Bewegung und Puls. Verschiedene Geräte können dieselbe Nacht anders einteilen. Schau deshalb auf mehrere Nächte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sleep lab uses brain activity, eye movements and muscle activity to distinguish stages. Watches estimate them from signals such as movement and heart rate. Different devices may divide the same night differently. Look at several nights together."
+          }
+        }
+      }
+    },
+    "learn_sleep_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum zwei Uhren abweichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why two watches can disagree"
+          }
+        }
+      }
+    },
+    "learn_sleep_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachts wechseln sich Non-REM-Schlaf und REM-Schlaf in mehreren Zyklen ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During the night, non-REM and REM sleep alternate in several cycles."
+          }
+        }
+      }
+    },
+    "learn_sleep_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was deine Uhr nachts erkennt und was sie nur schätzen kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What your watch can pick up at night and what it can only estimate."
+          }
+        }
+      }
+    },
+    "learn_sleep_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie Schlafphasen entstehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How sleep stages work"
+          }
+        }
+      }
+    },
+    "learn_sleep_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von leicht bis tief"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From light to deep"
+          }
+        }
+      }
+    },
+    "learn_source_app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Erläuterung zur Anzeige stammt von RYFT. Die Fachquelle beschreibt die HRV-Methoden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT explains how the app displays values. The reference describes the HRV methods."
+          }
+        }
+      }
+    },
+    "learn_source_score" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farben und Kalibrierung folgen dem RYFT-Modell 2026.12.5. Die Fachquellen erklären die Messwerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT defines colours and calibration in model 2026.12.5. The references explain the measurements."
+          }
+        }
+      }
+    },
+    "learn_sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources"
+          }
+        }
+      }
+    },
+    "learn_spo2_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der rote Blutfarbstoff heißt Hämoglobin. Je nachdem, wie viel Sauerstoff er trägt, nimmt er Licht unterschiedlich stark auf. Ein optischer Sensor erfasst die pulsierenden Veränderungen und schätzt daraus die Sättigung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haemoglobin is the red pigment in your blood. How much light it absorbs depends on how much oxygen it carries. An optical sensor detects changes with each pulse and uses them to estimate saturation."
+          }
+        }
+      }
+    },
+    "learn_spo2_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was misst SpO₂?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does SpO₂ measure?"
+          }
+        }
+      }
+    },
+    "learn_spo2_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegung, Durchblutung und die Pigmentierung der Haut können die Genauigkeit beeinflussen. Ein Strich bedeutet, dass der Messwert fehlt. Eine Uhr kann keine Diagnose stellen. Lass Beschwerden unabhängig vom angezeigten Wert medizinisch abklären."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movement, circulation and skin pigmentation can affect accuracy. A dash means the reading is missing. A watch can’t diagnose illness. Seek medical advice about symptoms regardless of the reading."
+          }
+        }
+      }
+    },
+    "learn_spo2_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was den Wert beeinflusst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What affects the reading"
+          }
+        }
+      }
+    },
+    "learn_spo2_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpO₂ ist ein Schätzwert für die Sauerstoffsättigung. Er gibt an, welcher Anteil der Bindungsstellen im roten Blutfarbstoff deines arteriellen Blutes Sauerstoff trägt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpO₂ estimates oxygen saturation. It describes the proportion of oxygen binding sites on haemoglobin in your arterial blood that carry oxygen."
+          }
+        }
+      }
+    },
+    "learn_spo2_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was der Prozentwert sagt und wo die Grenzen einer Uhr liegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the percentage tells you and what a watch can’t tell you."
+          }
+        }
+      }
+    },
+    "learn_spo2_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blutsauerstoff (SpO₂)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blood oxygen (SpO₂)"
+          }
+        }
+      }
+    },
+    "learn_spo2_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie Licht zum Messwert wird"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From light to a reading"
+          }
+        }
+      }
+    },
+    "learn_steady" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleichmäßig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Even"
+          }
+        }
+      }
+    },
+    "learn_steady_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Abstände sind gleich. Jede Differenz ist null. Dieses vereinfachte Beispiel zeigt nur die Rechnung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All intervals are equal. Each difference is zero. This simplified example illustrates the calculation."
+          }
+        }
+      }
+    },
+    "learn_strength_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Krafttraining kann der Muskel mehr neue Proteine herstellen. Gleichzeitig werden bestehende Proteine abgebaut. Über viele Einheiten trägt die Bilanz aus beiden Vorgängen zur Anpassung bei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After strength training, muscles can make more new proteins. Existing proteins are also broken down. Over many sessions, the balance between these processes contributes to adaptation."
+          }
+        }
+      }
+    },
+    "learn_strength_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskelaufbau braucht Zeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How muscles adapt"
+          }
+        }
+      }
+    },
+    "learn_strength_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aminosäuren aus der Nahrung liefern Bausteine für neue Muskelproteine. Neben dem Training spielen auch ausreichende Energie und Erholung eine Rolle. Ein einzelner Shake sagt wenig über die Anpassung aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amino acids from food supply building blocks for muscle proteins. Training, enough energy and recovery all play a role. One shake tells you little about long-term changes."
+          }
+        }
+      }
+    },
+    "learn_strength_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Essen damit zu tun hat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where food fits in"
+          }
+        }
+      }
+    },
+    "learn_strength_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskelproteine werden laufend aufgebaut und abgebaut. Ein Kraftreiz verändert diesen Austausch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muscle tissue is constantly being renewed. Strength training affects this process."
+          }
+        }
+      }
+    },
+    "learn_strength_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie sich Muskelgewebe nach einem Kraftreiz erneuert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How your muscles change between strength sessions."
+          }
+        }
+      }
+    },
+    "learn_strength_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskeln nach dem Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength and adaptation"
+          }
+        }
+      }
+    },
+    "learn_strength_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was der Körper umbaut"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What your body rebuilds"
+          }
+        }
+      }
+    },
+    "learn_switch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch"
+          }
+        }
+      }
+    },
+    "learn_time0" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "07:30 Uhr · Vor der Runde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7:30 am · Before the run"
+          }
+        }
+      }
+    },
+    "learn_time1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "08:30 Uhr · Nach dem Laufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8:30 am · After the run"
+          }
+        }
+      }
+    },
+    "learn_time2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22:00 Uhr · Vor dem Schlafen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 pm · Before bed"
+          }
+        }
+      }
+    },
+    "learn_today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute erklärt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today explained"
+          }
+        }
+      }
+    },
+    "learn_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rund ums Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About training"
+          }
+        }
+      }
+    },
+    "learn_training_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Belastung verbrauchen deine Muskeln unter anderem Glykogen. Kohlenhydrate helfen, diese Vorräte aufzufüllen. Proteine liefern Aminosäuren für den Umbau von Muskelgewebe. Schlaf und Ruhe gehören ebenfalls zur Erholung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During exercise, your muscles use fuels including glycogen. Carbohydrates help replenish these stores. Protein supplies amino acids for rebuilding muscle tissue. Sleep and rest also play a part in recovery."
+          }
+        }
+      }
+    },
+    "learn_training_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was passiert nach dem Sport?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What happens after exercise?"
+          }
+        }
+      }
+    },
+    "learn_training_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Wert fasst nur einige Signale zusammen. Ein grüner Bogen verpflichtet dich zu keiner harten Einheit. Beziehe auch Müdigkeit, Muskelgefühl und die Belastung der letzten Tage in deine Entscheidung ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A score summarises only some signals. A green arc doesn’t mean you have to train hard. Consider fatigue, how your muscles feel and the load of the past few days."
+          }
+        }
+      }
+    },
+    "learn_training_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ein Score leisten kann"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What a score can tell you"
+          }
+        }
+      }
+    },
+    "learn_training_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Training setzt einen Reiz. In der Zeit danach baut dein Körper beanspruchte Strukturen um und füllt Energiespeicher wieder auf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training gives your body a stimulus. Afterwards it remodels the tissues you used and replenishes energy stores."
+          }
+        }
+      }
+    },
+    "learn_training_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was zwischen zwei Einheiten passiert und welche Rolle Schlaf und Essen spielen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What happens between sessions and how sleep and food fit in."
+          }
+        }
+      }
+    },
+    "learn_training_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum Pausen zum Sport gehören"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why rest matters in training"
+          }
+        }
+      }
+    },
+    "learn_training_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der nächste Tag ist Teil des Trainings"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The next day is part of training"
+          }
+        }
+      }
+    },
+    "learn_water_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel Flüssigkeit du verlierst, hängt unter anderem vom Wetter, der Belastung und deiner individuellen Schweißrate ab. Darum kann sich dein Bedarf von Tag zu Tag unterscheiden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much fluid you lose depends in part on the weather, exertion and your own sweat rate. Your needs may change from day to day."
+          }
+        }
+      }
+    },
+    "learn_water_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie Schweiß dich kühlt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How sweating cools you"
+          }
+        }
+      }
+    },
+    "learn_water_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Trinkprotokoll summiert deine Einträge. Es kann nicht direkt messen, wie viel Wasser dein Körper gerade braucht. Auch Lebensmittel liefern Flüssigkeit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A drinking log adds up your entries. It can’t directly measure how much water your body needs right now. Food provides fluids too."
+          }
+        }
+      }
+    },
+    "learn_water_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was die Anzeige bedeutet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the total means"
+          }
+        }
+      }
+    },
+    "learn_water_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Schweiß auf der Haut verdunstet, gibt dein Körper Wärme ab. Dabei verlierst du Wasser und Salze."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When sweat evaporates from your skin, your body loses heat. You also lose water and salts."
+          }
+        }
+      }
+    },
+    "learn_water_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum du an warmen Tagen und bei längeren Einheiten anders schwitzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why you sweat differently on warm days and on longer outings."
+          }
+        }
+      }
+    },
+    "learn_water_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flüssigkeit beim Sport"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hydration during exercise"
+          }
+        }
+      }
+    },
+    "learn_water_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum der Bedarf schwankt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why needs vary"
+          }
+        }
+      }
+    },
+    "learn_week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Beispielwoche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your example week"
+          }
+        }
+      }
+    },
+    "learn_week0" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Sonntag kommen 64 ms RMSSD dazu. Der Mittelwert steigt von 50 auf 52 ms."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunday adds 64 ms RMSSD. The average rises from 50 to 52 ms."
+          }
+        }
+      }
+    },
+    "learn_week1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Sonntag fehlt ein Messwert. Die sechs anderen Nächte ergeben im Mittel 50 ms."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no reading on Sunday. The other six nights average 50 ms."
+          }
+        }
+      }
+    },
+    "learn_week2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Sonntag liegen 64 ms SDNN vor. Da wir RMSSD vergleichen, bleiben sechs passende Nächte mit einem Mittelwert von 50 ms."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunday has a reading of 64 ms SDNN. We’re comparing RMSSD, so there are six matching nights with an average of 50 ms."
+          }
+        }
+      }
+    },
+    "learn_week_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD und SDNN werden beide in Millisekunden angegeben. Sie beschreiben unterschiedliche Eigenschaften der Abstände zwischen Herzschlägen. Deshalb bleiben die Reihen getrennt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD and SDNN are both expressed in milliseconds. They describe different properties of the intervals between heartbeats. That’s why the two series stay separate."
+          }
+        }
+      }
+    },
+    "learn_week_count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vergleichbare Nächte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld comparable nights"
+          }
+        }
+      }
+    },
+    "learn_week_heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Woche richtig lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading your week"
+          }
+        }
+      }
+    },
+    "learn_week_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Rechenbeispiel zählt eine Nacht ohne passenden Wert weder in der Summe noch als zusätzlicher Tag. Ein einzelner fehlender Punkt bedeutet keinen Abfall auf null. Achte beim Vergleich darauf, wie viele passende Nächte vorliegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In this example, a night without a matching reading doesn’t contribute to the sum or the count of nights. A missing point doesn’t mean a drop to zero. Check how many comparable nights you have."
+          }
+        }
+      }
+    },
+    "learn_week_how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sechs Nächte oder sieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Six nights or seven?"
+          }
+        }
+      }
+    },
+    "learn_week_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Durchschnitt ist nur so aussagekräftig wie die Werte, die hineinfließen. Probier aus, was am Sonntag passiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An average depends on the values that go into it. Try changing what happens on Sunday."
+          }
+        }
+      }
+    },
+    "learn_week_plot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel · RMSSD in ms"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example · RMSSD in ms"
+          }
+        }
+      }
+    },
+    "learn_week_tease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine fehlende Nacht und ein Wechsel der HRV-Methode haben etwas gemeinsam."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A missing night and a switch in HRV method have something in common."
+          }
+        }
+      }
+    },
+    "learn_week_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was zählt im Wochenvergleich?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What counts in a weekly comparison?"
+          }
+        }
+      }
+    },
+    "learn_week_why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum gleiche Einheiten nicht reichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why units aren’t enough"
+          }
+        }
+      }
+    },
+    "learn_weights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krafttraining"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength training"
+          }
+        }
+      }
+    },
+    "learn_yoghurt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joghurt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yoghurt"
+          }
+        }
+      }
+    },
     "legal" : {
       "extractionState" : "manual",
       "localizations" : {

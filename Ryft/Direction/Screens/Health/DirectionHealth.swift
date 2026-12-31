@@ -65,6 +65,7 @@ struct DirectionHealth: View {
             }
             .id("health.week")
             .onScrollVisibilityChange(threshold: 0.99) { clipped = !$0 }
+            KnowledgeSection(context: .health(selected))
             timeline
             if age == nil, !comingSoon.contains(.ryftAge) {
                 DirectionCard {

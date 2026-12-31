@@ -1,5 +1,909 @@
 {
   "strings": {
+    "learn_brand": {
+      "en": "RYFT Knowledge",
+      "de": "RYFT Wissen"
+    },
+    "learn_read": {
+      "en": "RYFT Knowledge · 1 min read",
+      "de": "RYFT Wissen · 1 Min. Lesezeit"
+    },
+    "learn_all": {
+      "en": "All topics",
+      "de": "Alle Themen"
+    },
+    "learn_related": {
+      "en": "Related topics",
+      "de": "Passend dazu"
+    },
+    "learn_sources": {
+      "en": "Sources",
+      "de": "Quellen"
+    },
+    "learn_source_score": {
+      "en": "RYFT defines colours and calibration in model 2026.12.5. The references explain the measurements.",
+      "de": "Farben und Kalibrierung folgen dem RYFT-Modell 2026.12.5. Die Fachquellen erklären die Messwerte."
+    },
+    "learn_source_app": {
+      "en": "RYFT explains how the app displays values. The reference describes the HRV methods.",
+      "de": "Die Erläuterung zur Anzeige stammt von RYFT. Die Fachquelle beschreibt die HRV-Methoden."
+    },
+    "learn_health": {
+      "en": "Understanding your readings",
+      "de": "Werte verstehen"
+    },
+    "learn_training": {
+      "en": "About training",
+      "de": "Rund ums Training"
+    },
+    "learn_fuel": {
+      "en": "Understanding nutrients",
+      "de": "Nährstoffe verstehen"
+    },
+    "learn_today": {
+      "en": "Today explained",
+      "de": "Heute erklärt"
+    },
+    "learn_devices": {
+      "en": "Understanding your data",
+      "de": "Daten verstehen"
+    },
+    "learn_group_health": {
+      "en": "Health",
+      "de": "Gesundheit"
+    },
+    "learn_group_training": {
+      "en": "Recovery & training",
+      "de": "Erholung & Training"
+    },
+    "learn_group_fuel": {
+      "en": "Nutrition",
+      "de": "Ernährung"
+    },
+    "learn_group_devices": {
+      "en": "Devices & weekly review",
+      "de": "Geräte & Wochenrückblick"
+    },
+    "learn_close": {
+      "en": "Close knowledge",
+      "de": "Wissen schließen"
+    },
+    "learn_endurance": {
+      "en": "Endurance",
+      "de": "Ausdauer"
+    },
+    "learn_weights": {
+      "en": "Strength training",
+      "de": "Krafttraining"
+    },
+    "learn_beats": {
+      "en": "Same pulse, different intervals",
+      "de": "Gleicher Puls, andere Abstände"
+    },
+    "learn_steady": {
+      "en": "Even",
+      "de": "Gleichmäßig"
+    },
+    "learn_alternating": {
+      "en": "Alternating",
+      "de": "Wechselnd"
+    },
+    "learn_intervals": {
+      "en": "Example · Intervals in ms",
+      "de": "Beispiel · Abstände in ms"
+    },
+    "learn_steady_note": {
+      "en": "All intervals are equal. Each difference is zero. This simplified example illustrates the calculation.",
+      "de": "Alle Abstände sind gleich. Jede Differenz ist null. Dieses vereinfachte Beispiel zeigt nur die Rechnung."
+    },
+    "learn_alternating_note": {
+      "en": "Each interval differs from the previous one by 100 ms. The average stays at 800 ms. This simplified example illustrates the calculation.",
+      "de": "Jeder Abstand unterscheidet sich um 100 ms vom vorherigen. Der Durchschnitt bleibt bei 800 ms. Das vereinfachte Beispiel zeigt nur die Rechnung."
+    },
+    "learn_mean": {
+      "en": "Average %lld ms",
+      "de": "Mittelwert %lld ms"
+    },
+    "learn_method": {
+      "en": "RMSSD %lld ms",
+      "de": "RMSSD %lld ms"
+    },
+    "learn_bands": {
+      "en": "Comparing colours",
+      "de": "Die Farben im Vergleich"
+    },
+    "learn_calibrate": {
+      "en": "Baseline",
+      "de": "Aufbau"
+    },
+    "learn_low": {
+      "en": "Low",
+      "de": "Niedrig"
+    },
+    "learn_mid": {
+      "en": "Medium",
+      "de": "Mittel"
+    },
+    "learn_high": {
+      "en": "High",
+      "de": "Hoch"
+    },
+    "learn_band0": {
+      "en": "Grey · Not yet classified",
+      "de": "Grau · Noch keine Einstufung"
+    },
+    "learn_band1": {
+      "en": "Red · Low, 1 to 33 %",
+      "de": "Rot · Niedrig, 1 bis 33 %"
+    },
+    "learn_band2": {
+      "en": "Yellow · Medium, 34 to 66 %",
+      "de": "Gelb · Mittel, 34 bis 66 %"
+    },
+    "learn_band3": {
+      "en": "Green · High, 67 to 100 %",
+      "de": "Grün · Hoch, 67 bis 100 %"
+    },
+    "learn_colours": {
+      "en": "Switch from “Baseline” to “Medium”. The score stays at 52 %. Colour appears once RYFT has a classification.",
+      "de": "Wechsle von „Aufbau“ zu „Mittel“. Die 52 % bleiben gleich. Erst mit einer Einstufung erscheint die Farbe."
+    },
+    "learn_example": {
+      "en": "Example",
+      "de": "Beispiel"
+    },
+    "learn_meal": {
+      "en": "Breakfast after exercise",
+      "de": "Frühstück nach dem Sport"
+    },
+    "learn_oats": {
+      "en": "Oats",
+      "de": "Haferflocken"
+    },
+    "learn_yoghurt": {
+      "en": "Yoghurt",
+      "de": "Joghurt"
+    },
+    "learn_nuts": {
+      "en": "Nuts",
+      "de": "Nüsse"
+    },
+    "learn_meal0": {
+      "en": "Digestion breaks starch down into smaller sugars. Glucose can supply energy to your muscles.",
+      "de": "Die Stärke wird bei der Verdauung in kleinere Zuckerbausteine zerlegt. Glukose kann die Muskeln mit Energie versorgen."
+    },
+    "learn_meal1": {
+      "en": "Protein supplies amino acids. Your body uses them to build its own proteins.",
+      "de": "Eiweiß liefert Aminosäuren. Der Körper nutzt sie unter anderem zum Aufbau eigener Muskelproteine."
+    },
+    "learn_meal2": {
+      "en": "Nuts supply unsaturated fatty acids. Fat helps your body absorb fat-soluble vitamins.",
+      "de": "Nüsse liefern unter anderem ungesättigte Fettsäuren. Fett hilft dabei, fettlösliche Vitamine aufzunehmen."
+    },
+    "learn_run": {
+      "en": "An example running day",
+      "de": "Ein Lauftag als Beispiel"
+    },
+    "learn_before": {
+      "en": "Before",
+      "de": "Davor"
+    },
+    "learn_after": {
+      "en": "After",
+      "de": "Danach"
+    },
+    "learn_evening": {
+      "en": "Evening",
+      "de": "Abends"
+    },
+    "learn_time0": {
+      "en": "7:30 am · Before the run",
+      "de": "07:30 Uhr · Vor der Runde"
+    },
+    "learn_time1": {
+      "en": "8:30 am · After the run",
+      "de": "08:30 Uhr · Nach dem Laufen"
+    },
+    "learn_time2": {
+      "en": "10 pm · Before bed",
+      "de": "22:00 Uhr · Vor dem Schlafen"
+    },
+    "learn_phase0": {
+      "en": "The arc is green, but your legs feel heavy. A score can only say so much about your muscles. How do you feel compared with other days?",
+      "de": "Der Bogen ist grün, aber die Beine sind noch schwer. Die Zahl erfasst dein Muskelgefühl nur begrenzt. Wie fühlst du dich im Vergleich zu sonst?"
+    },
+    "learn_phase1": {
+      "en": "A breakfast of oats, yoghurt and nuts brings the three nutrients together. Tap the ingredients to explore what each one does.",
+      "de": "Ein Frühstück aus Haferflocken, Joghurt und Nüssen verbindet die drei Nährstoffe. Tippe auf die Zutaten und entdecke, was jede davon beiträgt."
+    },
+    "learn_phase2": {
+      "en": "The run is over. Find out what your watch can tell you about the next night’s sleep and why two watches might disagree about sleep stages.",
+      "de": "Die Laufeinheit ist vorbei. Was deine Uhr über den anschließenden Schlaf verrät und warum die Schlafphasen auf zwei Uhren unterschiedlich aussehen können, liest du hier."
+    },
+    "learn_link0": {
+      "en": "Understand your recovery",
+      "de": "Deine Erholung verstehen"
+    },
+    "learn_link1": {
+      "en": "Explore breakfast",
+      "de": "Frühstück entdecken"
+    },
+    "learn_link2": {
+      "en": "How your watch estimates sleep",
+      "de": "Wie deine Uhr Schlaf schätzt"
+    },
+    "learn_week": {
+      "en": "Your example week",
+      "de": "Deine Beispielwoche"
+    },
+    "learn_complete": {
+      "en": "Complete",
+      "de": "Vollständig"
+    },
+    "learn_gap": {
+      "en": "Gap",
+      "de": "Lücke"
+    },
+    "learn_switch": {
+      "en": "Switch",
+      "de": "Wechsel"
+    },
+    "learn_week_plot": {
+      "en": "Example · RMSSD in ms",
+      "de": "Beispiel · RMSSD in ms"
+    },
+    "learn_week_count": {
+      "en": "%lld comparable nights",
+      "de": "%lld vergleichbare Nächte"
+    },
+    "learn_week0": {
+      "en": "Sunday adds 64 ms RMSSD. The average rises from 50 to 52 ms.",
+      "de": "Am Sonntag kommen 64 ms RMSSD dazu. Der Mittelwert steigt von 50 auf 52 ms."
+    },
+    "learn_week1": {
+      "en": "There’s no reading on Sunday. The other six nights average 50 ms.",
+      "de": "Am Sonntag fehlt ein Messwert. Die sechs anderen Nächte ergeben im Mittel 50 ms."
+    },
+    "learn_week2": {
+      "en": "Sunday has a reading of 64 ms SDNN. We’re comparing RMSSD, so there are six matching nights with an average of 50 ms.",
+      "de": "Für Sonntag liegen 64 ms SDNN vor. Da wir RMSSD vergleichen, bleiben sechs passende Nächte mit einem Mittelwert von 50 ms."
+    },
+    "learn_no_reading": {
+      "en": "No matching reading",
+      "de": "Kein passender Messwert"
+    },
+    "learn_hrv_title": {
+      "en": "What is HRV?",
+      "de": "Was ist HRV?"
+    },
+    "learn_hrv_tease": {
+      "en": "Why your heart doesn’t beat like a metronome, even at rest.",
+      "de": "Warum dein Herz selbst in Ruhe nicht wie ein Metronom schlägt."
+    },
+    "learn_hrv_heading": {
+      "en": "Heart rate variability",
+      "de": "Herzfrequenzvariabilität"
+    },
+    "learn_hrv_lead": {
+      "en": "HRV measures how much the time between your heartbeats varies. It’s expressed in milliseconds.",
+      "de": "Die HRV zeigt, wie stark sich die Zeit zwischen deinen Herzschlägen verändert. Sie wird in Millisekunden gemessen."
+    },
+    "learn_hrv_why": {
+      "en": "One pulse, many rhythms",
+      "de": "Ein Puls, viele Rhythmen"
+    },
+    "learn_hrv_body": {
+      "en": "Your pulse counts beats per minute. Imagine hearing each beat as a click. As you breathe in, the clicks often come a little closer together. As you breathe out, they tend to slow down. Your autonomic nervous system helps make these fine adjustments.",
+      "de": "Dein Puls zählt Schläge pro Minute. Stell dir vor, du hörst jeden Schlag als Klick. Beim Einatmen folgen die Klicks oft etwas schneller aufeinander, beim Ausatmen etwas langsamer. Dein autonomes Nervensystem steuert diese feinen Anpassungen mit."
+    },
+    "learn_hrv_how": {
+      "en": "What you can compare",
+      "de": "Was du vergleichen kannst"
+    },
+    "learn_hrv_hint": {
+      "en": "Look at your own trends under similar conditions. RMSSD and SDNN reflect different aspects of HRV. RYFT compares readings taken with the same method. One number alone can’t tell you how to train.",
+      "de": "Schau auf deinen eigenen Verlauf unter ähnlichen Bedingungen. RMSSD und SDNN beschreiben unterschiedliche Aspekte der HRV. RYFT vergleicht nur Werte derselben Methode. Ein einzelner Wert reicht für eine Trainingsentscheidung nicht aus."
+    },
+    "learn_rmssd_title": {
+      "en": "Understanding RMSSD",
+      "de": "RMSSD verstehen"
+    },
+    "learn_rmssd_tease": {
+      "en": "What changes from beat to beat and why it matters.",
+      "de": "Was sich von Herzschlag zu Herzschlag ändert und warum das zählt."
+    },
+    "learn_rmssd_heading": {
+      "en": "What does RMSSD mean?",
+      "de": "Was bedeutet RMSSD?"
+    },
+    "learn_rmssd_lead": {
+      "en": "RMSSD describes how much the time between heartbeats changes from one beat to the next.",
+      "de": "RMSSD fasst zusammen, wie stark sich die Abstände zwischen den Herzschlägen von einem Schlag zum nächsten verändern."
+    },
+    "learn_rmssd_why": {
+      "en": "Step by step",
+      "de": "Schritt für Schritt"
+    },
+    "learn_rmssd_body": {
+      "en": "Take the difference between each pair of successive intervals between normal beats. Square each difference, average those squares and take the square root. That’s where the name “root mean square of successive differences” comes from.",
+      "de": "Die Abstände zwischen normalen Schlägen werden paarweise verglichen. Jede Differenz wird quadriert. Aus dem Mittelwert dieser Quadrate zieht man die Quadratwurzel. Daher kommt der Name „Root Mean Square of Successive Differences“."
+    },
+    "learn_rmssd_how": {
+      "en": "Why it matters",
+      "de": "Warum das interessant ist"
+    },
+    "learn_rmssd_hint": {
+      "en": "RMSSD mainly captures short-term changes. These reflect, in part, the influence of the parasympathetic branch of your autonomic nervous system. Breathing and measurement errors also affect the result. Compare it with your own RMSSD readings.",
+      "de": "RMSSD erfasst vor allem kurzfristige Schwankungen. Darin zeigt sich unter anderem der Einfluss des Parasympathikus, eines Teils deines autonomen Nervensystems. Auch Atmung und Messfehler beeinflussen den Wert. Vergleiche ihn mit deinen eigenen RMSSD-Messungen."
+    },
+    "learn_sdnn_title": {
+      "en": "What does SDNN mean?",
+      "de": "Was bedeutet SDNN?"
+    },
+    "learn_sdnn_tease": {
+      "en": "How much the intervals vary across the whole recording.",
+      "de": "Wie weit die Abstände über die gesamte Messung streuen."
+    },
+    "learn_sdnn_heading": {
+      "en": "SDNN and spread",
+      "de": "SDNN und die Streuung"
+    },
+    "learn_sdnn_lead": {
+      "en": "SDNN describes how far the intervals between normal heartbeats tend to fall from their mean.",
+      "de": "SDNN beschreibt, wie stark die Zeitabstände zwischen normalen Herzschlägen von ihrem Mittelwert abweichen."
+    },
+    "learn_sdnn_why": {
+      "en": "Why order matters",
+      "de": "Die Reihenfolge macht den Unterschied"
+    },
+    "learn_sdnn_body": {
+      "en": "SDNN is the standard deviation of the intervals between normal beats. Rearranging the same intervals leaves that spread unchanged. RMSSD can change because it depends on which intervals sit next to each other.",
+      "de": "SDNN ist die Standardabweichung aller gültigen Herzschlagabstände. Sortiert man dieselben Abstände anders, bleibt die Streuung gleich. Bei RMSSD kann sich das Ergebnis ändern, weil dort benachbarte Abstände zählen."
+    },
+    "learn_sdnn_how": {
+      "en": "Recording length matters",
+      "de": "Die Messdauer zählt"
+    },
+    "learn_sdnn_hint": {
+      "en": "Longer recordings also capture slower changes. Compare SDNN readings from recordings of similar lengths. A switch to RMSSD can leave a gap in your trend in RYFT.",
+      "de": "Eine längere Aufnahme erfasst auch langsamere Schwankungen. Vergleiche deshalb SDNN-Werte ähnlicher Messdauer. Ein Wechsel zu RMSSD kann in RYFT zu einer Lücke im Verlauf führen."
+    },
+    "learn_spo2_title": {
+      "en": "Blood oxygen (SpO₂)",
+      "de": "Blutsauerstoff (SpO₂)"
+    },
+    "learn_spo2_tease": {
+      "en": "What the percentage tells you and what a watch can’t tell you.",
+      "de": "Was der Prozentwert sagt und wo die Grenzen einer Uhr liegen."
+    },
+    "learn_spo2_heading": {
+      "en": "What does SpO₂ measure?",
+      "de": "Was misst SpO₂?"
+    },
+    "learn_spo2_lead": {
+      "en": "SpO₂ estimates oxygen saturation. It describes the proportion of oxygen binding sites on haemoglobin in your arterial blood that carry oxygen.",
+      "de": "SpO₂ ist ein Schätzwert für die Sauerstoffsättigung. Er gibt an, welcher Anteil der Bindungsstellen im roten Blutfarbstoff deines arteriellen Blutes Sauerstoff trägt."
+    },
+    "learn_spo2_why": {
+      "en": "From light to a reading",
+      "de": "Wie Licht zum Messwert wird"
+    },
+    "learn_spo2_body": {
+      "en": "Haemoglobin is the red pigment in your blood. How much light it absorbs depends on how much oxygen it carries. An optical sensor detects changes with each pulse and uses them to estimate saturation.",
+      "de": "Der rote Blutfarbstoff heißt Hämoglobin. Je nachdem, wie viel Sauerstoff er trägt, nimmt er Licht unterschiedlich stark auf. Ein optischer Sensor erfasst die pulsierenden Veränderungen und schätzt daraus die Sättigung."
+    },
+    "learn_spo2_how": {
+      "en": "What affects the reading",
+      "de": "Was den Wert beeinflusst"
+    },
+    "learn_spo2_hint": {
+      "en": "Movement, circulation and skin pigmentation can affect accuracy. A dash means the reading is missing. A watch can’t diagnose illness. Seek medical advice about symptoms regardless of the reading.",
+      "de": "Bewegung, Durchblutung und die Pigmentierung der Haut können die Genauigkeit beeinflussen. Ein Strich bedeutet, dass der Messwert fehlt. Eine Uhr kann keine Diagnose stellen. Lass Beschwerden unabhängig vom angezeigten Wert medizinisch abklären."
+    },
+    "learn_respiration_title": {
+      "en": "Breathing rate",
+      "de": "Atemfrequenz"
+    },
+    "learn_respiration_tease": {
+      "en": "What counts as a breath and how it differs from SpO₂.",
+      "de": "Was einen Atemzug ausmacht und wie er sich von SpO₂ unterscheidet."
+    },
+    "learn_respiration_heading": {
+      "en": "Your breathing rate",
+      "de": "Deine Atemfrequenz"
+    },
+    "learn_respiration_lead": {
+      "en": "Breathing in and then out counts as one breath.",
+      "de": "Einmal einatmen und einmal ausatmen ergeben zusammen einen Atemzug."
+    },
+    "learn_respiration_why": {
+      "en": "What does it count?",
+      "de": "Was zählt die Zahl?"
+    },
+    "learn_respiration_body": {
+      "en": "Your breathing rate is the number of breaths you take in a minute. It doesn’t tell you how deep those breaths are.",
+      "de": "Die Atemfrequenz gibt an, wie viele Atemzüge du in einer Minute machst. Wie tief du dabei atmest, lässt sich an der Zahl allein nicht ablesen."
+    },
+    "learn_respiration_how": {
+      "en": "Two different questions",
+      "de": "Zwei verschiedene Fragen"
+    },
+    "learn_respiration_hint": {
+      "en": "Breathing rate tells you how often you breathe. SpO₂ describes oxygen saturation in your blood. Compare overnight readings with other nights. A watch reading alone can’t identify the cause of a change.",
+      "de": "Die Atemfrequenz beschreibt, wie oft du atmest. SpO₂ beschreibt die Sauerstoffsättigung im Blut. Vergleiche Nachtwerte am besten mit anderen Nächten. Die Ursache einer Veränderung lässt sich aus einem Uhrenwert allein nicht bestimmen."
+    },
+    "learn_rhr_title": {
+      "en": "Your resting heart rate",
+      "de": "Dein Ruhepuls"
+    },
+    "learn_rhr_tease": {
+      "en": "Why your pulse at rest can vary from day to day.",
+      "de": "Wieso der Puls in Ruhe von Tag zu Tag schwanken kann."
+    },
+    "learn_rhr_heading": {
+      "en": "Your resting heart rate",
+      "de": "Dein Ruhepuls"
+    },
+    "learn_rhr_lead": {
+      "en": "Even when you’re sitting or lying down and relaxed, your heart pumps blood through your body. The number of beats per minute at rest is your resting heart rate.",
+      "de": "Auch wenn du entspannt sitzt oder liegst, pumpt dein Herz Blut durch den Körper. Die Zahl der Schläge pro Minute in Ruhe ist dein Ruhepuls."
+    },
+    "learn_rhr_why": {
+      "en": "What does bpm mean?",
+      "de": "Was bedeutet bpm?"
+    },
+    "learn_rhr_body": {
+      "en": "It stands for “beats per minute”. Stress, temperature and some medications can affect how fast your heart beats.",
+      "de": "Die Abkürzung steht für „beats per minute“. Stress, Temperatur und bestimmte Medikamente können beeinflussen, wie schnell dein Herz schlägt."
+    },
+    "learn_rhr_how": {
+      "en": "Keep conditions similar",
+      "de": "Gleiche Bedingungen helfen"
+    },
+    "learn_rhr_hint": {
+      "en": "Compare resting readings at a similar time of day and in a similar position. One higher reading doesn’t tell you why it changed. Your trend shows what’s typical for you.",
+      "de": "Vergleiche Ruhewerte möglichst zur gleichen Tageszeit und in ähnlicher Körperhaltung. Ein einzelner höherer Wert verrät noch keine Ursache. Der Verlauf zeigt, was für dich üblich ist."
+    },
+    "learn_sleep_title": {
+      "en": "How sleep stages work",
+      "de": "Wie Schlafphasen entstehen"
+    },
+    "learn_sleep_tease": {
+      "en": "What your watch can pick up at night and what it can only estimate.",
+      "de": "Was deine Uhr nachts erkennt und was sie nur schätzen kann."
+    },
+    "learn_sleep_heading": {
+      "en": "A night in stages",
+      "de": "Eine Nacht in Phasen"
+    },
+    "learn_sleep_lead": {
+      "en": "During the night, non-REM and REM sleep alternate in several cycles.",
+      "de": "Nachts wechseln sich Non-REM-Schlaf und REM-Schlaf in mehreren Zyklen ab."
+    },
+    "learn_sleep_why": {
+      "en": "From light to deep",
+      "de": "Von leicht bis tief"
+    },
+    "learn_sleep_body": {
+      "en": "The first stages of non-REM sleep are lighter. The third is deep sleep. REM stands for the rapid eye movements typical of that stage.",
+      "de": "Die ersten Non-REM-Phasen sind leichter. Die dritte Phase ist der Tiefschlaf. REM steht für die schnellen Augenbewegungen, die für diese Phase typisch sind."
+    },
+    "learn_sleep_how": {
+      "en": "Why two watches can disagree",
+      "de": "Warum zwei Uhren abweichen"
+    },
+    "learn_sleep_hint": {
+      "en": "A sleep lab uses brain activity, eye movements and muscle activity to distinguish stages. Watches estimate them from signals such as movement and heart rate. Different devices may divide the same night differently. Look at several nights together.",
+      "de": "Im Schlaflabor helfen Hirnaktivität, Augenbewegungen und Muskelaktivität dabei, Phasen zu unterscheiden. Uhren schätzen sie etwa aus Bewegung und Puls. Verschiedene Geräte können dieselbe Nacht anders einteilen. Schau deshalb auf mehrere Nächte."
+    },
+    "learn_recovery_title": {
+      "en": "Why is the arc grey?",
+      "de": "Warum ist der Bogen grau?"
+    },
+    "learn_recovery_tease": {
+      "en": "How RYFT builds your baseline and when a colour appears.",
+      "de": "Wie RYFT deinen Vergleich aufbaut und wann eine Farbe erscheint."
+    },
+    "learn_recovery_heading": {
+      "en": "Your recovery in RYFT",
+      "de": "Deine Erholung in RYFT"
+    },
+    "learn_recovery_lead": {
+      "en": "Your recovery score combines available signals such as sleep, resting heart rate and HRV. The colour shows how RYFT classifies the result.",
+      "de": "Der Erholungswert fasst verfügbare Signale wie Schlaf, Ruhepuls und HRV zusammen. Die Farbe zeigt, wie RYFT das Ergebnis einordnet."
+    },
+    "learn_recovery_why": {
+      "en": "Building a baseline",
+      "de": "Wie deine Basis entsteht"
+    },
+    "learn_recovery_body": {
+      "en": "RYFT looks at the previous 30 days. Your baseline needs at least seven nights of HRV measured with the same method and seven days of resting heart rate. You may see an HRV value while RYFT is still calibrating.",
+      "de": "RYFT betrachtet die 30 Tage vor dem jeweiligen Tag. Für die persönliche Basis zählen mindestens sieben Nächte mit derselben HRV-Methode und sieben Tage mit Ruhepuls. Deshalb kann schon ein HRV-Wert erscheinen, während RYFT noch kalibriert."
+    },
+    "learn_recovery_how": {
+      "en": "What grey means",
+      "de": "Was Grau bedeutet"
+    },
+    "learn_recovery_hint": {
+      "en": "During calibration or with a check-in estimate, the arc stays neutral. The colour bands are RYFT rules. They aren’t medical thresholds. How you feel still matters when you decide what to do.",
+      "de": "Bei laufender Kalibrierung oder einer Schätzung per Check-in bleibt der Bogen neutral. Die Farbschwellen sind Regeln von RYFT. Sie sind keine medizinischen Grenzwerte. Wie du dich fühlst, bleibt für deine Entscheidung wichtig."
+    },
+    "learn_training_title": {
+      "en": "Why rest matters in training",
+      "de": "Warum Pausen zum Sport gehören"
+    },
+    "learn_training_tease": {
+      "en": "What happens between sessions and how sleep and food fit in.",
+      "de": "Was zwischen zwei Einheiten passiert und welche Rolle Schlaf und Essen spielen."
+    },
+    "learn_training_heading": {
+      "en": "What happens after exercise?",
+      "de": "Was passiert nach dem Sport?"
+    },
+    "learn_training_lead": {
+      "en": "Training gives your body a stimulus. Afterwards it remodels the tissues you used and replenishes energy stores.",
+      "de": "Ein Training setzt einen Reiz. In der Zeit danach baut dein Körper beanspruchte Strukturen um und füllt Energiespeicher wieder auf."
+    },
+    "learn_training_why": {
+      "en": "The next day is part of training",
+      "de": "Der nächste Tag ist Teil des Trainings"
+    },
+    "learn_training_body": {
+      "en": "During exercise, your muscles use fuels including glycogen. Carbohydrates help replenish these stores. Protein supplies amino acids for rebuilding muscle tissue. Sleep and rest also play a part in recovery.",
+      "de": "Bei Belastung verbrauchen deine Muskeln unter anderem Glykogen. Kohlenhydrate helfen, diese Vorräte aufzufüllen. Proteine liefern Aminosäuren für den Umbau von Muskelgewebe. Schlaf und Ruhe gehören ebenfalls zur Erholung."
+    },
+    "learn_training_how": {
+      "en": "What a score can tell you",
+      "de": "Was ein Score leisten kann"
+    },
+    "learn_training_hint": {
+      "en": "A score summarises only some signals. A green arc doesn’t mean you have to train hard. Consider fatigue, how your muscles feel and the load of the past few days.",
+      "de": "Ein Wert fasst nur einige Signale zusammen. Ein grüner Bogen verpflichtet dich zu keiner harten Einheit. Beziehe auch Müdigkeit, Muskelgefühl und die Belastung der letzten Tage in deine Entscheidung ein."
+    },
+    "learn_load_title": {
+      "en": "Training load and recovery",
+      "de": "Belastung und Erholung"
+    },
+    "learn_load_tease": {
+      "en": "Why the same route can feel easy one day and hard the next.",
+      "de": "Warum die gleiche Runde mal leicht und mal anstrengend wirkt."
+    },
+    "learn_load_heading": {
+      "en": "One route, two perspectives",
+      "de": "Eine Strecke, zwei Perspektiven"
+    },
+    "learn_load_lead": {
+      "en": "Distance and time describe what you did. How hard it felt is a separate question.",
+      "de": "Distanz und Dauer beschreiben, was du gemacht hast. Wie anstrengend die Runde für dich war, ist eine zweite Frage."
+    },
+    "learn_load_why": {
+      "en": "An example",
+      "de": "Ein Beispiel"
+    },
+    "learn_load_body": {
+      "en": "You run the same loop twice in the same time. On a warm day your heart may beat faster. Fatigue can also affect how the pace feels. Distance alone doesn’t tell you the whole training load.",
+      "de": "Du läufst zweimal dieselbe Runde in derselben Zeit. An einem warmen Tag kann dein Herz schneller schlagen. Auch Müdigkeit kann verändern, wie sich das Tempo anfühlt. Der Trainingsreiz lässt sich deshalb nicht allein aus der Strecke ablesen."
+    },
+    "learn_load_how": {
+      "en": "Look for patterns",
+      "de": "Im Verlauf lesen"
+    },
+    "learn_load_hint": {
+      "en": "Compare similar sessions and how you felt afterwards. If RYFT shows no target range, there isn’t a range available for that day.",
+      "de": "Schau auf vergleichbare Einheiten und darauf, wie du dich danach gefühlt hast. Ein fehlender Zielbereich in RYFT bedeutet, dass gerade kein individueller Bereich vorliegt. Daraus folgt kein Trainingsauftrag."
+    },
+    "learn_strength_title": {
+      "en": "Strength and adaptation",
+      "de": "Muskeln nach dem Training"
+    },
+    "learn_strength_tease": {
+      "en": "How your muscles change between strength sessions.",
+      "de": "Wie sich Muskelgewebe nach einem Kraftreiz erneuert."
+    },
+    "learn_strength_heading": {
+      "en": "How muscles adapt",
+      "de": "Muskelaufbau braucht Zeit"
+    },
+    "learn_strength_lead": {
+      "en": "Muscle tissue is constantly being renewed. Strength training affects this process.",
+      "de": "Muskelproteine werden laufend aufgebaut und abgebaut. Ein Kraftreiz verändert diesen Austausch."
+    },
+    "learn_strength_why": {
+      "en": "What your body rebuilds",
+      "de": "Was der Körper umbaut"
+    },
+    "learn_strength_body": {
+      "en": "After strength training, muscles can make more new proteins. Existing proteins are also broken down. Over many sessions, the balance between these processes contributes to adaptation.",
+      "de": "Nach Krafttraining kann der Muskel mehr neue Proteine herstellen. Gleichzeitig werden bestehende Proteine abgebaut. Über viele Einheiten trägt die Bilanz aus beiden Vorgängen zur Anpassung bei."
+    },
+    "learn_strength_how": {
+      "en": "Where food fits in",
+      "de": "Was Essen damit zu tun hat"
+    },
+    "learn_strength_hint": {
+      "en": "Amino acids from food supply building blocks for muscle proteins. Training, enough energy and recovery all play a role. One shake tells you little about long-term changes.",
+      "de": "Aminosäuren aus der Nahrung liefern Bausteine für neue Muskelproteine. Neben dem Training spielen auch ausreichende Energie und Erholung eine Rolle. Ein einzelner Shake sagt wenig über die Anpassung aus."
+    },
+    "learn_meal_title": {
+      "en": "Food after exercise",
+      "de": "Essen nach dem Sport"
+    },
+    "learn_meal_tease": {
+      "en": "How a meal brings together energy and building blocks.",
+      "de": "Wie eine Mahlzeit Energie und Bausteine zusammenbringt."
+    },
+    "learn_meal_heading": {
+      "en": "What’s in your meal?",
+      "de": "Was steckt in deiner Mahlzeit?"
+    },
+    "learn_meal_lead": {
+      "en": "After exercise, several things happen at once. Your body restores energy, renews tissues and replaces lost fluids.",
+      "de": "Nach dem Sport laufen mehrere Dinge gleichzeitig. Dein Körper füllt Energie auf, erneuert Gewebe und gleicht Flüssigkeitsverluste aus."
+    },
+    "learn_meal_why": {
+      "en": "One bowl, three roles",
+      "de": "Eine Schüssel, drei Aufgaben"
+    },
+    "learn_meal_body": {
+      "en": "Picture oats with yoghurt, berries and nuts. Oats supply mainly carbohydrates, yoghurt provides protein and nuts provide unsaturated fats. Many foods play more than one role.",
+      "de": "Denk an Haferflocken mit Joghurt, Beeren und Nüssen. Die Flocken liefern vor allem Kohlenhydrate, der Joghurt Protein und die Nüsse ungesättigte Fette. Viele Lebensmittel tragen zu mehreren Aufgaben bei."
+    },
+    "learn_meal_how": {
+      "en": "After training",
+      "de": "Und nach dem Training?"
+    },
+    "learn_meal_hint": {
+      "en": "How much you need depends in part on the length and intensity of your session and the rest of your day. This example shows how nutrients work together without prescribing a portion.",
+      "de": "Welche Menge du brauchst, hängt unter anderem von Dauer und Intensität deiner Einheit und vom Rest des Tages ab. Das Beispiel zeigt das Zusammenspiel der Nährstoffe und gibt keine feste Portion vor."
+    },
+    "learn_protein_title": {
+      "en": "Why do you need protein?",
+      "de": "Wofür brauchst du Protein?"
+    },
+    "learn_protein_tease": {
+      "en": "How protein provides building blocks for muscles and other tissues.",
+      "de": "Wie aus Eiweiß Bausteine für Muskeln und andere Gewebe werden."
+    },
+    "learn_protein_heading": {
+      "en": "Protein as building blocks",
+      "de": "Proteine als Bausteine"
+    },
+    "learn_protein_lead": {
+      "en": "Proteins are part of every cell in your body. They are chains of smaller building blocks called amino acids.",
+      "de": "Proteine, auch Eiweiße genannt, sind Teil jeder Körperzelle. Sie bestehen aus Ketten kleinerer Bausteine, den Aminosäuren."
+    },
+    "learn_protein_why": {
+      "en": "From a meal to your muscles",
+      "de": "Von der Mahlzeit in den Muskel"
+    },
+    "learn_protein_body": {
+      "en": "Digestion breaks proteins down. Your body uses the amino acids to make its own proteins and renew tissues. Some amino acids must come from food because your body can’t make them.",
+      "de": "Bei der Verdauung werden Proteine zerlegt. Dein Körper nutzt die Aminosäuren, um eigene Proteine aufzubauen und Gewebe zu erneuern. Einige Aminosäuren kann er nicht selbst bilden. Diese müssen aus der Nahrung kommen."
+    },
+    "learn_protein_how": {
+      "en": "Where to find protein",
+      "de": "Wo du Protein findest"
+    },
+    "learn_protein_hint": {
+      "en": "Lentils, beans, tofu, eggs, yoghurt and fish provide protein. After strength training your body uses amino acids for tasks such as rebuilding muscle tissue.",
+      "de": "Linsen, Bohnen, Tofu, Eier, Joghurt und Fisch liefern Protein. Nach einem Kraftreiz nutzt der Körper Aminosäuren unter anderem für den Umbau von Muskelgewebe."
+    },
+    "learn_carbs_title": {
+      "en": "Carbohydrates for energy",
+      "de": "Kohlenhydrate als Energie"
+    },
+    "learn_carbs_tease": {
+      "en": "What glycogen is and how it helps you move.",
+      "de": "Was Glykogen ist und wie es dich bei Bewegung unterstützt."
+    },
+    "learn_carbs_heading": {
+      "en": "Your energy stores",
+      "de": "Deine Energiespeicher"
+    },
+    "learn_carbs_lead": {
+      "en": "During digestion, many carbohydrates break down into simple sugars such as glucose.",
+      "de": "Viele Kohlenhydrate aus der Nahrung werden bei der Verdauung zu einfachen Zuckern wie Glukose abgebaut."
+    },
+    "learn_carbs_why": {
+      "en": "What is glycogen?",
+      "de": "Was ist Glykogen?"
+    },
+    "learn_carbs_body": {
+      "en": "Your body can use glucose straight away or store it as glycogen in your liver and muscles. During exercise your muscles draw on these stores. How much they use depends in part on duration and intensity.",
+      "de": "Dein Körper kann Glukose direkt nutzen oder als Glykogen in Leber und Muskeln speichern. Beim Sport greifen die Muskeln auf diese Vorräte zurück. Wie viel sie brauchen, hängt auch von Dauer und Intensität ab."
+    },
+    "learn_carbs_how": {
+      "en": "Restocking",
+      "de": "Zurück in den Speicher"
+    },
+    "learn_carbs_hint": {
+      "en": "Oats, bread, potatoes and fruit provide carbohydrates. After exercise they help replace the glycogen you used. Fibre is also a carbohydrate, but your body processes it differently.",
+      "de": "Haferflocken, Brot, Kartoffeln und Obst liefern Kohlenhydrate. Nach einer Einheit helfen sie, verbrauchtes Glykogen wieder aufzufüllen. Ballaststoffe gehören ebenfalls zu den Kohlenhydraten, werden aber anders verarbeitet."
+    },
+    "learn_fat_title": {
+      "en": "Fats and vitamins",
+      "de": "Fette und Vitamine"
+    },
+    "learn_fat_tease": {
+      "en": "Why your body needs fat to absorb certain vitamins.",
+      "de": "Warum dein Körper Fett braucht, um bestimmte Vitamine aufzunehmen."
+    },
+    "learn_fat_heading": {
+      "en": "What do fats do?",
+      "de": "Was machen Fette im Körper?"
+    },
+    "learn_fat_lead": {
+      "en": "Fats supply energy and fatty acids. Some fatty acids can only come from your diet.",
+      "de": "Fette liefern Energie und versorgen dich mit Fettsäuren. Einige davon kann dein Körper nicht selbst herstellen."
+    },
+    "learn_fat_why": {
+      "en": "The role of vitamins",
+      "de": "Die Rolle der Vitamine"
+    },
+    "learn_fat_body": {
+      "en": "Vitamins A, D, E and K dissolve in fat. Fat in a meal helps your body absorb them. A little vegetable oil with vegetables is one example.",
+      "de": "Die Vitamine A, D, E und K sind fettlöslich. Fett in einer Mahlzeit hilft dem Körper, sie aufzunehmen. Ein Beispiel ist etwas Pflanzenöl zu Gemüse."
+    },
+    "learn_fat_how": {
+      "en": "Where to find fats",
+      "de": "Wo du Fette findest"
+    },
+    "learn_fat_hint": {
+      "en": "Nuts, seeds, avocado and vegetable oils are rich in unsaturated fatty acids. Grams in your diary tell you the amount of fat. The types of fatty acids depend on the foods.",
+      "de": "Nüsse, Samen, Avocado und Pflanzenöle enthalten viele ungesättigte Fettsäuren. Die Grammzahl im Tagebuch zeigt die Menge. Welche Fettsäuren enthalten sind, hängt von den Lebensmitteln ab."
+    },
+    "learn_receipt_title": {
+      "en": "Processed but still empty?",
+      "de": "Verarbeitet und trotzdem leer?"
+    },
+    "learn_receipt_tease": {
+      "en": "Why the last sync time tells you little about a single night.",
+      "de": "Warum die Zeit des letzten Syncs wenig über eine einzelne Nacht verrät."
+    },
+    "learn_receipt_heading": {
+      "en": "From sensor to daily value",
+      "de": "Vom Sensor zum Tageswert"
+    },
+    "learn_receipt_lead": {
+      "en": "“Last sync” shows when the app updated. Each source shows when a recording arrived. For an HRV reading, the measurement also needs to match the night.",
+      "de": "„Letzter Sync“ zeigt die Aktualisierung der App. Wann eine Aufzeichnung eingetroffen ist, steht bei der jeweiligen Quelle. Für einen HRV-Wert muss die Messung außerdem zur Nacht passen."
+    },
+    "learn_receipt_why": {
+      "en": "One night, several times",
+      "de": "Eine Nacht, mehrere Uhrzeiten"
+    },
+    "learn_receipt_body": {
+      "en": "You wake up at 7 am. RYFT receives the recording at 8 am. In the evening you refresh the app. The sync is now recent, but the reading still belongs to the night that ended that morning.",
+      "de": "Du wachst um 7 Uhr auf. Um 8 Uhr empfängt RYFT die Aufzeichnung. Abends aktualisierst du die App erneut. Die letzte Synchronisierung ist jetzt frisch, die Messung gehört weiterhin zur Nacht, die morgens endete."
+    },
+    "learn_receipt_how": {
+      "en": "What to check",
+      "de": "Was du prüfen kannst"
+    },
+    "learn_receipt_hint": {
+      "en": "“Processed” refers to the delivery. Check the wake-up date and method shown in Health. A dash means there’s no value. On its own it can’t tell you why or whether the connection is down.",
+      "de": "„Verarbeitet“ bezieht sich auf die Lieferung. Prüfe in Gesundheit den Aufwachtag und die angezeigte Methode. Ein Strich bedeutet, dass ein Wert fehlt. Er verrät allein weder den Grund noch, ob die Verbindung unterbrochen ist."
+    },
+    "learn_week_title": {
+      "en": "What counts in a weekly comparison?",
+      "de": "Was zählt im Wochenvergleich?"
+    },
+    "learn_week_tease": {
+      "en": "A missing night and a switch in HRV method have something in common.",
+      "de": "Eine fehlende Nacht und ein Wechsel der HRV-Methode haben etwas gemeinsam."
+    },
+    "learn_week_heading": {
+      "en": "Reading your week",
+      "de": "Die Woche richtig lesen"
+    },
+    "learn_week_lead": {
+      "en": "An average depends on the values that go into it. Try changing what happens on Sunday.",
+      "de": "Ein Durchschnitt ist nur so aussagekräftig wie die Werte, die hineinfließen. Probier aus, was am Sonntag passiert."
+    },
+    "learn_week_why": {
+      "en": "Why units aren’t enough",
+      "de": "Warum gleiche Einheiten nicht reichen"
+    },
+    "learn_week_body": {
+      "en": "RMSSD and SDNN are both expressed in milliseconds. They describe different properties of the intervals between heartbeats. That’s why the two series stay separate.",
+      "de": "RMSSD und SDNN werden beide in Millisekunden angegeben. Sie beschreiben unterschiedliche Eigenschaften der Abstände zwischen Herzschlägen. Deshalb bleiben die Reihen getrennt."
+    },
+    "learn_week_how": {
+      "en": "Six nights or seven?",
+      "de": "Sechs Nächte oder sieben?"
+    },
+    "learn_week_hint": {
+      "en": "In this example, a night without a matching reading doesn’t contribute to the sum or the count of nights. A missing point doesn’t mean a drop to zero. Check how many comparable nights you have.",
+      "de": "Im Rechenbeispiel zählt eine Nacht ohne passenden Wert weder in der Summe noch als zusätzlicher Tag. Ein einzelner fehlender Punkt bedeutet keinen Abfall auf null. Achte beim Vergleich darauf, wie viele passende Nächte vorliegen."
+    },
+    "learn_water_title": {
+      "en": "Hydration during exercise",
+      "de": "Flüssigkeit beim Sport"
+    },
+    "learn_water_tease": {
+      "en": "Why you sweat differently on warm days and on longer outings.",
+      "de": "Warum du an warmen Tagen und bei längeren Einheiten anders schwitzt."
+    },
+    "learn_water_heading": {
+      "en": "How sweating cools you",
+      "de": "Wie Schweiß dich kühlt"
+    },
+    "learn_water_lead": {
+      "en": "When sweat evaporates from your skin, your body loses heat. You also lose water and salts.",
+      "de": "Wenn Schweiß auf der Haut verdunstet, gibt dein Körper Wärme ab. Dabei verlierst du Wasser und Salze."
+    },
+    "learn_water_why": {
+      "en": "Why needs vary",
+      "de": "Warum der Bedarf schwankt"
+    },
+    "learn_water_body": {
+      "en": "How much fluid you lose depends in part on the weather, exertion and your own sweat rate. Your needs may change from day to day.",
+      "de": "Wie viel Flüssigkeit du verlierst, hängt unter anderem vom Wetter, der Belastung und deiner individuellen Schweißrate ab. Darum kann sich dein Bedarf von Tag zu Tag unterscheiden."
+    },
+    "learn_water_how": {
+      "en": "What the total means",
+      "de": "Was die Anzeige bedeutet"
+    },
+    "learn_water_hint": {
+      "en": "A drinking log adds up your entries. It can’t directly measure how much water your body needs right now. Food provides fluids too.",
+      "de": "Ein Trinkprotokoll summiert deine Einträge. Es kann nicht direkt messen, wie viel Wasser dein Körper gerade braucht. Auch Lebensmittel liefern Flüssigkeit."
+    },
+    "learn_ref_hrv": {
+      "en": "Shaffer & Ginsberg · HRV metrics, 2017",
+      "de": "Shaffer & Ginsberg · HRV-Messmethoden, 2017"
+    },
+    "learn_ref_pulse": {
+      "en": "American Heart Association · Heart rate",
+      "de": "American Heart Association · Herzfrequenz"
+    },
+    "learn_ref_spo2": {
+      "en": "MedlinePlus · Pulse oximetry",
+      "de": "MedlinePlus · Pulsoximetrie"
+    },
+    "learn_ref_fda": {
+      "en": "FDA · Accuracy and limitations",
+      "de": "FDA · Genauigkeit und Grenzen"
+    },
+    "learn_ref_breath": {
+      "en": "MedlinePlus · Breathing rate",
+      "de": "MedlinePlus · Atemfrequenz"
+    },
+    "learn_ref_stages": {
+      "en": "NHLBI · Sleep stages",
+      "de": "NHLBI · Schlafphasen"
+    },
+    "learn_ref_trackers": {
+      "en": "Chinoy et al. · Sleep trackers compared, 2021",
+      "de": "Chinoy et al. · Schlaftracker im Vergleich, 2021"
+    },
+    "learn_ref_rest": {
+      "en": "MedlinePlus · Recovery in training",
+      "de": "MedlinePlus · Erholung im Training"
+    },
+    "learn_ref_sports": {
+      "en": "Better Health Channel · Sport and nutrition",
+      "de": "Better Health Channel · Sport und Ernährung"
+    },
+    "learn_ref_muscle": {
+      "en": "Tipton et al. · Muscle proteins and training, 2018",
+      "de": "Tipton et al. · Muskelproteine und Training, 2018"
+    },
+    "learn_ref_protein": {
+      "en": "MedlinePlus · Protein in diet",
+      "de": "MedlinePlus · Proteine in der Ernährung"
+    },
+    "learn_ref_carbs": {
+      "en": "MedlinePlus · Carbohydrates",
+      "de": "MedlinePlus · Kohlenhydrate"
+    },
+    "learn_ref_fat": {
+      "en": "MedlinePlus · Dietary fats",
+      "de": "MedlinePlus · Nahrungsfette"
+    },
+    "learn_ref_water": {
+      "en": "MedlinePlus · Water in diet",
+      "de": "MedlinePlus · Wasser im Körper"
+    },
     "fuel_water_draft": {
       "en": "Water draft",
       "de": "Wasserentwurf"
