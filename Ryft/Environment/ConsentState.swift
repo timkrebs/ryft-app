@@ -100,9 +100,11 @@ final class ConsentState {
         let version: String?
         let answeredAt: Date
         let evaluatedAt: Date?
+        let purposes: PurposeStates?
         let validity: Analytics.PolicyValidity?
 
         init(config: RemoteConfig, at: Date, uptime: Duration) {
+            purposes = config.purposes
             version = config.privacyPolicyVersion
             answeredAt = at
             evaluatedAt = config.evaluatedAt
@@ -125,6 +127,8 @@ final class ConsentState {
         var ttl: TimeInterval = ConsentState.defaultTTL
         /// Config evidence for analytics. A consent POST must not renew this window.
         var configPolicy: ConfigPolicy?
+        var refreshDiary: Bool?
+        var refreshWater: Bool?
         /// The platform's refusals, from when: `consent_required` in any mode (a `403`, `X-RYFT-Gate`,
         /// `GET /v1/me/sync`) and an enforced `invite_required` (a `403`), each until the platform no longer names it
         /// or the user passes it. A background process behind either sends nothing.
@@ -517,6 +521,53 @@ final class ConsentState {
         return age >= 0 && age < min(record.ttl, Self.maximumTTL)
     }
 
+    // D478 belongs to the account record. An invalidation also survives a restart while offline.
+    var purposes: PurposeStates? { record?.configPolicy?.purposes }
+
+    func purposeNeedsRefresh(water: Bool) -> Bool {
+        guard let env, let record, let policy = record.configPolicy, policy.purposes != nil else { return false }
+        let age = env.clock.now().timeIntervalSince(policy.answeredAt)
+        return (water ? record.refreshWater : record.refreshDiary) == true
+            || policy.version != record.policyVersion || age < 0 || age >= min(record.ttl, Self.maximumTTL)
+    }
+
+    private var purposeRevision = 0
+
+    func invalidatePurpose(water: Bool? = nil) {
+        guard let env else { return }
+        let binding = AccountBinding(env)
+        // A server can start serving D478 between launch and a refused write.
+        guard purposes != nil else {
+            if water != nil, env.connectivity.isOnline {
+                Task { [weak self, weak env] in
+                    guard let env, binding.isCurrent(in: env) else { return }
+                    _ = try? await self?.fetchConfig(userInitiated: true)
+                }
+            }
+            return
+        }
+        purposeRevision += 1
+        write { record in
+            if water != false { record.refreshWater = true }
+            if water != true { record.refreshDiary = true }
+        }
+        Task { [weak self, weak env] in
+            guard let self, let env, binding.isCurrent(in: env), env.connectivity.isOnline else { return }
+            try? await self.refreshPurposes()
+        }
+    }
+
+    func refreshPurposes() async throws {
+        guard purposeNeedsRefresh(water: true) || purposeNeedsRefresh(water: false) else { return }
+        guard let env else { return }
+        let binding = AccountBinding(env)
+        // The first read may join a request started before the refusal or grant.
+        guard try await fetchConfig(userInitiated: true) != nil, binding.isCurrent(in: env) else { return }
+        if record?.refreshWater == true || record?.refreshDiary == true {
+            try await fetchConfig(userInitiated: true)
+        }
+    }
+
     // MARK: writers
 
     /// A `/v1/config` answer that arrived `at` for a flight started under `binding`. Dropped when the account changed
@@ -534,7 +585,11 @@ final class ConsentState {
             } else {
                 false
             }
-            if !stale { record.configPolicy = received }
+            if !stale {
+                record.configPolicy = received
+                record.refreshDiary = nil
+                record.refreshWater = nil
+            }
             if let newest = previous?.answeredAt, newest > at { return }
             if let answeredAt = record.answeredAt, answeredAt > at { return }
             let ttl = config.ttlSec > 0 ? TimeInterval(config.ttlSec) : Self.defaultTTL
@@ -566,6 +621,7 @@ final class ConsentState {
             record.agreement = Agreement(version: version, at: at, settled: settled, list: list,
                                          grantedAt: settled ? grant : nil)
         }
+        invalidatePurpose()
     }
 
     /// `DELETE /v1/me/consent` answered at `at`: this phone's withdrawal, kept outside the store (`withdrawnAt`), and the
@@ -743,8 +799,10 @@ final class ConsentState {
     func fetchConfig(userInitiated: Bool = false) async throws -> RemoteConfig? {
         guard let env else { return nil }
         let binding = AccountBinding(env), clock = env.clock, api = env.api
+        let revision = purposeRevision
         return try await env.reads.run(ReadKey(.config), userInitiated: userInitiated,
                                        store: { [weak self] (config: RemoteConfig) in
+                                           guard self?.purposeRevision == revision else { return }
                                            self?.received(config, at: clock.now(), binding: binding)
                                        }) { try await api.config() }
     }

@@ -1,5 +1,37 @@
 {
   "strings": {
+    "fuel_water_draft": {
+      "en": "Water draft",
+      "de": "Wasserentwurf"
+    },
+    "fuel_water_draft_note": {
+      "en": "Only on this iPhone. Save to include it in your daily total.",
+      "de": "Nur auf diesem iPhone. Erst nach dem Speichern zählt die Menge zum Tageswert."
+    },
+    "fuel_water_draft_save": {
+      "en": "Save water",
+      "de": "Wasser speichern"
+    },
+    "fuel_edit_missing": {
+      "en": "Changes weren’t saved. RYFT couldn’t find this meal. Your edits are still here.",
+      "de": "Änderungen nicht gespeichert. RYFT konnte diese Mahlzeit nicht finden. Deine Änderungen sind noch hier."
+    },
+    "fuel_request_conflict": {
+      "en": "This entry has changed or was deleted. Review your diary before saving again.",
+      "de": "Dieser Eintrag wurde geändert oder gelöscht. Prüfe dein Tagebuch vor dem erneuten Speichern."
+    },
+    "fuel_consent_meals": {
+      "en": "To save meals, review your health data consent.",
+      "de": "Prüfe deine Einwilligung für Gesundheitsdaten, um Mahlzeiten zu speichern."
+    },
+    "fuel_consent_both": {
+      "en": "To save meals and water, review your health data consent.",
+      "de": "Prüfe deine Einwilligung für Gesundheitsdaten, um Mahlzeiten und Wasser zu speichern."
+    },
+    "fuel_consent_review": {
+      "en": "Review consent",
+      "de": "Einwilligung prüfen"
+    },
     "fuel_read_only_search": {
       "de": "Lebensmittel suchen",
       "en": "Search foods"

@@ -60,7 +60,7 @@ struct DirectionTodayWeek: View {
                 layout {
                     if add { quick(.plus, "add_activity_tile", actions.log) }
                     if let meal = actions.meal { quick(.bowl, fuel?.readOnly == true ? "fuel_diary_search" : "log_meal_tile", meal) }
-                    if let water = actions.water { quick(.drop, fuel?.readOnly == true ? "fuel_home_water" : "fuel_quick_water", water) }
+                    if let water = actions.water { quick(.drop, fuel?.waterPaused == true ? "fuel_home_water" : "fuel_quick_water", water) }
                     if let weight = actions.weight {
                         quick(.scale, "today_weight") { edit = weight }.disabled(weight.busy)
                     }

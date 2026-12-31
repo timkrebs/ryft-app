@@ -5,6 +5,63 @@ import Testing
 @Suite("Hydration store")
 @MainActor
 struct HydrationStoreTests {
+
+    @Test(arguments: [403, 404])
+    func refusedWaterRequiresAnExplicitSave(_ status: Int) async throws {
+        let rig = HydrationRig(online: false)
+        let now = rig.clock.now()
+        let grant = Consent(policyVersion: "2026-12-31", grantedAt: now)
+        rig.env.confirmedConsent = { grant }
+        let open = PurposeState(read: true, write: .open)
+        let config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 3600, privacyPolicyVersion: grant.policyVersion,
+                                  purposes: .init(foodDiary: .init(read: false, write: .off), hydration: open))
+        rig.env.consent.received(config, at: now, binding: AccountBinding(rig.env))
+        rig.platform.remoteConfig = config
+        let id = rig.drink(volume: 250)
+        rig.api.create = { _ in throw APIError.http(status, "", code: status == 403 ? .consentRequired : nil) }
+        await rig.goOnline()
+        #expect(rig.disk?.queue.isEmpty == true)
+        #expect(rig.store.todayTotalMl == 0)
+        let draft = try #require(rig.disk?.waterDrafts?.first)
+        #expect(draft.clientLogId == id && draft.volumeMl == 250)
+        let store = HydrationStore(env: rig.env, api: rig.api, refreshConsent: { _ in true })
+        rig.env.consent.cleared(.consentRequired)
+        rig.env.consent.received(config, at: now, binding: AccountBinding(rig.env))
+        rig.api.create = { input in
+            #expect(input == draft)
+            return rig.confirm(input)
+        }
+        await store.sync()
+        #expect(store.todayTotalMl == 0 && store.waterDrafts == [draft])
+        #expect(rig.api.calls.filter { $0 == .create(id) }.count == 1)
+        store.resolveWaterDraft(id, save: true)
+        store.resolveWaterDraft(id, save: true)
+        await store.sync()
+        #expect(store.todayTotalMl == 250)
+        #expect(store.waterDrafts.isEmpty && rig.disk?.queue.isEmpty == true)
+        #expect(rig.api.calls.filter { $0 == .create(id) }.count == 2)
+    }
+
+    @Test(arguments: [true, false])
+    func refusedDrinkCanBeDiscardedAndIsClearedOnWithdrawal(_ withdraw: Bool) async {
+        let rig = HydrationRig(online: false)
+        let id = rig.drink(volume: 250)
+        rig.api.create = { _ in throw APIError.http(403, "", code: .consentRequired) }
+        await rig.goOnline()
+        #expect(rig.store.waterDrafts.count == 1)
+        rig.env.consent.isProtectedDataAvailable = { true }
+        let source = LogOutSource.hydration(rig.store, env: rig.env)
+        let account = rig.env.auth.accountID ?? "-"
+        #expect(source.count(account) == 1 && !source.canSend())
+        if withdraw { rig.store.consentClosed() } else { rig.store.resolveWaterDraft(id, save: false) }
+        #expect(rig.store.waterDrafts.isEmpty)
+        #expect(rig.disk?.waterDrafts?.isEmpty != false)
+        #expect(source.count(account) == 0)
+        await rig.store.sync()
+        #expect(!rig.api.calls.contains(.deleteLog(id)))
+        #expect(rig.store.todayTotalMl == 0)
+    }
+
     @Test func missingHydrationServiceKeepsDrinksAndLetsErasuresPassUntilTheFeedReturns() async {
         let rig = HydrationRig()
         let erased = rig.log()

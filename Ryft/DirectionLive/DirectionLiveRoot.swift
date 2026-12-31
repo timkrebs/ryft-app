@@ -164,10 +164,11 @@ private struct DirectionLiveShell: View {
         if fuelAvailable { comingSoon.remove(.fuel) }
         let diaryZone = state.user?.tz ?? TimeZone.current.identifier
         let waterAvailable = fuelAvailable && env.hydrationEnabled
-            && (screens.hydration.canLogFromDiary || (env.fuelWritesPaused && screens.hydration.canReadFromDiary))
+            && (screens.hydration.canLogFromDiary || (env.waterWritesPaused && screens.hydration.canReadFromDiary))
             && TodaySummary.Food.matchesWaterDay(screens.hydration.today, now: env.clock.now(), zone: diaryZone)
-        let fuelAccess = fuelAvailable ? DirectionFuelAccess(meals: env.flags.nutritionAccess != .unavailable,
-                                                              water: waterAvailable, readOnly: env.fuelWritesPaused) { visible, request in
+        let fuelAccess = fuelAvailable ? DirectionFuelAccess(meals: env.diaryAccess != .unavailable,
+                                                              water: waterAvailable, readOnly: env.diaryWritesPaused,
+                                                              waterReadOnly: env.waterWritesPaused) { visible, request in
             AnyView(DirectionLiveFuelHost(visible: visible, request: request, refresh: refresh.fuel).padding(.horizontal, 14))
         } : nil
         // Garmin's direct connection follows its rollout (`connect.garmin`) for this account; off, it stays Coming soon.

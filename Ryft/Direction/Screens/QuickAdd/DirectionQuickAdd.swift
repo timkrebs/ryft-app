@@ -101,7 +101,7 @@ struct DirectionQuickAdd: View {
                 .frame(width: DirectionHeight.circleButton, height: DirectionHeight.circleButton)
                 .background(DirectionColor.cloud, in: Circle()).accessibilityHidden(true)
                 .padding(.leading, DirectionSpacing.cardPadding)
-            Text(action.label(readOnly: access?.readOnly == true), tableName: "Direction").directionText(.labelStrong)
+            Text(action.label(readOnly: (action == .water ? access?.waterPaused : access?.readOnly) == true), tableName: "Direction").directionText(.labelStrong)
                 .padding(.horizontal, action.centered ? 0 : DirectionSpacing.cardPadding)
                 .frame(maxWidth: .infinity, alignment: action.centered ? .center : .leading)
         }

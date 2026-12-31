@@ -52,6 +52,8 @@ struct NutritionMealEditor: View {
     @State private var busy = false
     @State private var failure: String?
     @State private var conflict = false
+    @State private var patchNotFound = false
+    @State private var requestConflict = false
     @State private var deleting = false
     @State private var request: NutritionMealWrite?
 
@@ -144,7 +146,7 @@ struct NutritionMealEditor: View {
         guard direction else { onBack(); return }
         guard !busy else { return }
         if hasLocalDraft { onBack(); return }
-        if !model.isReadOnly && (!items.isEmpty || saved != nil) { leaveDraft = true } else { onBack() }
+        if patchNotFound || (!model.isReadOnly && (!items.isEmpty || saved != nil)) { leaveDraft = true } else { onBack() }
     }
 
     private var directionReview: some View {
@@ -155,7 +157,11 @@ struct NutritionMealEditor: View {
                            online: model.online, quantity: itemQuantity, add: { scanNext = false; isAdding = true },
                            scan: { scanNext = true; isAdding = true })
                 .disabled(mealDetailsLocked)
-            if let draftNotice {
+            if patchNotFound && env.mealPatchTargetMissing {
+                FuelMealProblem(message: DirectionDetailFormat.text("fuel_edit_missing", locale: locale))
+            } else if requestConflict {
+                FuelMealProblem(message: DirectionDetailFormat.text("fuel_request_conflict", locale: locale))
+            } else if let draftNotice {
                 DirectionCard {
                     HStack(alignment: .top, spacing: 8) {
                         DirectionIconView(.info).accessibilityHidden(true)
@@ -325,6 +331,7 @@ struct NutritionMealEditor: View {
         guard !busy else { return }
         busy = true
         failure = nil
+        requestConflict = false
         defer { busy = false }
         do {
             try model.requireMealWrite()
@@ -344,7 +351,7 @@ struct NutritionMealEditor: View {
                     if model.pending == draft {
                         // A definitive rejection unfreezes the rows (a later save is a new request); only an ambiguous
                         // failure keeps the request ID and payload for Retry save.
-                        request = Self.retainedRequest(draft, after: error)
+                        request = model.pendingNeedsResubmission ? draft : Self.retainedRequest(draft, after: error)
                         if request == nil { model.discardRejected(draft) }
                     }
                     throw error
@@ -355,7 +362,10 @@ struct NutritionMealEditor: View {
             for event in NutritionLogContext.loggedEvents(items) { env.analytics.track(event) }
             finished()
         } catch {
-            if (error as? APIError)?.status == 409, saved != nil {
+            let status = (error as? APIError)?.status
+            patchNotFound = status == 404 && saved != nil
+            requestConflict = status == 409 && saved == nil
+            if status == 409, saved != nil {
                 conflict = true
                 failure = String(localized: "This meal changed elsewhere. Load the latest version to review your edits.")
             } else if !error.isCancellation {

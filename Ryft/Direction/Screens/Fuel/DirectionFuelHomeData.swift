@@ -58,6 +58,11 @@ struct FuelHomeData {
     var entryRequest: UUID?
     var diary = true
     var readOnly = false
+    var waterReadOnly = false
+    var mealConsent = false
+    var waterConsent = false
+    var waterDraft: String?
+    var canSaveWaterDraft = false
     var waterGuide: String?
 
     var isToday: Bool { calendar.isDate(day, inSameDayAs: today) }
@@ -85,4 +90,7 @@ struct FuelHomeActions {
     var pending: (() -> Void)?
     var refresh: (() async -> Void)?
     var retryWater: (() -> Void)?
+    var reviewConsent: (() -> Void)?
+    var saveWaterDraft: (() -> Void)?
+    var discardWaterDraft: (() -> Void)?
 }

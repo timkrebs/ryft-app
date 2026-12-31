@@ -2256,6 +2256,27 @@ struct BuildPolicy: Codable, Hashable, Sendable {
     let hardMinBuild: String?
 }
 
+// GET /v1/config, D478. Unknown purposes are ignored and unfamiliar states cannot enable a write.
+struct PurposeStates: Codable, Hashable, Sendable {
+    let foodDiary: PurposeState
+    let hydration: PurposeState
+}
+
+struct PurposeState: Codable, Hashable, Sendable {
+    let read: Bool
+    let write: PurposeWrite
+}
+
+enum PurposeWrite: String, Codable, Hashable, Sendable {
+    case open, off, unknown
+    case consentRequired = "consent_required"
+    case notSupported = "not_supported"
+
+    init(from decoder: Decoder) throws {
+        self = try PurposeWrite(rawValue: decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
 struct RemoteConfig: Codable, Hashable {   // GET /v1/config
     let flags: [String: Bool]     // open keys
     let evaluatedAt: Date
@@ -2274,13 +2295,14 @@ struct RemoteConfig: Codable, Hashable {   // GET /v1/config
     var maintenance: ServiceMaintenance? = nil
     var appUpdate: BuildPolicy? = nil
     var plus: PlusConfig? = nil
+    var purposes: PurposeStates? = nil
 
     var appAttestMode: AppAttestMode? { appAttest.flatMap(AppAttestMode.init(rawValue:)) }
 }
 
 extension RemoteConfig {
     private enum CodingKeys: String, CodingKey {
-        case flags, evaluatedAt, ttlSec, privacyPolicyVersion, privacyPolicyUrl, analytics, appAttest, plus, inviteRequired, maintenance, appUpdate
+        case flags, evaluatedAt, ttlSec, privacyPolicyVersion, privacyPolicyUrl, analytics, appAttest, plus, inviteRequired, maintenance, appUpdate, purposes
     }
 
     init(from decoder: Decoder) throws {
@@ -2296,6 +2318,7 @@ extension RemoteConfig {
         maintenance = try c.decodeIfPresent(ServiceMaintenance.self, forKey: .maintenance)
         appUpdate = try c.decodeIfPresent(BuildPolicy.self, forKey: .appUpdate)
         plus = try? c.decodeIfPresent(PlusConfig.self, forKey: .plus)
+        purposes = try c.decodeIfPresent(PurposeStates.self, forKey: .purposes)
     }
 }
 

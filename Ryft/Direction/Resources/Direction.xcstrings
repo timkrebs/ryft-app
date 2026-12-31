@@ -13461,6 +13461,57 @@
         }
       }
     },
+    "fuel_consent_both" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Einwilligung für Gesundheitsdaten, um Mahlzeiten und Wasser zu speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To save meals and water, review your health data consent."
+          }
+        }
+      }
+    },
+    "fuel_consent_meals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Einwilligung für Gesundheitsdaten, um Mahlzeiten zu speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To save meals, review your health data consent."
+          }
+        }
+      }
+    },
+    "fuel_consent_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligung prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review consent"
+          }
+        }
+      }
+    },
     "fuel_diary_amount" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13661,6 +13712,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kcal per 100 ml"
+          }
+        }
+      }
+    },
+    "fuel_edit_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen nicht gespeichert. RYFT konnte diese Mahlzeit nicht finden. Deine Änderungen sind noch hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes weren’t saved. RYFT couldn’t find this meal. Your edits are still here."
           }
         }
       }
@@ -15603,6 +15671,23 @@
         }
       }
     },
+    "fuel_request_conflict" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Eintrag wurde geändert oder gelöscht. Prüfe dein Tagebuch vor dem erneuten Speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry has changed or was deleted. Review your diary before saving again."
+          }
+        }
+      }
+    },
     "fuel_retry_water" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15684,6 +15769,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo last drink"
+          }
+        }
+      }
+    },
+    "fuel_water_draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasserentwurf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Water draft"
+          }
+        }
+      }
+    },
+    "fuel_water_draft_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur auf diesem iPhone. Erst nach dem Speichern zählt die Menge zum Tageswert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only on this iPhone. Save to include it in your daily total."
+          }
+        }
+      }
+    },
+    "fuel_water_draft_save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasser speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save water"
           }
         }
       }

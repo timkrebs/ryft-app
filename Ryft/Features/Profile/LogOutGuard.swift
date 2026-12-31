@@ -251,14 +251,18 @@ extension LogOutSource {
     /// Decode just the queue, not the full drink history. Include writes staged during a failed save.
     /// The deletion journal in defaults survives logout and is replayed only for its owner.
     static func hydration(_ store: HydrationStore, env: AppEnvironment) -> LogOutSource {
-        struct Pending: Decodable { let queue: [HydrationStoreState.Entry] }
+        struct Pending: Decodable {
+            let queue: [HydrationStoreState.Entry]
+            let waterDrafts: [HydrationLogInput]?
+        }
         return LogOutSource(kind: .hydration, count: { account in
             guard readable(env) else { return nil }
             do {
                 let data = try env.persistence.committedDocumentData(key: HydrationStore.stateKey(account))
-                let saved = try data.map { try APIClient.jsonDecoder.decode(Pending.self, from: $0).queue } ?? []
-                let ids = saved.compactMap { $0.write.isErasure ? nil : $0.id }
-                return store.pendingChangesBeforeLogout(of: account).union(ids).count
+                let saved = try data.map { try APIClient.jsonDecoder.decode(Pending.self, from: $0) }
+                let ids = saved?.queue.compactMap { $0.write.isErasure ? nil : $0.id } ?? []
+                let drafts = saved?.waterDrafts?.map(\.clientLogId) ?? []
+                return store.pendingChangesBeforeLogout(of: account).union(ids).union(drafts).count
             } catch { return nil }
         }, canSend: { store.canSendBeforeLogout }, send: { limit in
             let owner = AccountBinding(env)

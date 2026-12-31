@@ -8,6 +8,8 @@ struct DirectionFuelAccess {
     let meals: Bool
     let water: Bool
     var readOnly = false
+    var waterReadOnly: Bool?
+    var waterPaused: Bool { waterReadOnly ?? readOnly }
     let host: @MainActor (Bool, Binding<FuelEntryPoint?>) -> AnyView
 }
 

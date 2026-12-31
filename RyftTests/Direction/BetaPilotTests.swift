@@ -7,6 +7,27 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct BetaPilotTests {
+
+    @Test(arguments: ["de_DE", "en_US"], [false, true])
+    func waterDraftPreview(language: String, needsConsent: Bool) async throws {
+        var data = FuelHomeData.orchardPreview
+        data.waterDraft = "250 ml · 30.12.2026, 08:35"
+        data.waterReadOnly = needsConsent
+        data.waterConsent = needsConsent
+        data.canSaveWaterDraft = !needsConsent
+        let actions = FuelHomeActions(reviewConsent: {}, saveWaterDraft: {}, discardWaterDraft: {})
+        let view = ScrollView {
+            DirectionFuelHome(data: data, actions: actions).padding(.horizontal, 14)
+        }.background(DirectionColor.cloud).directionPresented()
+            .environment(\.locale, Locale(identifier: language)).environment(\.directionQuietMotion, true)
+        try await HostedWindow.run(width: 402, height: 874, view) { host in
+            try await host.wait("water draft") { host.nodes().contains { $0.identifier == "fuel.waterDraft.discard" } }
+            let ids = Set(host.nodes().map(\.identifier))
+            #expect(ids.contains("fuel.waterDraft.save") == !needsConsent)
+            try await capture(host, name: "water-draft-\(language)-\(needsConsent)")
+        }
+    }
+
     @Test(arguments: ["de_DE", "en_US"], [false, true])
     func pendingMealOffersToKeepTheDraft(language: String, readOnly: Bool) async throws {
         let view = DirectionFuelPending(needsSave: true, discardFailed: false, readOnly: readOnly, needsConsent: !readOnly,

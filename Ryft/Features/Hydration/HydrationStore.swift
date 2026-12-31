@@ -161,7 +161,7 @@ final class HydrationStore {
     nonisolated static func deletesKey(_ account: String) -> String { "hydration.deletes.\(account)" }
 
     var enabled: Bool { env.hydrationEnabled }
-    var scanAvailable: Bool { enabled && hasActiveAccount && !env.fuelWritesPaused }
+    var scanAvailable: Bool { enabled && hasActiveAccount && !env.waterWritesPaused }
 
     /// The diary cannot infer rollout from a local flag. Reading, logging and undo have distinct gates.
     var canReadFromDiary: Bool {
@@ -195,11 +195,12 @@ final class HydrationStore {
     /// Still count memory-only changes while push unregisters and auth.isLeaving is true.
     func pendingChangesBeforeLogout(of account: String) -> Set<UUID> {
         guard let binding, binding.account == account, !binding.demo, binding.isCurrent(in: env) else { return [] }
-        return Set(state.queue.compactMap { $0.write.isErasure ? nil : $0.id })
+        let queued = Set(state.queue.compactMap { $0.write.isErasure ? nil : $0.id })
+        return queued.union(state.waterDrafts?.map(\.clientLogId) ?? [])
     }
 
     var canSendBeforeLogout: Bool {
-        guard canLogFromDiary, env.connectivity.isOnline, retryUntil.map({ env.clock.uptime() >= $0 }) != false else { return false }
+        guard waterDrafts.isEmpty, canLogFromDiary, env.connectivity.isOnline, retryUntil.map({ env.clock.uptime() >= $0 }) != false else { return false }
         let grant = env.confirmedConsent()
         let pending = state.queue.filter { !$0.write.isErasure }
         return pending.contains { $0.unresolved != true } && pending.allSatisfy { $0.grant == nil || $0.grant == grant }
@@ -357,7 +358,7 @@ final class HydrationStore {
     }
 
     func resendUnresolvedDrink(_ id: UUID) {
-        guard !env.fuelWritesPaused, prepareAccount(), let index = unresolvedCreate(id) else { return }
+        guard !env.waterWritesPaused, prepareAccount(), let index = unresolvedCreate(id) else { return }
         state.queue[index].unresolved = nil
         state.queue[index].attempted = false
         staged()
@@ -405,7 +406,7 @@ final class HydrationStore {
     func logDrink(tag: HydrationTag?, volumeMl: Int, drinkType: String, caffeineMg: Double?,
                   source: HydrationLogSource) -> DrinkStaging {
         let id = UUID()
-        guard !env.fuelWritesPaused, prepareAccount() else { return DrinkStaging(id: id, durable: false) }
+        guard !env.waterWritesPaused, prepareAccount() else { return DrinkStaging(id: id, durable: false) }
         let zone = TimeZone.current
         let now = now
         let format = DateFormatter()
@@ -422,13 +423,35 @@ final class HydrationStore {
         return DrinkStaging(id: id, durable: durable)
     }
 
+    var waterDrafts: [HydrationLogInput] {
+        guard hasSignedInAccount, !env.consentWithdrawn else { return [] }
+        return (state.waterDrafts ?? []).filter {
+            state.logs[$0.clientLogId] == nil && !state.confirmedLogDeletes.contains($0.clientLogId)
+        }
+    }
+
+    /// The only path from a draft to the send queue is an explicit action on that exact draft.
+    func resolveWaterDraft(_ id: UUID, save: Bool) {
+        guard let input = waterDrafts.first(where: { $0.clientLogId == id }),
+              !env.auth.isDeletingAccount, !env.auth.isLeaving else { return }
+        let previous = state
+        if save {
+            guard canLogFromDiary, enabled, !env.waterWritesPaused, let grant = env.confirmedConsent(),
+                  !state.queue.contains(where: { $0.write.logID == id }) else { return }
+            stageHealthSave(for: input.localLog, volumeMl: input.volumeMl, caffeineMg: input.caffeineMg, replacing: false)
+            state.queue.append(Entry(queuedAt: now, write: .createLog(input), grant: grant))
+        }
+        state.waterDrafts?.removeAll { $0.clientLogId == id }
+        if !staged() { state = previous }
+    }
+
     func retryDrinkSave(_ id: UUID) -> Bool {
         guard prepareAccount(), state.visibleLogs[id] != nil else { return false }
         return staged()
     }
 
     func canAdjustToHalf(_ logID: UUID, serving: Serving) -> Bool {
-        guard !env.fuelWritesPaused, hasCurrentAccount, let volume = state.visibleLogs[logID]?.volumeMl else { return false }
+        guard !env.waterWritesPaused, hasCurrentAccount, let volume = state.visibleLogs[logID]?.volumeMl else { return false }
         return volume > Self.halfPortion(volumeMl: serving.volumeMl, caffeineMg: serving.caffeineMg).volumeMl
     }
 
@@ -515,14 +538,14 @@ final class HydrationStore {
 
     @discardableResult
     func setUpTag(_ id: UUID, input: HydrationTagInput, source: AnalyticsHydrationSource? = nil) -> UUID? {
-        guard !env.fuelWritesPaused, prepareAccount() else { return nil }
+        guard !env.waterWritesPaused, prepareAccount() else { return nil }
         problem = nil
         return enqueue(.putTag(id, input.atRevision(0)), setupSource: source).id
     }
 
     @discardableResult
     func updateTag(_ id: UUID, input: HydrationTagInput) -> UUID? {
-        guard !env.fuelWritesPaused, prepareAccount(), tag(id) != nil else { return nil }
+        guard !env.waterWritesPaused, prepareAccount(), tag(id) != nil else { return nil }
         problem = nil
         return enqueue(.putTag(id, input)).id
     }
@@ -536,7 +559,7 @@ final class HydrationStore {
 
     @discardableResult
     func restoreTag(_ id: UUID, input: HydrationTagInput, source: AnalyticsHydrationSource? = nil) -> UUID? {
-        guard !env.fuelWritesPaused, prepareAccount(), let revision = restoreRevision(for: id) else { return nil }
+        guard !env.waterWritesPaused, prepareAccount(), let revision = restoreRevision(for: id) else { return nil }
         problem = nil
         return enqueue(.restoreTag(id, input.revision == 0 ? input.atRevision(revision) : input), setupSource: source).id
     }
@@ -552,7 +575,8 @@ final class HydrationStore {
 
     func consentClosed() {
         healthSink.consentClosed()
-        guard prepareAccount(), state.queue.contains(where: { !$0.write.isErasure }) else { return }
+        guard prepareAccount(), state.waterDrafts?.isEmpty == false || state.queue.contains(where: { !$0.write.isErasure }) else { return }
+        state.waterDrafts = nil
         dropDataWrites()
         staged()
     }
@@ -902,6 +926,10 @@ extension HydrationStore {
         var deferredErasures: Set<UUID> = []
         do {
             if needsSave { try persist() }
+            if env.consent.purposeNeedsRefresh(water: true), state.queue.contains(where: { !$0.write.isErasure }) {
+                try? await env.consent.refreshPurposes()
+                guard owns(owner) else { return false }
+            }
             if enabled && !dataRouteAvailable {
                 do {
                     _ = try await pullChanges(as: owner, api: api)
@@ -1007,6 +1035,9 @@ extension HydrationStore {
                         }
                         if !entry.write.isErasure {
                             let count = state.queue.count
+                            if !env.consentWithdrawn {
+                                state.keepWaterDrafts(from: state.queue.filter { $0.grant == rejectedGrant || $0.grant == nil })
+                            }
                             state.queue.removeAll {
                                 !$0.write.isErasure && ($0.grant == rejectedGrant || $0.grant == nil)
                             }
@@ -1037,6 +1068,15 @@ extension HydrationStore {
                         continue
                     }
                     if code == 404, response.code == nil {
+                        if env.consent.purposes != nil, case .createLog(let input) = entry.write,
+                           input.source != .nfc, input.drinkType == "water", !env.consentWithdrawn {
+                            state.keepWaterDrafts(from: [entry])
+                            state.queue.removeAll { !$0.write.isErasure && $0.write.logID == input.clientLogId }
+                            rejectionRevision += 1
+                            try persist()
+                            canSendData = false
+                            continue
+                        }
                         guard entry.write.canHaveMissingTarget else {
                             serviceAvailable = false
                             continue

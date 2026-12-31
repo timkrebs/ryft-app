@@ -287,7 +287,7 @@ final class NutritionDiaryModel {
     private(set) var date: Date
     private let storeEpoch: Int?
     private var snapshotDate: Date?
-    var isReadOnly: Bool { env?.fuelWritesPaused == true }
+    var isReadOnly: Bool { env?.diaryWritesPaused == true }
 
     func requireMealWrite() throws {
         try needsCurrentAccount()
@@ -495,7 +495,7 @@ final class NutritionDiaryModel {
     }
     var hasCurrentAccount: Bool {
         guard let env else { return false }
-        return hasSignedInAccount && env.flags.nutritionAccess != .unavailable
+        return hasSignedInAccount && env.diaryAccess != .unavailable
     }
     var hasFullAccess: Bool { hasSignedInAccount && env?.flags.nutritionAccess == .full }
 

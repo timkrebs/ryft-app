@@ -85,12 +85,20 @@ struct DirectionLiveFuelHost: View {
         let modal = Binding(get: { model.page != nil || model.editor != nil }, set: { showing in
             if !showing { model.page = nil }
         })
-        return DirectionFuelHome(data: data, actions: model.actions(user: state.user))
+        var actions = model.actions(user: state.user)
+        actions.reviewConsent = {
+            guard model.current, !model.covered,
+                  env.canReviewFuelConsent(water: true) || env.canReviewFuelConsent(water: false) else { return }
+            screens.onboarding.offerConsent()
+        }
+        return DirectionFuelHome(data: data, actions: actions)
             .environment(\.directionPageVisible, active && !model.covered)
             .onChange(of: active, initial: true) { _, value in refresh.set(model, active: value) }
             .onDisappear { refresh.set(model, active: false) }
             .task(id: read) {
                 guard active, !read.blocked else { return }
+                if read.online { try? await env.consent.refreshPurposes() }
+                guard model.current else { return }
                 model.tick()
                 guard read.day == model.day else { return }
                 await model.load()
@@ -144,7 +152,7 @@ struct DirectionLiveFuelHost: View {
         if model.canInspectWater {
             FuelSheet(title: "fuel_home_water") {
                 if let water = data.water { FuelMetric(amount: water, water: true, visible: true, action: nil) }
-                Text("fuel_read_only_water", tableName: "Direction").directionText(.bodyM)
+                Text(data.waterConsent ? "fuel_live_water_consent" : "fuel_read_only_water", tableName: "Direction").directionText(.bodyM)
                     .accessibilityIdentifier("fuel.water.readOnly")
             }
             .presentationDetents([.medium, .large])

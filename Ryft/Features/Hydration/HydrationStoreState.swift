@@ -115,6 +115,23 @@ struct HydrationStoreState: Codable {
     var logs: [UUID: HydrationLog] = [:]
     var cursor: String?
     var queue: [Entry] = []
+    /// Refused manual entries have no grant and no queue position. Never project them into visibleLogs.
+    var waterDrafts: [HydrationLogInput]?
+
+    mutating func keepWaterDrafts(from entries: [Entry]) {
+        let visible = visibleLogs
+        var known = Set(waterDrafts?.map(\.clientLogId) ?? [])
+        for entry in entries {
+            guard case .createLog(let input) = entry.write, input.source != .nfc, input.drinkType == "water" else { continue }
+            let id = input.clientLogId
+            guard visible[id] != nil, logs[id] == nil, !confirmedLogDeletes.contains(id),
+                  known.insert(id).inserted else { continue }
+            if waterDrafts == nil { waterDrafts = [] }
+            waterDrafts?.append(input)
+            stageHealthChange(.delete, for: id)
+        }
+    }
+
     var deletedTagSnapshots: [UUID: HydrationTag] = [:]
     var lastGoal: GoalInputs?
     var days: [String: DailyRead] = [:]
@@ -208,6 +225,7 @@ struct HydrationStoreState: Codable {
             guard log.deletedAt != nil else { return }
             confirmedLogDeletes.remove(log.clientLogId)
         }
+        waterDrafts?.removeAll { $0.clientLogId == log.clientLogId }
         logs[log.clientLogId] = log
     }
 

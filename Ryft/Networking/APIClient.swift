@@ -280,9 +280,9 @@ extension RyftDataSource {
 
 final class APIClient: RyftDataSource {
     static let shared = APIClient(appAttest: .live, allowsFeature: { $0.isAvailable(in: FlagStore.shared) },
-                                  fuelWritesPaused: { liveFuelWritesPaused() })
+                                  fuelEnvironment: { AppEnvironment.live })
 
-    @MainActor private static func liveFuelWritesPaused() -> Bool { AppEnvironment.live.fuelWritesPaused }
+    private let fuelEnvironment: (@MainActor @Sendable () -> AppEnvironment)?
     private let fuelWritesPaused: (@MainActor @Sendable () -> Bool)?
 
     private let allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)?
@@ -382,7 +382,9 @@ final class APIClient: RyftDataSource {
          baseURL: URL? = nil, ingestURL: URL? = nil, status: APIStatus? = nil, settings: Settings? = nil,
          appAttest: AppAttestor? = nil, build: String? = AppInfo.bundleBuild,
          allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil,
+         fuelEnvironment: (@MainActor @Sendable () -> AppEnvironment)? = nil,
          fuelWritesPaused: (@MainActor @Sendable () -> Bool)? = nil) {
+        self.fuelEnvironment = fuelEnvironment
         self.fuelWritesPaused = fuelWritesPaused
         self.allowsFeature = allowsFeature
         self.session = session ?? URLSession(configuration: APIClient.defaultConfiguration)
@@ -634,7 +636,14 @@ final class APIClient: RyftDataSource {
         let feature = FeatureRoute.required(method: method, path: path, origin: Self.uploadFeature,
                                             accountExport: Self.accountExport, reconcilingPhoto: Self.reconcilingPhoto, body: encodedBody)
         let storesFuel = FeatureRoute.storesFuel(method: method, path: path)
+        let water = Self.route(path).hasPrefix("/v1/hydration/")
         func checkFeature() async throws {
+            if storesFuel, let fuelEnvironment {
+                try await MainActor.run {
+                    let env = fuelEnvironment()
+                    if water ? env.waterWritesPaused : env.diaryWritesPaused { throw CancellationError() }
+                }
+            }
             if storesFuel, let fuelWritesPaused, await fuelWritesPaused() { throw CancellationError() }
             if let feature, let allowsFeature, !(await allowsFeature(feature)) { throw CancellationError() }
         }
@@ -792,6 +801,12 @@ final class APIClient: RyftDataSource {
                 \(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \
                 \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)
                 """)
+            if storesFuel, let fuelEnvironment, code == 404 || error.gate == .consentRequired {
+                await MainActor.run {
+                    guard status.epoch == epoch else { return }
+                    fuelEnvironment().consent.invalidatePurpose(water: water)
+                }
+            }
             if reportsGates, let gate = error.gate,
                !(gate == .consentRequired
                  && (featureLocalConsent || (Self.deferredConsentGate && path.hasPrefix("/v1/hydration/")))) {
