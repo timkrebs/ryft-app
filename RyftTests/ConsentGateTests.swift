@@ -40,6 +40,7 @@ final class DocumentRefusingPersistence: Persistence {
     let base: TrainStore
     var refuses = false
     var hidesRefusedRemoval = false
+    var stagesRefusedUpdate = false
     private var hiddenKey: String?
 
     init(base: TrainStore) { self.base = base }
@@ -54,7 +55,13 @@ final class DocumentRefusingPersistence: Persistence {
         key == hiddenKey ? nil : base.document(type, key: key)
     }
     func saveDocument<T: Encodable>(_ value: T, key: String, at date: Date) {
-        if !refuses { base.saveDocument(value, key: key, at: date) }
+        if !refuses {
+            base.saveDocument(value, key: key, at: date)
+        } else if stagesRefusedUpdate, let data = WireCoding.encode(value),
+                  let row = (try? context.fetch(FetchDescriptor<CachedDocument>()))?.first(where: { $0.key == key }) {
+            row.data = data
+            row.fetchedAt = date
+        }
     }
     func saveDocumentData(_ data: Data, key: String, at date: Date) {
         if !refuses { base.saveDocumentData(data, key: key, at: date) }
