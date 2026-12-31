@@ -230,11 +230,11 @@ struct ActivityRouteRecorderTests {
         #expect(result.distanceM > saved.pipeline.distanceM && result.distanceM < saved.pipeline.distanceM + 200)
     }
 
-    @Test(arguments: [Sport.walking, .running])
+    @Test(arguments: [Sport.walking, .running, .trailRunning, .hiking, .cycling, .mountainBiking, .gravel])
     func plausibleMovementAcrossMissingSamplesIsNotDistance(_ sport: Sport) throws {
         let source = FakeActivityRouteSource()
         let recorder = ActivityRouteRecorder(source: source)
-        let speed = sport == .walking ? 1.5 : 3.0
+        let speed = sport.family == .cycle ? 8.0 : (sport == .walking || sport == .hiking ? 1.5 : 3.0)
         recorder.start(sport, gps: true, at: start)
         let fixes = SyntheticTrack.fixes([.init(seconds: 85, speed: speed)])
         for fix in fixes where fix.timestamp <= time(25) { source.emit(fix) }

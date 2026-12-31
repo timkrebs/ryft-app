@@ -1709,6 +1709,10 @@
       "en": "GPS active",
       "de": "GPS aktiv"
     },
+    "recording_reduced_accuracy": {
+      "en": "Precise Location is off. The timer continues without GPS.",
+      "de": "„Genauer Standort“ ist aus. Die Zeit läuft ohne GPS weiter."
+    },
     "recording_denied": {
       "en": "Location access denied. Time continues.",
       "de": "Standortzugriff verweigert. Die Zeit läuft weiter."
@@ -1796,6 +1800,14 @@
     "recording_searching": {
       "en": "Searching for GPS",
       "de": "GPS-Signal wird gesucht"
+    },
+    "recording_average_speed": {
+      "en": "Average speed",
+      "de": "Ø Geschwindigkeit"
+    },
+    "recording_average_pace": {
+      "en": "Average pace",
+      "de": "Ø Tempo"
     },
     "recording_speed": {
       "en": "Speed",
@@ -11659,6 +11671,118 @@
     "evening_next": {
       "de": "Nächsten Abend testen",
       "en": "Try the next evening"
+    },
+    "daily_planned": {
+      "de": "Wie geplant",
+      "en": "As planned"
+    },
+    "daily_easy": {
+      "de": "Locker",
+      "en": "Take it easy"
+    },
+    "daily_rest": {
+      "de": "Pause",
+      "en": "Rest"
+    },
+    "daily_chosen": {
+      "de": "Deine Wahl für heute",
+      "en": "Your choice for today"
+    },
+    "daily_change": {
+      "de": "Ändern",
+      "en": "Change"
+    },
+    "daily_above": {
+      "de": "Du liegst über deinem Zielbereich",
+      "en": "You’re above your strain range"
+    },
+    "daily_in_range": {
+      "de": "Du liegst in deinem Zielbereich",
+      "en": "You’re in your strain range"
+    },
+    "daily_question": {
+      "de": "Dein Training heute",
+      "en": "Your training today"
+    },
+    "daily_save_failed": {
+      "de": "Auf diesem iPhone nicht gespeichert. Bitte versuche es erneut.",
+      "en": "Not saved on this iPhone. Please try again."
+    },
+    "daily_local": {
+      "de": "Nur auf diesem iPhone. Dein Plan bleibt gleich.",
+      "en": "Only on this iPhone. Your training plan stays the same."
+    },
+    "daily_remove": {
+      "de": "Wahl aufheben",
+      "en": "Clear choice"
+    },
+    "daily_cancel": {
+      "de": "Abbrechen",
+      "en": "Cancel"
+    },
+    "daily_readings": {
+      "de": "Erholung %1$@ %% · Belastung %2$@ von 21",
+      "en": "Recovery %1$@%% · Strain %2$@ of 21"
+    },
+    "daily_recovery": {
+      "de": "Erholung %@ %%",
+      "en": "Recovery %@%%"
+    },
+    "daily_source": {
+      "de": "Die Werte stammen aus deiner heutigen Auswertung. Du entscheidest selbst, ob du trainierst.",
+      "en": "These values come from today’s scores. It’s up to you whether to train."
+    },
+    "daily_range": {
+      "de": "Der Bereich von %1$@ bis %2$@ dient dir als Orientierung.",
+      "en": "Your strain range is %1$@–%2$@. It’s a guide."
+    },
+    "daily_high_load": {
+      "de": "Deine Trainingslast in den sieben Tagen bis gestern lag über deinem üblichen Bereich.",
+      "en": "Your training load in the seven days through yesterday was above your usual range."
+    },
+    "daily_see_recovery": {
+      "de": "Erholung ansehen",
+      "en": "View recovery"
+    },
+    "daily_see_load": {
+      "de": "Belastung ansehen",
+      "en": "View strain"
+    },
+    "daily_less": {
+      "de": "Ausgeklappt",
+      "en": "Expanded"
+    },
+    "daily_more": {
+      "de": "Eingeklappt",
+      "en": "Collapsed"
+    },
+    "daily_evening": {
+      "de": "Abendritual",
+      "en": "Evening ritual"
+    },
+    "daily_bedtime": {
+      "de": "Geplante Bettzeit um %@ Uhr",
+      "en": "Planned bedtime at %@"
+    },
+    "daily_reopen": {
+      "de": "Ritual erneut öffnen",
+      "en": "Reopen ritual"
+    },
+    "daily_auto": {
+      "de": "Auf Heute 15 Minuten vor der geplanten Bettzeit aufklappen",
+      "en": "Expand on Today 15 minutes before planned bedtime"
+    },
+    "daily_ritual_local": {
+      "de": "RYFT merkt sich deine letzte Wahl für den nächsten Abend auf diesem iPhone. Keine Benachrichtigung.",
+      "en": "RYFT remembers your last choice on this iPhone for the next evening. No notifications."
+    },
+    "daily_clear": {
+      "de": "Lokale Auswahl löschen",
+      "en": "Clear local choices"
+    },
+    "daily_confirm_clear": {
+      "de": "Tageswahl, Abendritual und automatisches Aufklappen zurücksetzen?",
+      "en": "Reset the daily choice, evening ritual and automatic expansion?"
     },
     "wf_close": {
       "en": "Close",

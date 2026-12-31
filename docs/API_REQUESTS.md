@@ -78,6 +78,19 @@ sport token or scoring rule is assumed here.
   and when only perceived effort is available. Include an example with no
   score. Route storage, raw sensor uploads and splits can be decided separately.
 
+## Today choices and the evening ritual (2026-12-30)
+
+Today displays existing, matching recovery and strain values with an optional personal range.
+The user's intention, the last ritual choice and the opt-in to expand the card stay on this iPhone.
+The existing Sleep Planner supplies the bedtime. No new endpoint is needed for those interactions.
+
+Before adding automatic daily coaching, please confirm the eligible population and document
+how to distinguish an approved suggestion from a paused or unavailable one, including
+scoring changes and source dates. See the proposal in app PR #278. The app does not infer a
+coaching decision from the target, send the intention as coach feedback or treat it as a workout.
+Cross-device preferences would separately need an approved purpose, deletion and conflict handling.
+The [companion profile request](#optional-direction-companions-open-2026-12-23) remains separate.
+
 ## Today timeline (open, 2026-12-26)
 
 Today reuses recorded activities, workouts and sessions. To distinguish an
@@ -217,6 +230,11 @@ resolve these cross-cutting questions in the platform contract with examples.
    and input method. Specify unknown-value round trips and matching with less
    specific HealthKit types. A timer may receive a transcribed distance after
    completion, while a partial GPS measurement must stay distinguishable.
+   For [C2](work/2026-12-28-training-delivery/C2.md), clarify road cycling
+   versus the existing cycling search alias, assisted rides, Nordic walking
+   and rucking. Define stable identity and import matching before these
+   appear as separate records. Confirm per-sport grants and rollback
+   independently of timer access. No new keys are active in the pilot.
 3. Please reconcile the draft's integer effort with workout RPE in half steps
    and define notes on imported workouts. Cover a late watch record in both
    orders, an explicit separate decision, a new primary, conflicting notes and

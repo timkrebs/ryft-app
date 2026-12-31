@@ -110,15 +110,16 @@ struct DirectionRecordingAccess {
     let account: String
     let preview: Bool
     let grantID: String
-    private let previewGPS: Bool
+    private let previewGPS: Set<Sport>
 
     var gpsSports: Set<Sport> {
-        Set([Sport.walking, .running].filter { permitsGPS($0) })
+        let candidates: Set<Sport> = preview ? previewGPS : [.walking, .running]
+        return candidates.filter { permitsGPS($0) }
     }
 
     func permitsGPS(_ sport: Sport, continuing: Bool = false) -> Bool {
-        guard isCurrent(), sport == .walking || sport == .running else { return false }
-        if preview { return previewGPS }
+        guard isCurrent() else { return false }
+        if preview { return previewGPS.contains(sport) }
         return env.flags.permitsRecordingGPS(sport, account: account, startingAt: continuing ? nil : env.clock.now())
     }
 
@@ -128,13 +129,29 @@ struct DirectionRecordingAccess {
     }
 
     #if DEBUG
-    static func previewOptions(_ arguments: [String]) -> (recording: Bool, gps: Bool) {
-        func optedIn(_ key: String) -> Bool {
-            guard let index = arguments.firstIndex(of: key), index == arguments.lastIndex(of: key) else { return false }
-            return arguments.dropFirst(index + 1).first == "1"
+    struct PreviewOptions {
+        let recording: Bool
+        let sports: Set<Sport>
+        var gps: Bool { !sports.isEmpty }
+    }
+
+    /// The optional profile narrows the in-memory rehearsal to one sport. Never expand the release pilot.
+    static func previewOptions(_ arguments: [String]) -> PreviewOptions {
+        func value(_ key: String) -> String? {
+            guard let index = arguments.firstIndex(of: key), index == arguments.lastIndex(of: key) else { return nil }
+            return arguments.dropFirst(index + 1).first
         }
-        let preview = optedIn("-RyftRecordingPreview")
-        return (preview, preview && optedIn("-RyftGPSPreview"))
+        let preview = value("-RyftRecordingPreview") == "1"
+        let timer = PreviewOptions(recording: preview, sports: [])
+        guard preview, value("-RyftGPSPreview") == "1" else { return timer }
+        let key = "-RyftGPSProfile"
+        guard arguments.contains(key) else { return PreviewOptions(recording: true, sports: [.walking, .running]) }
+        guard let raw = value(key), let sport = Sport(rawValue: raw) else { return timer }
+        switch sport {
+        case .walking, .running, .cycling, .mountainBiking, .gravel, .trailRunning, .hiking:
+            return PreviewOptions(recording: true, sports: [sport])
+        default: return timer
+        }
     }
     #endif
 
@@ -143,10 +160,10 @@ struct DirectionRecordingAccess {
         #if DEBUG
         let options = Self.previewOptions(arguments)
         let preview = options.recording
-        previewGPS = options.gps
+        previewGPS = options.sports
         #else
         let preview = false
-        previewGPS = false
+        previewGPS = []
         #endif
         @MainActor func enabled() -> Bool {
             preview || (env.flags.isOn(.activitiesRecording) && env.flags.newest(.activitiesRecording))
@@ -242,7 +259,9 @@ final class DirectionLiveRecording: Identifiable {
         }
         recorder.onRecordingChange = { [weak self] date in
             guard let self else { return }
-            if self.recorder.gpsRevoked, self.showsLiveActivity { self.showsLiveActivity = false }
+            if self.showsLiveActivity, self.recorder.gpsRevoked || self.recorder.locationState.accessLost {
+                self.showsLiveActivity = false
+            }
             self.recordingChanged(at: date)
             self.liveActivity?.recordingChanged(at: date)
         }

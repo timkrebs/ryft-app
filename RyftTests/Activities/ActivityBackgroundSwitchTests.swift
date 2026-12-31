@@ -10,13 +10,27 @@ import UIKit
 struct ActivityBackgroundSwitchTests {
     @Test func foregroundToBackgroundAndBack() async throws {
         let manager = CLLocationManager()
-        try #require(manager.authorizationStatus == .authorizedWhenInUse)
-        try #require(manager.accuracyAuthorization == .fullAccuracy)
+        let environment = ProcessInfo.processInfo.environment
+        let sport = try #require(Sport(rawValue: environment["RYFT_GPS_SWITCH_SPORT"] ?? "walking"))
         let recorder = ActivityRouteRecorder()
         defer { recorder.reset() }
         func pointCount() -> Int { recorder.route.reduce(0) { $0 + $1.count } }
         try await wait { UIApplication.shared.applicationState == .active }
-        recorder.start(.walking, gps: true, at: .now)
+        if environment["RYFT_GPS_SWITCH_DENIED"] == "1" {
+            try #require(manager.authorizationStatus == .denied)
+            let start = Date.now
+            recorder.start(sport, gps: true, at: start)
+            try await wait { recorder.locationState == .denied }
+            try await Task.sleep(for: .seconds(1))
+            recorder.finish(at: .now)
+            let saved = try #require(recorder.snapshot(at: .now))
+            try #require(saved.movingSec >= 1 && saved.distanceM == 0 && recorder.route.isEmpty)
+            print("GPS_DENIED_TIMER_ONLY")
+            return
+        }
+        try #require(manager.authorizationStatus == .authorizedWhenInUse)
+        try #require(manager.accuracyAuthorization == .fullAccuracy)
+        recorder.start(sport, gps: true, at: .now)
         try await wait { pointCount() >= 2 }
         print("GPS_SWITCH_READY")
         try await wait { UIApplication.shared.applicationState == .background }

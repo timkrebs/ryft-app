@@ -8,6 +8,7 @@ import Observation
 @Observable
 final class ScreenModels {
     let firstReview = FirstReviewStore()
+    let todayChoices = TodayChoiceStore()
     let today: TodayViewModel
     let sleep: SleepViewModel
     let strain: StrainViewModel
@@ -82,6 +83,7 @@ final class ScreenModels {
         let homeSync = HomeSyncModel(state: state, sync: sync, coordinator: coordinator)
         self.homeSync = homeSync
         self.state = state
+        state.forgetsAccountState { [weak todayChoices] in todayChoices?.forget() }
         state.forgetsAccountState { [weak firstReview] in firstReview?.forget() }
         let plus = PlusStore(state: state)
         self.plus = plus
@@ -223,12 +225,15 @@ final class ScreenModels {
         // to see the gate close, and a replay once consent is back can't come first. Hydration's queued data writes go in
         // the same step (its erasures stay). The brief's cached copy goes in the same step (one hook, so both: an
         // agreement again the same day can't show the old copy), the status's memory and the first review.
-        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus,
-                                                  weak journal, weak firstReview, weak state] in
+        let closeToday = { [weak firstReview, weak todayChoices] (env: AppEnvironment) in
+            firstReview?.consentClosed(in: env)
+            todayChoices?.consentClosed(in: env)
+        }
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus, weak journal, weak state] in
             if let state {
                 SessionRPEOutbox.shared(in: state.env).consentClosed(in: state.env)
                 ProfileOutbox.discard(in: state)
-                firstReview?.consentClosed(in: state.env)
+                closeToday(state.env)
             }
             journal?.consentClosed()
             recoveryCheckin?.consentClosed()
