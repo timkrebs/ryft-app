@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import Ryft
 
@@ -40,6 +41,54 @@ struct HydrationStoreTests {
         #expect(store.todayTotalMl == 250)
         #expect(store.waterDrafts.isEmpty && rig.disk?.queue.isEmpty == true)
         #expect(rig.api.calls.filter { $0 == .create(id) }.count == 2)
+    }
+
+    @Test(arguments: [true, false])
+    func waterDraftSurvivesFailedDecisionAndAnotherStoreSaving(_ save: Bool) async throws {
+        let disk = HydrationDocumentStore()
+        let rig = HydrationRig(online: false, persistence: disk)
+        let now = rig.clock.now()
+        let grant = Consent(policyVersion: "2026-12-31", grantedAt: now)
+        rig.env.confirmedConsent = { grant }
+        let config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 3600, privacyPolicyVersion: grant.policyVersion,
+                                  purposes: .init(foodDiary: .init(read: false, write: .off), hydration: .init(read: true, write: .open)))
+        rig.env.consent.received(config, at: now, binding: AccountBinding(rig.env))
+        rig.platform.remoteConfig = config
+        let id = rig.drink(volume: 250)
+        rig.api.create = { _ in throw APIError.http(404, "") }
+        await rig.goOnline()
+        rig.env.connectivityMonitor.update(false)
+        let draft = try #require(rig.store.waterDrafts.first)
+        #expect(draft.clientLogId == id)
+        disk.context.autosaveEnabled = false
+        let pending = try #require(WireCoding.encode("pending"))
+        disk.context.insert(CachedDocument(key: "unrelated", data: pending, fetchedAt: now))
+        disk.refusesCommit = true
+        rig.store.resolveWaterDraft(id, save: save)
+        #expect(rig.store.waterDrafts == [draft])
+        let account = try #require(rig.env.auth.accountID)
+        let data = try disk.committedDocumentData(key: HydrationStore.stateKey(account))
+        #expect(WireCoding.decode(HydrationStoreState.self, data)?.waterDrafts == [draft])
+        disk.refusesCommit = false
+        // Saving another tab must not commit a decision which was rolled back in memory.
+        try #require(disk.save())
+        #expect(disk.document(String.self, key: "unrelated") == "pending")
+        let reopened = HydrationStore(env: rig.env, api: rig.api, refreshConsent: { _ in true })
+        #expect(reopened.waterDrafts == [draft])
+        #expect(rig.disk?.queue.isEmpty == true)
+        #expect(reopened.todayTotalMl == 0)
+        rig.api.create = { rig.confirm($0) }
+        rig.env.connectivityMonitor.update(true)
+        await reopened.sync()
+        #expect(rig.api.creates.count == 1)
+        #expect(!rig.api.calls.contains(.deleteLog(id)))
+        #expect(reopened.waterDrafts == [draft])
+        reopened.resolveWaterDraft(id, save: save)
+        await reopened.sync()
+        #expect(reopened.waterDrafts.isEmpty)
+        #expect(reopened.todayTotalMl == (save ? 250 : 0))
+        #expect(rig.api.creates.count == (save ? 2 : 1))
+        #expect(!rig.api.calls.contains(.deleteLog(id)))
     }
 
     @Test(arguments: [true, false])

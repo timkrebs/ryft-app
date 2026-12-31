@@ -117,20 +117,34 @@ struct HydrationRig {
 final class HydrationDocumentStore: Persistence {
     private let base = TrainStore(inMemory: true)
     var refusesWrites = false
+    // SwiftData can stage a document successfully but reject context.save().
+    var refusesCommit = false
 
     var container: ModelContainer { base.container }
     var context: ModelContext { base.context }
     var isDurable: Bool { base.isDurable }
     var epoch: StoreEpoch { base.epoch }
 
-    func save() -> Bool { !refusesWrites && base.save() }
+    func save() -> Bool { !refusesWrites && !refusesCommit && base.save() }
     func wipe() -> Bool { base.wipe() }
     func document<T: Decodable>(_ type: T.Type, key: String) -> T? { base.document(type, key: key) }
     func saveDocument<T: Encodable>(_ value: T, key: String, at date: Date) {
         if !refusesWrites { base.saveDocument(value, key: key, at: date) }
     }
     func saveDocumentData(_ data: Data, key: String, at date: Date) {
-        if !refusesWrites { base.saveDocumentData(data, key: key, at: date) }
+        guard !refusesWrites else { return }
+        if refusesCommit {
+            // Stage the update in the shared context, without committing it to the backing store.
+            let rows = try? context.fetch(FetchDescriptor<CachedDocument>())
+            if let row = rows?.first(where: { $0.key == key }) {
+                row.data = data
+                row.fetchedAt = date
+            } else {
+                context.insert(CachedDocument(key: key, data: data, fetchedAt: date))
+            }
+            return
+        }
+        base.saveDocumentData(data, key: key, at: date)
     }
     func removeDocument(key: String) { base.removeDocument(key: key) }
 }

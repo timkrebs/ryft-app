@@ -442,7 +442,13 @@ final class HydrationStore {
             state.queue.append(Entry(queuedAt: now, write: .createLog(input), grant: grant))
         }
         state.waterDrafts?.removeAll { $0.clientLogId == id }
-        if !staged() { state = previous }
+        guard !staged() else { return }
+        // A failed save can leave the new queue or removal pending in the shared SwiftData
+        // context. Restore just this account's document before any other tab can save it.
+        state = previous
+        if let account = binding?.account, let data = WireCoding.encode(previous) {
+            env.accountDocuments?.saveDocumentData(data, key: Self.stateKey(account), at: now)
+        }
     }
 
     func retryDrinkSave(_ id: UUID) -> Bool {
