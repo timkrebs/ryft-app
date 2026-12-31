@@ -41,7 +41,7 @@ struct ActivityBackgroundSwitchTests {
         if mode == "--reference" {
             try await measureBackgroundLeg(recorder, sport: sport)
         }
-        if mode == "--revoke" {
+        if mode == "--revoke" || mode == "--relocate" {
             // The first location updates can still be inside the distance filter's dead band.
             try await wait(seconds: 40) { (recorder.snapshot(at: .now)?.distanceM ?? 0) >= 10 }
             try #require(UIApplication.shared.applicationState == .background)
@@ -51,6 +51,10 @@ struct ActivityBackgroundSwitchTests {
         try await wait { UIApplication.shared.applicationState == .active }
         if mode == "--revoke" {
             try await verifyWithdrawal(recorder, manager: manager)
+            return
+        }
+        if mode == "--relocate" {
+            try await verifyRelocation(recorder)
             return
         }
         recorder.pause(at: .now)
@@ -63,6 +67,30 @@ struct ActivityBackgroundSwitchTests {
         let finished = pointCount()
         try await Task.sleep(for: .seconds(2))
         #expect(recorder.locationState == .off && pointCount() == finished)
+    }
+
+    /// The driver moves the simulated phone while paused. Never print either endpoint.
+    private func verifyRelocation(_ recorder: ActivityRouteRecorder) async throws {
+        recorder.pause(at: .now)
+        let before = try #require(recorder.snapshot(at: .now))
+        let origin = try #require(recorder.route.last?.last)
+        try #require(recorder.route.count == 1 && before.distanceM > 0)
+        print("GPS_SWITCH_PAUSED")
+        try await Task.sleep(for: .seconds(8))
+        let held = try #require(recorder.snapshot(at: .now))
+        try #require(recorder.paused && held.movingSec == before.movingSec && held.distanceM == before.distanceM)
+        try #require(recorder.route.last?.last == origin)
+        recorder.resume(at: .now)
+        try await wait { recorder.route.count == 2 }
+        let destination = try #require(recorder.route.last?.first)
+        try #require(Geodesy.distance(origin, destination) > 1000)
+        try await wait(seconds: 40) { (recorder.snapshot(at: .now)?.distanceM ?? 0) >= before.distanceM + 15 }
+        recorder.finish(at: .now)
+        let result = try #require(recorder.snapshot(at: .now))
+        try #require(!result.partialGPS && recorder.route.count == 2 && recorder.locationState == .off)
+        try #require(result.distanceM - before.distanceM < 100)
+        try #require(result.elapsedSec - result.movingSec >= 7.9 && result.movingSec > before.movingSec)
+        print("GPS_RELOCATION_VERIFIED")
     }
 
     /// The driver withdraws access in Settings while the app still has a live route.

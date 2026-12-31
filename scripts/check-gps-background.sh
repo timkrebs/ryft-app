@@ -16,6 +16,10 @@ steps=240
 limit=120
 case "$mode" in
   short|--revoke) ;;
+  --relocate)
+    steps=360
+    limit=180
+    ;;
   --reference)
     # 3 km at the simulator's prescribed speed. Keep both legs over 20 minutes.
     case "$sport" in
@@ -26,7 +30,7 @@ case "$mode" in
     steps=4320
     limit=2160
     ;;
-  *) echo "Expected short, --reference or --revoke" >&2; exit 1 ;;
+  *) echo "Expected short, --reference, --relocate or --revoke" >&2; exit 1 ;;
 esac
 products=$(cd "$(dirname "$run")" && pwd)
 app=dev.timkrebs.ryft
@@ -98,13 +102,18 @@ for ((i=0; i<steps; i++)); do
     xcrun simctl launch "$device" com.apple.Preferences
     switched=true
     echo "Switched to Settings for $sport ($mode)."
-  elif [[ $switched == true ]] && grep -q 'GPS_SWITCH_RETURN' "$log"; then
+  elif [[ $switched == true && $returned == false ]] && grep -q 'GPS_SWITCH_RETURN' "$log"; then
     if [[ "$mode" == --revoke ]]; then
       xcrun simctl privacy "$device" revoke location "$app"
     fi
     xcrun simctl launch "$device" "$app"
     returned=true
     echo "Returned to RYFT for $sport ($mode)."
+    if [[ "$mode" != --relocate ]]; then break; fi
+  elif [[ $returned == true && "$mode" == --relocate ]] && grep -q 'GPS_SWITCH_PAUSED' "$log"; then
+    # A parallel leg more than 1 km away. The pause must never count the transfer.
+    xcrun simctl location "$device" clear
+    xcrun simctl location "$device" start --speed="$speed" --interval=1 37.330,-122.010 37.370,-122.010
     break
   fi
   sleep 0.5
@@ -117,5 +126,7 @@ if [[ "$mode" == --reference ]]; then
   grep 'GPS_REFERENCE_RESULT' "$log"
 elif [[ "$mode" == --revoke ]]; then
   grep 'GPS_REVOKED_TIMER_ONLY' "$log"
+elif [[ "$mode" == --relocate ]]; then
+  grep 'GPS_RELOCATION_VERIFIED' "$log"
 fi
 grep 'Test run with' "$log"
