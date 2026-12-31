@@ -69,7 +69,7 @@ struct FuelOfflineFoods: View {
     var body: some View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Available offline", systemImage: "icloud.slash").directionText(.cardTitle)
+                Label("Available offline", image: .ryftLocal).directionText(.cardTitle)
                 if foods.isEmpty {
                     Text("No saved match. Reconnect to search all foods.").directionText(.bodyM)
                 } else {

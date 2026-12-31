@@ -79,7 +79,7 @@ struct ImportProfileRows: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: accessory)
+            Image(ryftSymbol: accessory)
                 .font(.system(size: isChevron ? GroupedListSpec.chevronSize : GroupedListSpec.glyphSize,
                               weight: isChevron ? .semibold : .regular))
                 .foregroundStyle(Theme.textPrimary.opacity(isChevron ? GroupedListSpec.accessoryOpacity : GroupedListSpec.actionGlyphOpacity))

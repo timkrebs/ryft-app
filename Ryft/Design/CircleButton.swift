@@ -32,17 +32,17 @@ struct CircleButton: View {
     var body: some View {
         Button(action: action) {
             if designRyft {
-                Image(systemName: systemImage).resizable().scaledToFit()
+                Image(ryftSymbol: systemImage).resizable().scaledToFit()
                     .frame(width: Self.ryftIconSize, height: Self.ryftIconSize)
             } else {
-                Image(systemName: systemImage)
+                Image(ryftSymbol: systemImage)
                     .font(.system(size: iconSize, weight: .regular))
             }
         }
         .buttonStyle(CircleButtonStyle())
         .accessibilityLabel(accessibilityLabel)
         .accessibilityShowsLargeContentViewer {
-            Label { accessibilityLabel } icon: { Image(systemName: systemImage) }
+            Label { accessibilityLabel } icon: { Image(ryftSymbol: systemImage) }
         }
     }
 }

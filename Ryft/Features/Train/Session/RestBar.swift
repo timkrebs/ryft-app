@@ -203,7 +203,7 @@ struct RestBar: View {
     }
 
     private var bell: some View {
-        Image(systemName: "bell")
+        Image(ryftSymbol: "bell")
             .font(.system(size: 17, weight: .regular))
             .foregroundStyle(Theme.textSecondary)
             .accessibilityHidden(true)

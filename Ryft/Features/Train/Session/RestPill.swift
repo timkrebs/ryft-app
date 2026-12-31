@@ -61,7 +61,7 @@ struct RestPill: View {
     /// Idle and "Rest over": the timer glyph and the words or the exercise's rest. `fill`: the ink behind "Rest over".
     private func outline(_ text: some View, fill: Double) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "timer")
+            Image(ryftSymbol: "timer")
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
             text

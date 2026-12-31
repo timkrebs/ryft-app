@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="3300" height="2200" viewBox="0 0 3300 2200">
+<g id="Notes"><text id="template-version">Template v.3.0</text></g>
+<g id="Guides" stroke="#27AAE1">
+<line id="Baseline-S" x1="100" y1="600" x2="3200" y2="600"/>
+<line id="Capline-S" x1="100" y1="500" x2="3200" y2="500"/>
+<line id="Baseline-L" x1="100" y1="1800" x2="3200" y2="1800"/>
+<line id="Capline-L" x1="100" y1="1700" x2="3200" y2="1700"/>
+<line id="Baseline-M" x1="100" y1="1200" x2="3200" y2="1200"/>
+<line id="Capline-M" x1="100" y1="1100" x2="3200" y2="1100"/>
+<line id="left-margin-Regular-M" x1="1200" y1="1000" x2="1200" y2="1300"/>
+<line id="right-margin-Regular-M" x1="1320" y1="1000" x2="1320" y2="1300"/>
+</g>
+<g id="Symbols"><g id="Regular-M" transform="translate(1200 1200)"><!-- 811802b694d54f843747fce24bff9364043e7f85692411ac02a061c081ad9e50 --><path d="M26.3 -8.1L102.6 -84.4C104.8 -86.7 104.8 -90.3 102.6 -92.6C100.3 -94.8 96.7 -94.8 94.4 -92.6L18.1 -16.3C15.9 -14 15.9 -10.4 18.1 -8.1C20.4 -5.9 24 -5.9 26.3 -8.1ZM29.2 -82.7L98.5 -82.7L92.7 -88.5L92.7 -19.2C92.7 -16 95.3 -13.4 98.5 -13.4C101.7 -13.4 104.3 -16 104.3 -19.2L104.3 -88.5C104.3 -91.7 101.7 -94.3 98.5 -94.3L29.2 -94.3C26 -94.3 23.4 -91.7 23.4 -88.5C23.4 -85.3 26 -82.7 29.2 -82.7Z"/></g></g>
+</svg>

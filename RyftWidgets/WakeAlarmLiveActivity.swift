@@ -77,7 +77,7 @@ struct SnoozeIslandLabel: View {
         Label {
             Text("Snoozing").font(.caption.weight(.medium))
         } icon: {
-            Image(systemName: "zzz").font(.caption)
+            Image(ryftSymbol: "zzz").font(.caption)
         }
         .foregroundStyle(WidgetInk.secondary.island)
         .padding(.leading, 4)
@@ -89,7 +89,7 @@ struct SnoozeIslandLabel: View {
 /// "Snoozing".
 struct SnoozeGlyph: View {
     var body: some View {
-        Image(systemName: "zzz")
+        Image(ryftSymbol: "zzz")
             .foregroundStyle(WidgetInk.secondary.island)
             .dynamicTypeSize(...WorkoutActivityLook.glanceLargestType)
             .accessibilityLabel(Text("Snoozing"))
@@ -108,7 +108,7 @@ struct SnoozeClock: View {
                 .multilineTextAlignment(.trailing)
                 .foregroundStyle(onCard ? WidgetInk.primary.colour : WidgetInk.primary.island)
         } else {
-            Image(systemName: "alarm")
+            Image(ryftSymbol: "alarm")
                 .foregroundStyle(onCard ? WidgetInk.secondary.colour : WidgetInk.secondary.island)
         }
     }

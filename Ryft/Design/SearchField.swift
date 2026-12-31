@@ -33,7 +33,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: SearchFieldSpec.spacing) {
-            Image(systemName: "magnifyingglass")
+            Image(ryftSymbol: "magnifyingglass")
                 .font(.system(size: SearchFieldSpec.glyphSize, weight: .regular))
                 .foregroundStyle(Theme.textTertiary)
                 .accessibilityHidden(true)
@@ -42,7 +42,7 @@ struct SearchField: View {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(ryftSymbol: "xmark.circle.fill")
                         .font(.system(size: SearchFieldSpec.glyphSize, weight: .regular))
                         .foregroundStyle(Theme.textTertiary)
                         .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)

@@ -364,16 +364,16 @@ private struct PlanExerciseEditor: View {
     /// `…`: Move up, Move down, Superset with next (checked while on), Remove.
     private var options: some View {
         Menu {
-            Button("Move up", systemImage: "arrow.up") { onMove(-1) }.disabled(isFirst)
-            Button("Move down", systemImage: "arrow.down") { onMove(1) }.disabled(isLast)
+            Button("Move up", image: .ryftUp) { onMove(-1) }.disabled(isFirst)
+            Button("Move down", image: .ryftDescend) { onMove(1) }.disabled(isLast)
             if !isLast {
                 Toggle(isOn: Binding(get: { linkedWithNext }, set: onLink)) {
-                    Label("Superset with next", systemImage: "link")
+                    Label("Superset with next", image: .ryftLink)
                 }
             }
-            Button("Remove", systemImage: "trash", role: .destructive) { confirmRemove = true }
+            Button("Remove", image: .ryftTrash, role: .destructive) { confirmRemove = true }
         } label: {
-            Image(systemName: "ellipsis")
+            Image(ryftSymbol: "ellipsis")
                 .font(.system(size: GroupedListSpec.glyphSize, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: CircleButton.hitSize, height: CircleButton.hitSize)

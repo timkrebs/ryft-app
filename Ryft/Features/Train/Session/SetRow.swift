@@ -110,12 +110,12 @@ struct SetRow: View {
             .contextMenu {
                 // Focused's column can be an estimate, so RPE needs a way in from any of them (design.md §7).
                 if columns != nil {
-                    Button("Edit RPE", systemImage: "pencil") { controller.edit(set, .rpe) }
+                    Button("Edit RPE", image: .ryftEdit) { controller.edit(set, .rpe) }
                 }
-                Button(set.isWarmup ? "Mark as working set" : "Mark as warm-up", systemImage: "flame") {
+                Button(set.isWarmup ? "Mark as working set" : "Mark as warm-up", image: .ryftFlame) {
                     controller.toggleWarmup(set)
                 }
-                Button("Delete set", systemImage: "trash", role: .destructive) { requestDelete() }
+                Button("Delete set", image: .ryftTrash, role: .destructive) { requestDelete() }
             }
             .confirmationDialog(deleteTitle, isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete set", role: .destructive) { controller.delete(set, from: exercise) }
@@ -182,7 +182,7 @@ struct SetRow: View {
                 tap { check() }
             } label: {
                 let shape = RoundedRectangle(cornerRadius: LiveSessionSpec.rowRadius, style: .continuous)
-                Image(systemName: "checkmark")
+                Image(ryftSymbol: "checkmark")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(FocusedRowInk.checkGlyph(look))
                     .frame(width: 56, height: rowHeight)
@@ -267,7 +267,7 @@ struct SetRow: View {
         Button(role: .destructive) {
             requestDelete()
         } label: {
-            Label("Delete", systemImage: "trash")
+            Label("Delete", image: .ryftTrash)
                 .labelStyle(.iconOnly)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Theme.background)
@@ -441,7 +441,7 @@ struct SetRow: View {
         } label: {
             Group {
                 if f == .kg, showsBodyweightGlyph, shown == nil {
-                    Image(systemName: "figure.stand")
+                    Image(ryftSymbol: "figure.stand")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
                 } else {

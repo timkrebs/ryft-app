@@ -46,7 +46,7 @@ struct CardHeader: View {
                     HStack(spacing: Theme.Ryft.grid) {
                         Text(trailing)
                         if showsChevron {
-                            Image(systemName: "chevron.right").resizable().scaledToFit()
+                            Image(ryftSymbol: "chevron.right").resizable().scaledToFit()
                                 .frame(width: Theme.Ryft.space(3), height: Theme.Ryft.space(3))
                                 .accessibilityHidden(true)
                         }
@@ -67,7 +67,7 @@ struct CardHeader: View {
             if let trailing {
                 HStack(spacing: 4) {
                     Text(trailing)
-                    if showsChevron { Image(systemName: "chevron.right").imageScale(.small) }
+                    if showsChevron { Image(ryftSymbol: "chevron.right").imageScale(.small) }
                 }
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textSecondary)
@@ -183,7 +183,7 @@ struct SelectableTile: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Self.spacing) {
-                Image(systemName: symbol)
+                Image(ryftSymbol: symbol)
                     .font(.system(size: glyph, weight: .regular))
                     .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
                     .frame(width: glyphColumn)
@@ -194,7 +194,7 @@ struct SelectableTile: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                Image(ryftSymbol: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: mark, weight: .regular))
                     .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textTertiary)
                     .accessibilityHidden(true)
@@ -282,7 +282,7 @@ struct CapabilityRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: state.symbol)
+            Image(ryftSymbol: state.symbol)
                 .font(.system(size: 17, weight: .regular))
                 .foregroundStyle(state.tint)
                 .frame(width: 24)

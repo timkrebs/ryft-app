@@ -20,7 +20,7 @@ struct ImportFileSlot: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: ImportLayout.lineGap))
             : AnyLayout(HStackLayout(alignment: .center, spacing: GroupedListSpec.rowSpacing))
         layout {
-            Image(systemName: glyph)
+            Image(ryftSymbol: glyph)
                 .font(.system(size: ImportLayout.slotGlyph, weight: .light))
                 .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.actionGlyphOpacity))
                 .frame(width: IconDisc.regularDiameter)
@@ -107,7 +107,7 @@ struct ImportFileRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: "\(file.name), \(file.rowDetail)"))
             Button(action: onRemove) {
-                Image(systemName: "xmark")
+                Image(ryftSymbol: "xmark")
                     .font(.system(size: GroupedListSpec.checkmarkSize, weight: .regular))
                     .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.actionGlyphOpacity))
                     .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)
@@ -129,7 +129,7 @@ struct ImportFileRow: View {
     @ViewBuilder
     private var disc: some View {
         if file.problem != nil {
-            Image(systemName: "exclamationmark.circle")
+            Image(ryftSymbol: "exclamationmark.circle")
                 .font(.system(size: IconDisc.glyphSize, weight: .light))
                 .foregroundStyle(Theme.warning)
                 .frame(width: IconDisc.regularDiameter, height: IconDisc.regularDiameter)

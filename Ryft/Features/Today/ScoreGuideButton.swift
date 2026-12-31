@@ -16,7 +16,7 @@ struct ScoreGuideButton: View {
 
     /// The visible mark: tertiary ink, caption size, no background.
     static var glyph: some View {
-        Image(systemName: "info.circle")
+        Image(ryftSymbol: "info.circle")
             .font(.ryft(.caption))
             .foregroundStyle(Theme.textTertiary)
     }
@@ -34,7 +34,7 @@ struct ScoreGuideButton: View {
     /// Ryft light: the same glyph and 44 × 44 target, in `muted` (7.10:1 on paper; 5.17 or more on every tint).
     private var ryftBody: some View {
         Button(action: action) {
-            Image(systemName: "info.circle")
+            Image(ryftSymbol: "info.circle")
                 .font(.ryftType(.bodySmall))
                 .foregroundStyle(Theme.Ryft.muted)
                 .frame(minWidth: Self.targetSize, minHeight: Self.targetSize, alignment: .leading)
@@ -122,7 +122,7 @@ struct TodayTileGuideTitle: View {
                 .ryftType(.utilityCaps)
                 .lineLimit(singleLine ? 1 : nil)
                 .fixedSize(horizontal: false, vertical: true)
-            Image(systemName: "info.circle")
+            Image(ryftSymbol: "info.circle")
                 .font(.ryftType(.bodySmall))
                 .hidden()
                 .anchorPreference(key: TodayTileGuideAnchor.self, value: .bounds) { isPartner ? nil : $0 }

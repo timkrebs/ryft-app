@@ -9,7 +9,7 @@ struct SessionOfflineLine: View {
     nonisolated static let minHeight: CGFloat = 28
 
     var body: some View {
-        Label("Offline — every set is saved on this phone and syncs later.", systemImage: "wifi.slash")
+        Label("Offline — every set is saved on this phone and syncs later.", image: .ryftOffline)
             .font(.ryft(.caption))
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)

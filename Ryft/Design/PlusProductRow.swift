@@ -71,7 +71,7 @@ struct PlusProductRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 6) {
                     trailingWords
-                    Image(systemName: "chevron.right")
+                    Image(ryftSymbol: "chevron.right")
                         .font(.system(size: GroupedListSpec.chevronSize, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
                         .accessibilityHidden(true)

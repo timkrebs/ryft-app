@@ -350,7 +350,7 @@ struct WillSyncNote: View {
     @Environment(\.usesRyftScope) private var usesRyftScope
 
     var body: some View {
-        let note = Label("Saved on this phone. Will sync when you're back online.", systemImage: "icloud.and.arrow.up")
+        let note = Label("Saved on this phone. Will sync when you're back online.", image: .ryftCloudUp)
         if usesRyftScope {
             note.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
         } else {

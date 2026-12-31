@@ -26,7 +26,7 @@ struct SyncStatusButton: View {
             // The arrows turn while syncing (continuous, about a turn a second): the common iOS "it's working" and
             // what the device test expected. Under Reduce Motion they stand still; the accessibility value says
             // "Syncing" either way.
-            Image(systemName: "arrow.triangle.2.circlepath")
+            Image(ryftSymbol: "arrow.triangle.2.circlepath")
                 .font(.system(size: Self.iconSize, weight: .regular))
                 .symbolEffect(.rotate.clockwise.wholeSymbol, options: .repeat(.continuous).speed(Self.rotationSpeed),
                               isActive: state == .syncing && !reduceMotion)

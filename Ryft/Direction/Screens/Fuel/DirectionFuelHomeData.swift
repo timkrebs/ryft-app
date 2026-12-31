@@ -3,6 +3,16 @@ import SwiftUI
 enum FuelSlot: String, CaseIterable {
     case breakfast, lunch, dinner, snack, other
 
+    var icon: DirectionIcon {
+        switch self {
+        case .breakfast: .oats
+        case .lunch: .bowl
+        case .dinner: .supper
+        case .snack: .fruit
+        case .other: .fork
+        }
+    }
+
     var title: LocalizedStringKey {
         switch self {
         case .breakfast: "fuel_home_breakfast"

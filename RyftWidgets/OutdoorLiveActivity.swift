@@ -98,7 +98,7 @@ private struct OutdoorBanner: View {
                 }
                 OutdoorMetrics(display: display, compact: false)
             } else {
-                Label("Activity", systemImage: "figure.mixed.cardio")
+                Label("Activity", image: .ryftMixed)
             }
         }
         .foregroundStyle(Brand.textPrimary)
@@ -121,9 +121,9 @@ private struct OutdoorStatus: View {
         let symbol = hidden ? "figure.mixed.cardio" : display.symbol
         Group {
             if iconOnly {
-                Image(systemName: symbol).accessibilityLabel(Text(title))
+                Image(ryftSymbol: symbol).accessibilityLabel(Text(title))
             } else {
-                Label(title, systemImage: symbol)
+                Label(title, image: RyftSymbol.asset(symbol))
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
             }

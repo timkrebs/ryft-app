@@ -75,7 +75,7 @@ struct ImportResultView: View {
     private func lead(systemImage: String, attention: Bool = false) -> some View {
         let text = ImportResultText.lead(job?.phase, hasRejected: job?.hasRejected ?? false)
         return HStack(spacing: ImportLayout.leadGap) {
-            Image(systemName: systemImage)
+            Image(ryftSymbol: systemImage)
                 .font(.system(size: IconDisc.glyphSize + 4, weight: .light))
                 .foregroundStyle(attention ? Theme.warning : Theme.textPrimary)
                 .frame(width: ImportLayout.leadCircle, height: ImportLayout.leadCircle)
@@ -326,7 +326,7 @@ struct ImportResultView: View {
                     .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.down")
+                Image(ryftSymbol: "chevron.down")
                     .font(.system(size: GroupedListSpec.chevronSize, weight: .semibold))
                     .rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
                     .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))

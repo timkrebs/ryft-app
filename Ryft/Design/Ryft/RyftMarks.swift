@@ -12,7 +12,7 @@ struct RyftCheckmark: View {
             .overlay { Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth) }
             .overlay {
                 if isChecked {
-                    Image(systemName: "checkmark").ryftType(.button).dynamicTypeSize(.medium)
+                    Image(ryftSymbol: "checkmark").ryftType(.button).dynamicTypeSize(.medium)
                         .foregroundStyle(Theme.Ryft.paper)
                 }
             }

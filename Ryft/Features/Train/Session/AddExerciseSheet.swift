@@ -164,7 +164,7 @@ struct AddExerciseSheet: View {
         Button {
             showsCustom = true
         } label: {
-            Label("Custom exercise", systemImage: "plus")
+            Label("Custom exercise", image: .ryftPlus)
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: Theme.Metrics.listRowHeight, alignment: .leading)
@@ -192,7 +192,7 @@ struct AddExerciseSheet: View {
                 Text("You’re offline. Here are your saved exercises.",
                      comment: "Caption in the replace sheet without a connection.")
             } icon: {
-                Image(systemName: "wifi.slash")
+                Image(ryftSymbol: "wifi.slash")
             }
             .font(.ryft(.caption))
             .foregroundStyle(Theme.textSecondary)

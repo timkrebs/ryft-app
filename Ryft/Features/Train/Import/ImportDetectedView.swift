@@ -101,7 +101,7 @@ struct ImportDetectedView: View {
     /// D5: replaces the card; there is no Continue.
     private func unsupported(name: String) -> some View {
         VStack(alignment: .leading, spacing: ImportLayout.lineGap) {
-            Image(systemName: "questionmark.folder")
+            Image(ryftSymbol: "questionmark.folder")
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, ImportLayout.lineGap)

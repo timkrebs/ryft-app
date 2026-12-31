@@ -123,7 +123,7 @@ struct CheckinHistoryView: View {
                     HStack {
                         summary(checkin)
                         Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+                        Image(ryftSymbol: "chevron.right").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
                     }
                 }
                 .buttonStyle(.plain)

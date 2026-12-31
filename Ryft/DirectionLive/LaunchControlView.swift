@@ -19,7 +19,7 @@ struct LaunchControlView: View {
         let owner = AccountBinding(env)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Image(systemName: blocked ? "lock.shield" : "arrow.down.app")
+                Image(ryftSymbol: blocked ? "lock.shield" : "arrow.down.app")
                     .font(.largeTitle).accessibilityHidden(true)
                 Group {
                     if blocked { Text("Your account is on hold.") } else { Text("Update RYFT") }
@@ -119,7 +119,7 @@ struct LaunchControlNotice: View {
                 Link("A new version of RYFT is available.", destination: store).frame(minHeight: 44)
                 Spacer()
                 Button { controls.dismiss() } label: {
-                    Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(ryftSymbol: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Dismiss"))
             }

@@ -29,7 +29,7 @@ struct HealthIllustration: View {
         ZStack {
             Circle()
                 .strokeBorder(Theme.textPrimary.opacity(CircleButton.borderOpacity), lineWidth: Theme.Metrics.hairline)
-            Image(systemName: "heart")
+            Image(ryftSymbol: "heart")
                 .font(.system(size: HealthIllustrationSpec.heartSize * scale, weight: .ultraLight))
                 .foregroundStyle(Theme.textPrimary)
             PulseShape(progress: Self.progress(drawn: drawn, reduceMotion: reduceMotion))

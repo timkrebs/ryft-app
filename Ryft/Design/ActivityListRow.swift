@@ -182,7 +182,7 @@ struct ActivityListRow: View {
                 }
             }
             if accessory == .chevron {
-                Image(systemName: "chevron.right")
+                Image(ryftSymbol: "chevron.right")
                     .font(.system(size: ActivityListRowSpec.chevronSize, weight: .semibold))
                     .foregroundStyle(Theme.Ryft.muted)
                     .padding(.top, hangs ? ActivityListRowSpec.chevronTopInset : 0)
@@ -330,7 +330,7 @@ struct ActivityListRow: View {
                 }
             }
             if accessory == .chevron {
-                Image(systemName: "chevron.right")
+                Image(ryftSymbol: "chevron.right")
                     .font(.system(size: ActivityListRowSpec.chevronSize, weight: .semibold))
                     .foregroundStyle(Theme.textTertiary)
                     .padding(.top, hangs ? ActivityListRowSpec.chevronTopInset : 0)
@@ -513,7 +513,7 @@ private struct RowDisc: View {
 
     /// Ryft light: a square 1 pt `muted` edge, dashed for what is missing.
     private var ryftBody: some View {
-        Image(systemName: systemImage)
+        Image(ryftSymbol: systemImage)
             .font(.system(size: IconDisc.glyphSize, weight: .light))
             .foregroundStyle(ink)
             .frame(width: IconDisc.regularDiameter, height: IconDisc.regularDiameter)
@@ -526,7 +526,7 @@ private struct RowDisc: View {
     }
 
     private var existingBody: some View {
-        Image(systemName: systemImage)
+        Image(ryftSymbol: systemImage)
             .font(.system(size: IconDisc.glyphSize, weight: .light))
             .foregroundStyle(ink)
             .frame(width: IconDisc.regularDiameter, height: IconDisc.regularDiameter)

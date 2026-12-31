@@ -783,7 +783,7 @@ struct SleepNightListRow: View {
 
     @ViewBuilder private var nap: some View {
         if let nap = row.nap {
-            Label(nap, systemImage: "powersleep")
+            Label(nap, image: .ryftNap)
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)

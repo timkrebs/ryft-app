@@ -1,0 +1,963 @@
+{
+ "viewBox": "0 0 20 20",
+ "stroke_width": 1.65,
+ "stroke_linecap": "round",
+ "stroke_linejoin": "round",
+ "fill": "none",
+ "icons": {
+  "left": "<path d=\"M12.6 3.9L6.9 9Q6 10 6.9 11L12.6 16.1\"/>",
+  "right": "<path d=\"M7.4 3.9L13.1 9Q14 10 13.1 11L7.4 16.1\"/>",
+  "down": "<path d=\"M3.9 7.4L9 13Q10 14 11 13L16.1 7.4\"/>",
+  "up": "<path d=\"M10 17V3M4.6 8.3L10 3L15.4 8.3\"/>",
+  "x": "<path d=\"M4.4 4.4L15.6 15.6M4.4 15.6L15.6 4.4\"/>",
+  "plus": "<path d=\"M3.2 10H16.8M10 3.2V16.8\"/>",
+  "check": "<path d=\"M2.8 10.1L7.1 14.5Q7.8 15.1 8.4 14.4L17.3 4.9\"/>",
+  "more": "<circle cx=\"4\" cy=\"10\" r=\"0.8\"/><circle cx=\"10\" cy=\"10\" r=\"0.8\"/><circle cx=\"16\" cy=\"10\" r=\"0.8\"/><circle cx=\"4\" cy=\"10\" r=\"0.8\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"10\" cy=\"10\" r=\"0.8\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"16\" cy=\"10\" r=\"0.8\" fill=\"currentColor\" stroke=\"none\"/>",
+  "dot": "<circle cx=\"10\" cy=\"10\" r=\"2.4\"/><circle cx=\"10\" cy=\"10\" r=\"2.4\" fill=\"currentColor\" stroke=\"none\"/>",
+  "dumbbell": "<path d=\"M2.2 12.5L5.1 17.5M3.2 9.5L8.2 18.1M6.1 13.1L13.9 6.9M11.8 1.9L16.8 10.5M14.9 2.5L17.8 7.5\"/>",
+  "bowl": "<path d=\"M2 9.3H18C17.3 14.6 14.8 16.4 10 16.4C5.4 16.4 2.7 14.3 2 9.3ZM6.8 17.2H13.2M5 6.5Q6 4.5 9.1 4.9M10 9C10.8 5 13.5 2.9 17 2.5Q17.1 4.8 15.5 6.4\"/>",
+  "fork": "<path d=\"M2.5 2.4V6.8Q2.5 9.5 5.7 9.5Q8.9 9.5 8.9 6.8V2.4M5.7 2.4V17.7M16.4 17.7V2.3C13.7 3.7 12.2 7.2 12 11H16.4\"/>",
+  "scan": "<path d=\"M2 7V5Q2 2.5 4.5 2.5H7M13 2.5H18L16.3 6.5M18 13V15Q18 17.5 15.5 17.5H13M7 17.5H4.5Q2 17.5 2 15V13M4.9 10H15.1\"/>",
+  "drop": "<path d=\"M11 1.8C10.8 5.3 16.6 8.3 16.6 12C16.6 15.7 13.7 18.1 10 18.1C6.4 18.1 3.4 15.5 3.4 12C3.4 8.3 8 4 11 1.8ZM6.7 12.4Q6.8 14.3 8.8 14.8\"/>",
+  "note": "<path d=\"M13.5 2.7H5.4Q3 2.7 3 5.1V15Q3 17.4 5.4 17.4H11.4L17 11.8V6.3M11.4 17.4V14Q11.4 11.8 13.6 11.8H17M6.7 6.7H12M6.7 9.8H8.5\"/>",
+  "sparkle": "<path d=\"M8 3.4C8.6 8.1 9.9 9.5 14.8 10.5C10.4 11.3 8.8 12.6 8 17.7C7 12.7 5.9 11.4 1.6 10.5C6 9.6 7.2 8.3 8 3.4ZM15.8 1.8V6.4M13.5 4.1H18.1\"/>",
+  "moon": "<path d=\"M16.7 12.5C10.6 14.2 5.8 8.4 8.7 2.4C4.8 2.9 2.1 6 2.1 10C2.1 14.4 5.8 17.9 10 17.9Q15.1 17.9 16.7 12.5ZM14.8 3.2V7.9M12.5 5.6H17.2\"/>",
+  "pulse": "<path d=\"M1.5 10.5H5L8.1 3L11.3 17L14.2 8.5L15.3 10.5H18.5\"/>",
+  "wind": "<path d=\"M2 7H10.7C14 7 14 2 10.9 2Q9 2 8.6 3.6M1.5 10.2H15C19.2 10.2 19.2 4.5 16.1 4.5M4.3 13.5H11.2C14.3 13.5 14.2 18 11.2 18Q9.6 18 9 16.8\"/>",
+  "gauge": "<path d=\"M4.2 16.1A8 8 0 1 1 17.4 13M10 12.5L15 5.5M5 10L6.3 10.4M8.2 5.9L8.6 7.2\"/><circle cx=\"10\" cy=\"12.5\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "clock": "<path d=\"M17.9 9A7.9 7.9 0 1 1 13.6 2.9M10 5.7V10L13.1 12M15.5 6.5L17 4\"/>",
+  "heart": "<path d=\"M10 17.1C7.2 15.4 2 11.8 2 7.4C2 3.2 7.1 1.2 10 5.5C12.8 1.3 18 3.2 18 7.4C18 10.6 15.4 13.4 10 17.1ZM2.9 10.6H7L8.8 8L10.6 12.1L12 10.4H14.1\"/>",
+  "run": "<path d=\"M4.2 8.6L7.2 5.8L11 7.2L13.3 10L17.7 9M11 7.2L8.4 11.7L13.2 13.5L12 17.6M8.4 11.7L5.9 14.8L1.7 13.3\"/><circle cx=\"13.5\" cy=\"3.8\" r=\"1.51\" fill=\"currentColor\" stroke=\"none\"/>",
+  "walk": "<path d=\"M3.2 11.2L6.2 7.1L10 6.2L13.4 9.9H16.6M10 6.2L8.9 11.2L12.5 13.6L13.3 18M8.9 11.2L7.1 14.8L4.1 17.5\"/><circle cx=\"11.1\" cy=\"2.8\" r=\"1.46\" fill=\"currentColor\" stroke=\"none\"/>",
+  "bike": "<circle cx=\"4.9\" cy=\"13.9\" r=\"3.2\"/><circle cx=\"15.2\" cy=\"13.9\" r=\"3.2\"/><path d=\"M9.8 15.1L10.5 10.8L7.2 8L10.1 4.9L13.1 8H16.9M4.9 13.9L7.2 8\"/><circle cx=\"13.7\" cy=\"3\" r=\"1.45\" fill=\"currentColor\" stroke=\"none\"/>",
+  "bell": "<path d=\"M4.4 8C4.4 4.6 6.5 2.2 10 2.2C13.5 2.2 15.6 4.6 15.6 8V10.5L17.4 14.1H2.6L4.4 10.5V8ZM8 17Q10 19 12 17M11.9 5.9L12.6 7.4\"/>",
+  "shield": "<path d=\"M10 1.9L17 4.2V9C17 12.6 14.4 15.8 10 18.2C5.7 15.8 3 12.6 3 9V4.2L10 1.9ZM6.9 9.6L9.2 11.8L13.5 6.9\"/>",
+  "lock": "<path d=\"M5.8 8.4V6A4.2 4.2 0 0 1 14.2 6V8.4M10 12V14.1\"/><rect x=\"3.4\" y=\"8.4\" width=\"13.2\" height=\"9.4\" rx=\"2.4\"/>",
+  "user": "<circle cx=\"10\" cy=\"5.6\" r=\"3.7\"/><path d=\"M3.2 17.5V16.1C3.2 13.3 6 11.9 10 11.9S16.8 13.3 16.8 16.1L15.6 17.5H3.2\"/>",
+  "watch": "<rect x=\"3.9\" y=\"4.4\" width=\"12.2\" height=\"11.2\" rx=\"3.2\"/><path d=\"M6.1 4.5L7 1.7H13L13.9 4.5M6.1 15.5L7 18.3H13L13.9 15.5M7.2 11.4L9 8.6L10.7 11L12.6 8.2\"/>",
+  "phone": "<rect x=\"4.8\" y=\"1.6\" width=\"10.4\" height=\"16.8\" rx=\"2.7\"/><path d=\"M8.4 4H11.6M8.6 15.6H11.4\"/>",
+  "link": "<path d=\"M8.3 5.9L10.8 3.4A4.1 4.1 0 0 1 16.6 9.2L14 11.8M5.9 8.2L3.4 10.8A4.1 4.1 0 0 0 9.2 16.6L11.8 14.1M7.2 12.8L12.8 7.2\"/>",
+  "target": "<path d=\"M17.3 9.6A7.5 7.5 0 1 1 10.4 2.7M13.3 10.4A3.7 3.7 0 1 1 9.6 6.7M9.6 10.4L17.5 2.5M14.2 2.5H17.5V5.8\"/>",
+  "mountain": "<path d=\"M1.4 16.4L8.8 3.1L16.4 16.4H1.4ZM11.9 8.4L14.2 5.8L18.5 13.5M5.8 8.8L8.3 10.2L10.8 8.5\"/>",
+  "flame": "<path d=\"M10.7 1.6C10.9 5.5 4 7.8 4 12C4 15.5 6.4 18 10 18C14.3 18 16.4 15.1 16.1 11.5Q16 9 14.5 7L13 9.5Q13.9 4.5 10.7 1.6ZM10.1 11.6Q7.2 14 8.4 15.4\"/>",
+  "leaf": "<path d=\"M4.5 15.1C.7 7.5 7.2 4.6 17.1 2.1C17.5 11 15.3 16.7 7.8 16M2.1 18L12.9 7.3M8.5 11.7V9.2\"/>",
+  "grain": "<path d=\"M2.8 17.3L14.1 6M6.5 13.6Q.9 13.9 2 8.6Q6.6 8.3 6.5 13.6ZM10.2 9.9Q4.6 10.2 5.8 5Q10.4 4.5 10.2 9.9ZM11.4 7.9Q10.8 1.9 17.5 2.4Q18 8.4 11.4 7.9ZM6.5 13.6Q6.2 19 11.6 17.7Q11.8 13.3 6.5 13.6ZM10.2 9.9Q10 15.2 15.2 14.1Q15.5 9.8 10.2 9.9Z\"/>",
+  "fruit": "<path d=\"M10 7.4C4.7 4.2 1.4 8 3.9 14.2Q5.9 19.5 10 17.2Q14.1 19.5 16.1 14.2C18.6 8 15.3 4.2 10 7.4ZM10 7.4L8 3.2M10.5 5Q11.7 1.3 15.4 1.8Q14.8 5.5 10.5 5ZM6.2 10.7L6.4 12.1\"/>",
+  "fish": "<path d=\"M5.7 10C9.9 3.3 15.3 5 18.2 10C15.3 15 9.9 16.7 5.7 10ZM5.7 10L1.8 6.9V13.1L5.7 10ZM10.1 6.1L9 3.8L13.5 5.3\"/><circle cx=\"13.9\" cy=\"9.3\" r=\"0.86\" fill=\"currentColor\" stroke=\"none\"/>",
+  "book": "<path d=\"M10 5C8 3.5 4.9 3.2 1.9 3.5V15Q6.6 14.3 10 16.9Q13.4 14.3 18.1 15V3.5C15.1 3.2 12 3.5 10 5V16.9M5 7.3L7 7.8\"/>",
+  "sliders": "<path d=\"M2 5H5M10 5H18M2 10H11M16 10H18M2 15H4M9 15H18\"/><circle cx=\"7.4\" cy=\"5\" r=\"1.9\"/><circle cx=\"13.6\" cy=\"10\" r=\"1.9\"/><circle cx=\"6.4\" cy=\"15\" r=\"1.9\"/>",
+  "globe": "<circle cx=\"10\" cy=\"10\" r=\"8\"/><path d=\"M2.3 10H17.7M9.8 2C4.8 7 5.2 13.8 10.2 18M10.2 2C15.2 7 14.8 13.8 9.8 18\"/>",
+  "star": "<path d=\"M10 1.9L12.7 7L18.3 7.6L14.2 11.6L15.3 17.4L10 14.7L4.7 17.4L5.8 11.6L1.7 7.6L7.3 7ZM10 7.3L8.7 9.5\"/>",
+  "chat": "<path d=\"M3.3 17.6L4.3 13.9C.3 10.1 1.9 2.7 9.9 2.7C15.5 2.7 18 5.7 18 9.4C18 14.1 13.4 17.1 7.9 15.6L3.3 17.6ZM6.2 9.7L7.3 7.9M9.4 10.3L10.6 8.5M12.7 10.9L13.8 9.1\"/>",
+  "doc": "<path d=\"M13.5 2H6Q3.5 2 3.5 4.5V15.5Q3.5 18 6 18H14Q16.5 18 16.5 15.5V7L11.5 2V7H16.5M6.7 10H13.3M6.7 13.5H10.6\"/>",
+  "chart": "<path d=\"M2.1 16.9H17.9M4.6 13.5V10.9M9.9 13.5V7.5M15.2 13.5V3.3L12.8 4.7\"/>",
+  "bed": "<path d=\"M2 16V4.5M2 12.5H18V16M10.2 12.5V6.8H15Q18 6.8 18 10V12.5\"/><circle cx=\"6.3\" cy=\"8.2\" r=\"1.9\"/>",
+  "sun": "<circle cx=\"10\" cy=\"10\" r=\"4.3\"/><path d=\"M10 1.4V3.2M10 16.8V18.6M1.4 10H3.2M16.8 10H18.6M4 4L5.3 5.3M14.7 14.7L16 16M16 4L14.7 5.3M4 16L5.3 14.7\"/>",
+  "calendar": "<rect x=\"2.2\" y=\"4.1\" width=\"15.6\" height=\"13.7\" rx=\"2.5\"/><path d=\"M6.1 2V6M13.9 2V6M2.4 8.3H17.6M6.7 13L8.5 14.6L12.9 10.9\"/>",
+  "search": "<circle cx=\"8.7\" cy=\"8.7\" r=\"6.4\"/><path d=\"M13.4 13.4L17.9 17.9M5.7 8.2Q6 6.3 7.9 5.7\"/>",
+  "info": "<circle cx=\"10\" cy=\"10\" r=\"8\"/><path d=\"M8.8 9.3H10.3V14.1\"/><circle cx=\"10\" cy=\"6.1\" r=\"1.04\" fill=\"currentColor\" stroke=\"none\"/>",
+  "camera": "<path d=\"M1.8 8Q1.8 5.5 4.4 5.5H5.8L7.4 3H12.6L14.2 5.5H15.6Q18.2 5.5 18.2 8V14Q18.2 16.6 15.6 16.6H4.4Q1.8 16.6 1.8 14Z\"/><circle cx=\"10\" cy=\"10.6\" r=\"3.2\"/>",
+  "bolt": "<path d=\"M11.9 1.6L3.8 11H9.4L8 18.4L16.3 8.5H10.6L11.9 1.6Z\"/>",
+  "download": "<path d=\"M10 1.9V12.3M6.1 8.7L10 12.6L13.9 8.7M2.7 12.7V14.7Q2.7 17.5 5.6 17.5H14.4Q17.3 17.5 17.3 14.7V12.7\"/>",
+  "logout": "<path d=\"M9.1 2.5H5.7Q3 2.5 3 5.1V14.9Q3 17.5 5.7 17.5H9.1M8.5 10H18M14 6L18 10L14 14\"/>",
+  "sort": "<path d=\"M5.7 16.7V3.3M2 7L5.7 3.3L9.1 6.7M14.3 3.3V16.7M10.9 13.3L14.3 16.7L18 13\"/>",
+  "home": "<path d=\"M2.6 8.6L8.8 2.9Q10 1.9 11.2 2.9L17.4 8.6V15.3Q17.4 17.4 15 17.4H5Q2.6 17.4 2.6 15.3ZM5.6 13.8L9 8.6L12.4 13.8M11.2 12L13 9.7L14.4 12.1\"/>",
+  "zzz": "<path d=\"M2.4 9H9.4L2.4 17H9.4M10.5 3.1H16.8L11 9.5H17.6\"/>",
+  "thermo": "<path d=\"M7.1 10.6V4.7A2.9 2.9 0 0 1 12.9 4.7V10.6A4.4 4.4 0 1 1 7.1 10.6ZM10 8.5V14M15.8 5H17.2M15.8 8.4H16.4\"/><circle cx=\"10\" cy=\"14\" r=\"0.7\" fill=\"currentColor\" stroke=\"none\"/>",
+  "share": "<path d=\"M6 6L10 2L14 6M10 2V12.4M5.8 8.6H3V15.4Q3 17.9 5.4 17.9H14.6Q17 17.9 17 15.4V8.6H14.2\"/>",
+  "scale": "<rect x=\"2.1\" y=\"2.4\" width=\"15.8\" height=\"15.2\" rx=\"3.5\"/><path d=\"M5.6 7.6Q10 3.7 14.4 7.6M10 10.2L12.1 7M5.8 13.9H7M13 13.9H14.2\"/>",
+  "rise": "<path d=\"M3.9 12.6L9 7Q10 6 11 7L16.1 12.6\"/>",
+  "expand": "<path d=\"M5.5 7.3L10 3L14.5 7.3M5.5 12.7L10 17L14.5 12.7\"/>",
+  "minus": "<path d=\"M3.2 10H16.8\"/>",
+  "go": "<path d=\"M2.6 10H17.4L11.8 4.5M17.4 10L11.8 15.5\"/>",
+  "external": "<path d=\"M4.6 15.4L15.5 4.5M5.6 4.5H15.5V14.4\"/>",
+  "descend": "<path d=\"M10 3V17M4.6 11.7L10 17L15.4 11.7\"/>",
+  "undo": "<path d=\"M6.5 3.9L2.3 8L6.5 12.1M2.3 8H12Q17.4 8 17.4 13Q17.4 15.2 16.3 16.6\"/>",
+  "retry": "<path d=\"M16.8 7.6A7.4 7.4 0 1 0 17 12.8M17 3.1V7.9H12.2\"/>",
+  "sync": "<path d=\"M2.8 8.5A7.5 7.5 0 0 1 16.7 6.4L17.6 3.5M16.7 6.4L13.1 6.5M17.2 11.5A7.5 7.5 0 0 1 3.3 13.6L2.4 16.5M3.3 13.6L6.9 13.5\"/>",
+  "merge": "<path d=\"M4 17.5V15Q4 13.3 7 11.6Q10 10 10 7V2.3M16 17.5V15Q16 13.3 13.2 11.6M6.1 6.1L10 2.3L13.9 6.1\"/>",
+  "send": "<path d=\"M2.1 8.2L17.6 2.3L12.1 17.9L8.6 11.5L2.1 8.2ZM8.6 11.5L13 7\"/>",
+  "sendUp": "<circle cx=\"10\" cy=\"10\" r=\"8\"/><path d=\"M10 14V6L6.7 9.2M10 6L13.3 9.2\"/>",
+  "doneCircle": "<path d=\"M17.7 9A7.8 7.8 0 1 1 12 2.5M6.6 9.3L9.7 12.3L17.6 3.2\"/>",
+  "selected": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M10 2.1A7.9 7.9 0 1 1 9.99 2.1ZM4.8 10.1L8.9 14.1L15.4 7.3L14 5.9L8.9 11.3L6.2 8.8Z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "verified": "<path d=\"M10 1.4L13.2 3.2L16.1 3.9L16.8 7L18.6 10L16.8 13L16.1 16.1L13 16.8L10 18.6L7 16.8L3.9 16.1L3.2 13L1.4 10L3.2 7L3.9 3.9L7 3.2ZM6.5 10L9 12.4L13.6 7.6\"/>",
+  "checkbox": "<rect x=\"2.3\" y=\"2.3\" width=\"15.4\" height=\"15.4\" rx=\"3.8\"/><path d=\"M5.6 9.9L8.6 13L14.4 6.9\"/>",
+  "emptyBox": "<rect x=\"2.3\" y=\"2.3\" width=\"15.4\" height=\"15.4\" rx=\"3.8\"/>",
+  "circle": "<circle cx=\"10\" cy=\"10\" r=\"7.8\"/>",
+  "record": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><circle cx=\"10\" cy=\"10\" r=\"3.25\" fill=\"currentColor\" stroke=\"none\"/>",
+  "half": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M10 2.1A7.9 7.9 0 0 0 10 17.9Z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "pending": "<path d=\"M8 2.3A8 8 0 0 1 12 2.3M15.5 4.2Q17 5.6 17.6 7.5M17.6 12.5Q17 14.5 15.5 15.8M12 17.7Q10 18.3 8 17.7M4.5 15.8Q3 14.5 2.4 12.5M2.4 7.5Q3 5.6 4.5 4.2\"/>",
+  "remove": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M6.2 10H13.8\"/>",
+  "add": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M6.2 10H13.8M10 6.2V13.8\"/>",
+  "clear": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M7.4 7.4L12.6 12.6M7.4 12.6L12.6 7.4\"/>",
+  "options": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><circle cx=\"6.1\" cy=\"10\" r=\"1.07\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"10\" cy=\"10\" r=\"1.07\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"13.9\" cy=\"10\" r=\"1.07\" fill=\"currentColor\" stroke=\"none\"/>",
+  "backspace": "<path d=\"M1.5 10L6.4 3.8H15.9Q18.3 3.8 18.3 6V14Q18.3 16.2 15.9 16.2H6.4ZM8.7 7.4L14 12.6M8.7 12.6L14 7.4\"/>",
+  "edit": "<path d=\"M2.2 17.8L3.7 12.6L13.7 2.6Q14.9 1.4 16.1 2.6L17.4 3.9Q18.6 5.1 17.4 6.3L7.4 16.3ZM11.9 4.4L15.6 8.1\"/>",
+  "write": "<path d=\"M9.8 3H5.4Q2.7 3 2.7 5.5V14.8Q2.7 17.3 5.2 17.3H14.6Q17.1 17.3 17.1 14.8V10.6M7.1 12.9L8 9.5L15.7 1.8L18.2 4.3L10.5 12Z\"/>",
+  "trash": "<path d=\"M2.6 5.3H17.4M7.1 5.3L8 2.4H12L12.9 5.3M4.2 5.3L5.1 15.6Q5.3 17.8 7.5 17.8H12.5Q14.7 17.8 14.9 15.6L15.8 5.3M8.4 9L8.7 14M11.6 9L11.3 14\"/>",
+  "copy": "<rect x=\"6.8\" y=\"6.8\" width=\"11\" height=\"11\" rx=\"2.3\"/><path d=\"M3.7 13.1Q2 12.7 2 10.4V5Q2 2 5 2H10.4Q12.7 2 13.1 3.7\"/>",
+  "play": "<path d=\"M5.3 2.9L17.2 10L5.3 17.1Z\"/><path d=\"M5.3 2.9L17.2 10L5.3 17.1Z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "pause": "<path d=\"M6.6 3.9V16.1M13.4 3.9V16.1\"/><rect x=\"6\" y=\"3.7\" width=\"1.2\" height=\"12.6\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"12.8\" y=\"3.7\" width=\"1.2\" height=\"12.6\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "pauseCircle": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M7.8 6.8V13.2M12.2 6.8V13.2\"/>",
+  "stop": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><rect x=\"7.7\" y=\"7.7\" width=\"4.6\" height=\"4.6\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "skip": "<path d=\"M3 4L12.7 10L3 16ZM16.3 3.7V16.3\"/><path d=\"M3 4L12.7 10L3 16Z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "list": "<path d=\"M7.6 5H17.9M7.6 10H15.3M7.6 15H12.7\"/><circle cx=\"3\" cy=\"5\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"3\" cy=\"10\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"3\" cy=\"15\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "checklist": "<path d=\"M8.9 5.5H17.8M8.9 10.4H14.8M8.9 15.3H16.7M1.7 5.1L3.3 6.7L6.1 3.4M1.7 10L3.3 11.6L6.1 8.4\"/><circle cx=\"3.9\" cy=\"15.4\" r=\"1.3\"/>",
+  "clipboard": "<rect x=\"6.9\" y=\"1.7\" width=\"6.2\" height=\"4\" rx=\"1.2\"/><path d=\"M6.6 3.5H5Q3.1 3.5 3.1 6V15.8Q3.1 18 5.4 18H14.6Q16.9 18 16.9 15.8V6Q16.9 3.5 14.6 3.5H13.3M6.9 9.7H13.1M6.9 13.6H10.7\"/>",
+  "grid": "<rect x=\"2.5\" y=\"2.5\" width=\"5.5\" height=\"5.5\" rx=\"1.3\"/><rect x=\"12\" y=\"2.5\" width=\"5.5\" height=\"5.5\" rx=\"1.3\"/><rect x=\"2.5\" y=\"12\" width=\"5.5\" height=\"5.5\" rx=\"1.3\"/><rect x=\"12\" y=\"12\" width=\"5.5\" height=\"5.5\" rx=\"1.3\"/>",
+  "hash": "<path d=\"M8.4 2.5L5.5 17.5M14.4 2.5L11.5 17.5M3.7 7.3H17.5M2.5 12.7H16.3\"/>",
+  "alarm": "<circle cx=\"10\" cy=\"10.8\" r=\"6.4\"/><path d=\"M2 5L5.1 2M14.9 2L18 5M10 7.6V11L12.5 12.5M5 15.5L3.8 17.5M15 15.5L16.2 17.5\"/>",
+  "timer": "<path d=\"M16.8 10.9A6.8 6.8 0 1 1 13 5M8 1.6H12M10 1.6V4M10 11L16.4 4.7\"/><circle cx=\"10\" cy=\"11\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "history": "<path d=\"M2 4.3V8.7H6.5M2.4 8.6A7.6 7.6 0 1 1 4.1 14.8M10 6V10L13 12\"/>",
+  "deadline": "<path d=\"M12.6 17A7.5 7.5 0 1 1 17.4 8M9.8 6V10L6.9 12M16.5 11V14.1\"/><circle cx=\"16.5\" cy=\"17.3\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "sand": "<path d=\"M4.6 2.3H15.4C15 7 13 8.2 10 10C7 8.2 5 7 4.6 2.3ZM4.6 17.7C5 13 7 11.8 10 10C13 11.8 15 13 15.4 17.7ZM7.9 6.6H12.1M9.8 14.6H10.2\"/>",
+  "nap": "<path d=\"M5.2 4.4A7.4 7.4 0 1 0 14.8 4.4M10 1.8V10.1\"/>",
+  "night": "<path d=\"M15.9 13.9C9.4 15 4.6 9.6 6.6 3.2A7.8 7.8 0 1 0 15.9 13.9ZM11.3 3.1H17.2L11.3 9.1H17.2\"/>",
+  "battery": "<rect x=\"1.6\" y=\"5.3\" width=\"14.4\" height=\"9.4\" rx=\"2.5\"/><path d=\"M18.5 8.5V11.5M5 8.3V11.7\"/>",
+  "alertBell": "<path d=\"M10 3.1C5.4 3.1 4.9 6 4.4 10Q4.1 12 2.7 14.4H17.3Q15.9 12.3 15.6 10M8 17Q10 19.2 12 17\"/><circle cx=\"15.5\" cy=\"4.6\" r=\"2.8\" fill=\"currentColor\" stroke=\"none\"/>",
+  "mute": "<path d=\"M8 3.3Q14 1.8 15.3 8L15.6 10.6M5.1 6.8Q4.9 11.3 2.5 14.3H12.4M8.2 17Q10 18.9 11.8 17M2.3 2.3L17.7 17.7\"/>",
+  "code": "<path d=\"M2.2 4V16M5.4 4V13.3M9 4V16M11.5 4V13.3M14.7 4V13.3M17.8 4V16\"/>",
+  "readCode": "<path d=\"M2 7V3.1H6.3M13.7 3.1H18V7M18 13V16.9H13.7M6.3 16.9H2V13M5.4 7.2V12.8M8.5 7.2V12.8M11 7.2V11M14.6 7.2V12.8\"/>",
+  "mail": "<rect x=\"2\" y=\"4\" width=\"16\" height=\"12\" rx=\"2.8\"/><path d=\"M2.9 5L8.7 10.3Q10 11.4 11.3 10.3L17.1 5\"/>",
+  "visible": "<path d=\"M1.5 10C5.7 2 14.3 2 18.5 10C14.3 18 5.7 18 1.5 10Z\"/><circle cx=\"10\" cy=\"10\" r=\"2.7\"/>",
+  "hidden": "<path d=\"M7.3 4.6Q14 2.5 18.5 10L16 13M12.7 15.4Q6.3 17.6 1.5 10L4.7 6.1M2.5 2.2L17.5 17.8\"/>",
+  "notice": "<path d=\"M10 3V11\"/><circle cx=\"10\" cy=\"15.9\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\"/>",
+  "error": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M10 5.8V10.7\"/><circle cx=\"10\" cy=\"14\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "warning": "<path d=\"M8.4 3.6Q10 .7 11.6 3.6L18.1 15Q19.2 17.5 16.4 17.5H3.6Q.8 17.5 1.9 15ZM10 7.3V10.8\"/><circle cx=\"10\" cy=\"14\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "syncAlert": "<path d=\"M2.2 3.6V8H6.3M2.5 7.7Q5.9 -1 15.1 3.9M17.8 16.4V12H13.7M17.5 12.3Q14.1 21 4.9 16.1M10 6V10\"/><circle cx=\"10\" cy=\"13.4\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "help": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><path d=\"M7.1 7.4C7.2 4 13 4.1 13 7.3C13 9.4 10 9.5 10 11.3\"/><circle cx=\"10\" cy=\"14.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "folder": "<path d=\"M16.7 6H9.8L7.5 3.2H3.8Q2 3.2 2 5V15Q2 17 4 17H16Q18 17 18 15V9M8.4 9.8C8.5 7.6 12 7.8 12 9.6C12 10.9 10 10.8 10 12\"/><circle cx=\"10\" cy=\"14.5\" r=\"0.85\" fill=\"currentColor\" stroke=\"none\"/>",
+  "scheduled": "<path d=\"M8 17.6H5.4Q3 17.6 3 15.2V4.7Q3 2.3 5.4 2.3H12L16 6.3M6.5 6.4H9M6.5 10H8\"/><circle cx=\"14\" cy=\"13.8\" r=\"4.2\"/><path d=\"M14 12V13.9L15.5 14.6\"/>",
+  "draft": "<path d=\"M15.9 9V6.2L12 2.3H5.5Q3 2.3 3 4.8V15Q3 17.7 5.5 17.7H9.1M6.6 6.4H9.2M6.6 9.8H11\"/><circle cx=\"10.7\" cy=\"14.6\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"14.2\" cy=\"14.6\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"17.7\" cy=\"14.6\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "inbox": "<path d=\"M1.9 11L5 4H15L18.1 11V14Q18.1 16.6 15.4 16.6H4.6Q1.9 16.6 1.9 14ZM2 11H6.3L7.7 13H12.3L13.7 11H18\"/>",
+  "cloudUp": "<path d=\"M5.2 14.8C.7 14.7 .6 8.5 4.5 7.6C5.5 1.3 14.3 1.5 15.1 7.4C19.2 8.1 19.4 14.8 14.7 14.8M10 17.9V9.5M7 12.4L10 9.5L13 12.4\"/>",
+  "local": "<path d=\"M8 3.8C11.3 2.1 14.5 4.5 15.1 7.5Q20 9 17.4 14M4.5 7.6C.6 8.6 .8 15.7 5.6 15.7H12.5M2 2L18 18\"/>",
+  "offline": "<path d=\"M2.2 2.2L17.8 17.8M8.6 4.6Q14.1 3.9 18.3 7.6M1.7 7.6L4.3 5.9M4.9 10.6L7.5 9.7M13 9.2L15.1 10.6\"/><circle cx=\"10\" cy=\"15.4\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/>",
+  "wifi": "<path d=\"M1.6 7Q7 2.3 14 4.9M4.1 10.7Q8.2 7.5 12.7 9.3M17 7V12.3\"/><circle cx=\"9.6\" cy=\"15.1\" r=\"1.65\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"17\" cy=\"15.6\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "waves": "<path d=\"M5.9 7.7Q7.6 10 5.9 12.3M9.6 5.1Q13.4 10 9.6 14.9M13.5 2.6Q19.6 10 13.5 17.4\"/><circle cx=\"2.5\" cy=\"10\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\"/>",
+  "desktop": "<rect x=\"1.9\" y=\"3.1\" width=\"16.2\" height=\"10.3\" rx=\"2.5\"/><path d=\"M10 13.4V17M6.4 17H13.6M12.7 6.2H14.6\"/>",
+  "server": "<rect x=\"2.1\" y=\"2.8\" width=\"15.8\" height=\"5.8\" rx=\"1.9\"/><rect x=\"2.1\" y=\"11.4\" width=\"15.8\" height=\"5.8\" rx=\"1.9\"/><path d=\"M5.4 5.7H7.4M5.4 14.3H7.4\"/><circle cx=\"14.6\" cy=\"5.7\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"14.6\" cy=\"14.3\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\"/>",
+  "pass": "<path d=\"M8.3 12.3L3 17.6M4.9 15.7L3 13.8M7.3 13.3L5.4 11.4\"/><circle cx=\"12.6\" cy=\"7.1\" r=\"5.3\"/><circle cx=\"14\" cy=\"5.9\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "connect": "<path d=\"M12.8 9.2L15.2 6.8C18.2 3.9 14.1 .2 11.5 2.8L8.3 6M6.9 10.1L3.2 13.8C.5 16.7 4.4 20.1 7.2 17.3L10.3 14.2M7.3 12.7L11.9 8.1M15.9 12.1V17.7M13.1 14.9H18.6\"/>",
+  "privacy": "<path d=\"M5 10.1V5.7A1.5 1.5 0 0 1 8 5.7V9V3.4A1.5 1.5 0 0 1 11 3.4V9V4.2A1.5 1.5 0 0 1 14 4.2V9V6A1.5 1.5 0 0 1 17 6V12Q16.6 18 10.8 18Q6.9 18 4.7 14.9L2.1 10.6Q1.4 8.1 3.5 8.7L6.9 11.9\"/>",
+  "account": "<circle cx=\"10\" cy=\"10\" r=\"7.9\"/><circle cx=\"10\" cy=\"8.2\" r=\"2.45\"/><path d=\"M4.8 15.6C6 11.5 14 11.5 15.2 15.6\"/>",
+  "approval": "<path d=\"M8.9 17.6A7.7 7.7 0 1 1 17.3 8\"/><circle cx=\"9.8\" cy=\"8\" r=\"2.5\"/><path d=\"M4.6 15.4Q5.5 12.5 9 12.5M11.6 15L13.9 17.3L18.2 12.1\"/>",
+  "accountAlert": "<path d=\"M11 17.6A7.7 7.7 0 1 1 17.4 8\"/><circle cx=\"9.8\" cy=\"8\" r=\"2.5\"/><path d=\"M4.6 15.4Q6.2 11.3 12 12.7M16.4 10.8V14\"/><circle cx=\"16.4\" cy=\"17.3\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "brain": "<path d=\"M10 5A3 3 0 0 0 4 5Q.5 7 2.8 10Q.4 14.5 5.2 15.1C5.7 19.3 10 18.4 10 15ZM10 5A3 3 0 0 1 16 5Q19.5 7 17.2 10Q19.6 14.5 14.8 15.1C14.3 19.3 10 18.4 10 15M4 5L6 7M14 9L17.2 10M5.2 15.1L6.6 12.4\"/>",
+  "health": "<rect x=\"2.1\" y=\"2.1\" width=\"15.8\" height=\"15.8\" rx=\"3.8\"/><path d=\"M10 13.7C.9 7 7.9 4.2 10 7.3C12.1 4.2 19.1 7 10 13.7Z\"/>",
+  "report": "<path d=\"M5.7 3.9Q3 3.9 3 6.5V15.5Q3 18 5.5 18H14.5Q17 18 17 15.5V6.5Q17 3.9 14.3 3.9\"/><rect x=\"7\" y=\"1.8\" width=\"6\" height=\"3.4\" rx=\"1.4\"/><path d=\"M6.5 11.6H8.1L9.6 8.5L11.3 14.1L12.5 11.5H13.8\"/>",
+  "noHeart": "<path d=\"M8 3.7L10 5.3C14 1 19.7 4.9 17.4 10.2L16.3 12.1M2.6 6.5C.7 10 6.6 15.4 10 17.4L12.8 15.4M2 2L18 18\"/>",
+  "energy": "<path d=\"M7.8 4C3.5 .8 -3.2 8.4 10 17.5C13.5 15.2 20.7 8.8 16.8 4.7Q15.5 3.2 13.8 3.5M11.5 2.4L7.7 8.6H12L9.9 13.1\"/>",
+  "medical": "<path d=\"M4.6 2.6H2.7V7A4.4 4.4 0 0 0 11.5 7V2.6H9.6M7.1 11.5V13.3A4.5 4.5 0 0 0 16.1 13.3V11.1\"/><circle cx=\"16.1\" cy=\"8.7\" r=\"2.2\"/>",
+  "location": "<path d=\"M2.3 9.2L17.8 2.3L10.9 17.8L9.2 10.8Z\"/>",
+  "map": "<path d=\"M1.9 5L7.4 2.8L12.6 5.1L18.1 2.8V15L12.6 17.2L7.4 14.9L1.9 17.2ZM7.4 2.8V14.9M12.6 5.1V17.2\"/>",
+  "flag": "<path d=\"M3.3 18.1V3Q6.6 .8 10.7 3Q13.7 4.8 17.1 3L15.6 10.3Q13.5 12 10.1 10.3Q6.8 8.6 3.3 10.4\"/>",
+  "trophy": "<path d=\"M5.2 2.4H14.8Q15.2 12.6 10 12.6Q4.8 12.6 5.2 2.4ZM5 4.8H1.9Q2 10.9 6.7 10.4M15 4.8H18.1Q18 10.9 13.3 10.4M10 12.6V17.6M6.4 17.6H13.6\"/>",
+  "settings": "<path d=\"M10 1.6L12 3.6L15 3.5L15.8 6.5L18.4 8.2L17 11L17.2 14L14.2 15L12.6 17.8L10 16.9L7.4 17.8L5.8 15L2.8 14L3 11L1.6 8.2L4.2 6.5L5 3.5L8 3.6Z\"/><circle cx=\"10\" cy=\"10\" r=\"3.3\"/>",
+  "plates": "<circle cx=\"10\" cy=\"10\" r=\"7.8\"/><circle cx=\"10\" cy=\"10\" r=\"2.4\"/><path d=\"M8 5.1Q10 4.3 12 5.1M8 14.9Q10 15.7 12 14.9M5 10H5.1M15 10H14.9\"/>",
+  "stand": "<path d=\"M4.9 11L6.5 6.4H13.5L15.1 11M8.2 6.4L8.6 11.6L7.6 18M11.8 6.4L11.4 11.6L12.4 18\"/><circle cx=\"10\" cy=\"2.9\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "open": "<path d=\"M2 4.8L6.3 7H13.7L18 4.8M10 7V11L5.7 17.9M10 11L14.3 17.9\"/><circle cx=\"10\" cy=\"3.2\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "lift": "<path d=\"M1.7 2V6.4M18.3 2V6.4M1.8 4.2H18.2M5 4.2L6.2 9.8L10 11.3L13.8 9.8L15 4.2M10 11.3V13.6L6 15.3L5.4 18.1M10 13.6L14 15.3L14.6 18.1\"/><circle cx=\"10\" cy=\"7.6\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\"/>",
+  "kettle": "<path d=\"M5.8 7.4C2 1.1 17.9 1.1 14.2 7.4M5 17C2.9 15.4 1.3 8 8.5 7.1H11.5C18.7 8 17.1 15.4 15 17ZM7.1 12.8Q7 11 8.7 10.9\"/>",
+  "climb": "<path d=\"M3 16.8H6.5L7.8 12L9.3 7.5L5.8 6.4L4.6 3.4M9.3 7.5L14.3 6L16 1.8M7.8 12L13 10.5L15.2 14.3M13.5 17H17.5\"/><circle cx=\"9.3\" cy=\"3.5\" r=\"1.55\" fill=\"currentColor\" stroke=\"none\"/>",
+  "cool": "<path d=\"M2.2 8.8L6.9 7.3L10 7.6L13.3 6.4L17.1 3M10 7.6L9.6 12L4.7 17.8M9.6 12L13.7 13.9L15.8 17.8M2.3 12.4H4.4\"/><circle cx=\"10.2\" cy=\"3.5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "core": "<path d=\"M2 16.5H18M5.5 10.4L9.5 13.8L13.2 7.9L17.5 13.8M5.5 10.4L9.8 8.4M5.5 10.4L5 6.1\"/><circle cx=\"2.6\" cy=\"8.4\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>",
+  "cross": "<path d=\"M2.2 15.4H7.4L11 12L7.6 9.5L10.4 5.7L14.9 7.8M7.6 9.5L5 13.2M14.4 3L16.7 16.4H11.8M3.5 18H16.7\"/><circle cx=\"10.9\" cy=\"2.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>",
+  "stretch": "<path d=\"M4.4 3.1Q10.6 3.2 11.8 8L10.1 11.8L3.5 17.4M10.1 11.8L15.9 17.4M11.8 8L16.5 10\"/><circle cx=\"14\" cy=\"4.8\" r=\"1.55\" fill=\"currentColor\" stroke=\"none\"/>",
+  "interval": "<path d=\"M2.1 5.5H6.3M1.7 9H4.5M5.7 13.1L9.7 6.6L12.2 6.7L14.1 9.1L17.8 8.1M12 6.8L8.4 12.1L13.1 12.3L10.5 17.6M8.4 12.1L6.4 16.5H2.1\"/><circle cx=\"14.4\" cy=\"3.1\" r=\"1.45\" fill=\"currentColor\" stroke=\"none\"/>",
+  "hike": "<path d=\"M4 8.2L5.8 5.1M12 8.6L9.9 6L7.2 11.3L4.3 17.8M7.2 11.3L11.4 13.2L11 17.8M12 8.6L16.7 7.2M16.7 5.1L14.9 17.8\"/><circle cx=\"11.1\" cy=\"2.7\" r=\"1.55\" fill=\"currentColor\" stroke=\"none\"/>",
+  "indoorBike": "<path d=\"M2 17.9H17.9M14.3 16.8L17.5 6.9H15.9M3.1 10H8L10.1 16.9M6.6 9.8L10.8 5.7L12 8.6L16.6 9.8M5.4 10L4.6 14\"/><circle cx=\"12.2\" cy=\"2.6\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/>",
+  "pilates": "<path d=\"M2 17H18M5.9 12L10 14.2L14.5 7.1L18 4.7M5.9 12L8.5 8.2H11.8M10 14.2L16.6 11.3\"/><circle cx=\"3.5\" cy=\"9.4\" r=\"1.55\" fill=\"currentColor\" stroke=\"none\"/>",
+  "swim": "<path d=\"M1.6 13.1Q4.4 10.9 7.2 13.1Q10 15.3 12.8 13.1Q15.6 10.9 18.4 13.1M4.4 17Q7.2 15.3 10 17Q12.8 18.7 15.8 17M3.5 9.8L10.6 8.1L6.6 4.4L12 2.6\"/><circle cx=\"14.7\" cy=\"7.9\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/>",
+  "racket": "<path d=\"M2 17.8L8.7 11.1M6.1 8.5L5.8 14.1L11.5 13.9M7 5C13.9 -2.9 22.9 6.3 15 12.4C9.4 16.5 3.1 10.5 7 5Z\"/><circle cx=\"16.7\" cy=\"16.6\" r=\"1.45\" fill=\"currentColor\" stroke=\"none\"/>",
+  "row": "<path d=\"M1.9 13.3H18.1L15.9 16.6H6M7.9 13L5.6 7L10 8.9L14 7.6M10 8.9L12.2 17.9M8.2 3.8L10 8.9M9 13L13 10.5L17.1 13\"/><circle cx=\"4.9\" cy=\"3.5\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/>",
+  "nordic": "<path d=\"M2 17.4L17.4 15.2M2.5 12L5 9L9 6L13.8 9.2L17.3 7.5M17.3 7.5L15 16.6M9 6L7.5 10.8L3.4 14.6M7.5 10.8L12.7 12.1L14.1 15.6\"/><circle cx=\"10.5\" cy=\"2.8\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\"/>",
+  "ski": "<path d=\"M1.5 11L14.8 17.6Q16.6 18.4 18.2 16.8M15.2 9.6L10 5L5.9 8.5L11.6 10.4L8.1 14.2M3.5 4.6L15.2 9.6\"/><circle cx=\"14\" cy=\"3.6\" r=\"1.55\" fill=\"currentColor\" stroke=\"none\"/>",
+  "board": "<path d=\"M1.8 13.8Q2.7 15.8 4.7 16L15 17.8Q17 18.2 18.3 16.4M2.3 6.3L9.5 6.8L16.5 9.7M9.5 6.8L8 11L5.8 15.9M8 11L13.6 12.1L12.1 17\"/><circle cx=\"11.5\" cy=\"3.4\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "soccer": "<circle cx=\"10\" cy=\"10\" r=\"8\"/><path d=\"M10 2V6L14 9L12.5 13.3H7.5L6 9L10 6M2.4 8L6 9M14 9L17.6 8M7.5 13.3L5.6 16.5M12.5 13.3L14.4 16.5\"/>",
+  "stairs": "<path d=\"M2 17.8H8V14.9H13.6V11.9H18M7.6 12.3L9.5 9.6L13.3 9.2M9.5 9.6L11 5.6L14 7.1L17.2 5M11 5.6L7.9 5.3L4.5 8.6\"/><circle cx=\"11.6\" cy=\"2.3\" r=\"1.3\" fill=\"currentColor\" stroke=\"none\"/>",
+  "tennis": "<path d=\"M3 6Q14 5.2 14 16.7M6 3.1Q5.4 14.4 16.9 14\"/><circle cx=\"10\" cy=\"10\" r=\"8\"/>",
+  "yoga": "<path d=\"M3.6 11.7L6.9 7.7L10 6.8L13.1 7.7L16.4 11.7M10 6.8V13M8.4 17.2L16.4 14.1C20 13.2 18 18.3 12.3 17.1L3.6 14.1C.2 13.2 2.2 18.3 6 17\"/><circle cx=\"10\" cy=\"3\" r=\"1.55\" fill=\"currentColor\" stroke=\"none\"/>",
+  "photo": "<rect x=\"2.1\" y=\"3.2\" width=\"15.8\" height=\"13.6\" rx=\"3.2\"/><path d=\"M3 15.6L7.1 10.1L9.6 12.4L13.5 7.7L17.9 13.2\"/><circle cx=\"6.4\" cy=\"7.3\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>",
+  "radio": "<path d=\"M10 8V18M6.1 4.7Q3.5 7.9 6.1 11.1M13.9 4.7Q16.5 7.9 13.9 11.1M4 2Q-1.1 7.9 4 13.9M16 2Q21.1 7.9 16 13.9\"/><circle cx=\"10\" cy=\"7.9\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "watchSync": "<rect x=\"5.9\" y=\"5\" width=\"8.2\" height=\"10\" rx=\"2.4\"/><path d=\"M7.4 5L8 2H12L12.6 5M7.4 15L8 18H12L12.6 15M2.9 6Q.7 10 2.9 14M17.1 6Q19.3 10 17.1 14\"/><circle cx=\"10\" cy=\"10\" r=\"1.25\" fill=\"currentColor\" stroke=\"none\"/>",
+  "ring": "<path d=\"M4.6 4.2C-3 10.9 8.4 23.7 16 15.3C22.7 7.4 11.5 -2.7 4.6 4.2ZM6.1 5.6C2.5 10 10.5 17.5 14.7 13C18.8 8.4 10.1 1 6.1 5.6Z\"/>",
+  "band": "<rect x=\"5.7\" y=\"4\" width=\"8.6\" height=\"12\" rx=\"3.9\"/><path d=\"M7.3 4.3L7.6 1.9H12.4L12.7 4.3M7.3 15.7L7.6 18.1H12.4L12.7 15.7M9 11.6L11 8.4\"/>",
+  "trail": "<path d=\"M1.9 17.8L6.8 14.5L9.8 15.6L17.6 12.1M2.7 10.4L5 11.6L9.2 9.2L13.4 10.1M9.2 9.2L10.7 5.7L6.9 5.1L4.9 6.4M10.7 5.7L13.3 7.7L17.6 6.6\"/><circle cx=\"12.7\" cy=\"2.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>",
+  "treadmill": "<path d=\"M1.7 17.7H15.2L18.3 5.1H15.7M3.3 6.4L6.7 5L9.2 6.8L12 8.2H16.8M9.2 6.8L7.1 10.2L11.1 11.2L10.3 14.5M7.1 10.2L4.7 13.5H2.1\"/><circle cx=\"11.1\" cy=\"3.1\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>",
+  "mtb": "<circle cx=\"5\" cy=\"14.7\" r=\"3.2\"/><circle cx=\"15\" cy=\"12.6\" r=\"3.2\"/><path d=\"M5 14.7L6.8 9L11.7 8.2L15 12.6M11.7 8.2L10.8 5.4L13.6 4.7M2.2 7.6L6.6 2.4L9 5.1M6.8 9L9.6 12.4\"/>",
+  "gravel": "<circle cx=\"4.9\" cy=\"13.1\" r=\"3\"/><circle cx=\"15.1\" cy=\"13.1\" r=\"3\"/><path d=\"M5 13.1L7.1 7.5H12L15.1 13.1M12 7.5L11.1 4.2H15Q17.5 4.2 16.3 6.6M5.2 4.8H8M7.1 7.5L9.7 12.3M8.2 18.1H10.7M13 18.1H13.4\"/>",
+  "mixed": "<path d=\"M17.5 9.2A7.6 7.6 0 1 1 12.8 3M5.2 11.6H7L9 7.5L11.6 12.6L16.9 3.5\"/>",
+  "oats": "<path d=\"M1.9 9.5H18.1C17.6 14.3 14.3 17.1 10 17.1C5.7 17.1 2.4 14.3 1.9 9.5ZM12.3 9.2L17.6 2.1M3.3 9Q3.1 4.2 7.3 5.9Q9.3 2.4 12.1 5.6M6.5 13Q7.8 14.3 9.7 14.3\"/>",
+  "supper": "<path d=\"M2 12.4C2 8.3 18 8.3 18 12.4C18 16.3 2 16.3 2 12.4ZM2.5 13.6L5 16.5Q10 19 15 16.5L17.5 13.6M7.5 6.6C8.7 5 5.8 4.5 7.2 2.6M12.5 6.6C13.7 5 10.8 4.5 12.2 2.6\"/>"
+ },
+ "extended": {
+  "glyphs": {
+   "sunrise": "<path d=\"M1.9 13.6H18.1M5.5 13.6A4.5 4.5 0 0 1 14.5 13.6M5 17H13.9M10 3V5.8M2.7 6.6L4.6 8.4M17.3 6.6L15.4 8.4\"/>",
+   "addFoodBag": "<path d=\"M3.5 6.5H16.5L17.6 15.5Q17.9 18 15.4 18H4.6Q2.1 18 2.4 15.5ZM6.5 6.5V5.5A3.5 3.5 0 0 1 13.5 5.5V6.5M10 10V14.5M7.8 12.3H12.2\"/>",
+   "spo2Lungs": "<path d=\"M10 1.7V8.3L6 11.2M10 8.3L14 11.2M6.8 6.2C3.9 6.4 .3 16.8 3.2 17.5L7.1 16.2Q8.3 15.7 8.3 14V11M13.2 6.2C16.1 6.4 19.7 16.8 16.8 17.5L12.9 16.2Q11.7 15.7 11.7 14V11\"/>",
+   "spo2Measurement": "<path d=\"M3 9.8A7 7 0 0 1 14.5 4.5M1.9 7.7L3 10L5.4 8.4M17 10.2A7 7 0 0 1 5.5 15.5M18.1 12.3L17 10L14.6 11.6\"/><circle cx=\"10\" cy=\"10\" r=\"2.6\"/>",
+   "trainTab": "<path d=\"M1.6 7.5H4.8L8.2 5.5L11.8 6.9L13.6 9.6L17.8 8.5M11.8 6.9L8.2 11.3L13.7 13L12 17.4H10.3M8.2 11.3L5.6 14.6H1.5M2.4 11H4.4\"/><circle cx=\"13.7\" cy=\"3.1\" r=\"1.54\" fill=\"currentColor\" stroke=\"none\"/>"
+  }
+ },
+ "aliases": {
+  "left": [
+   "chevron.left"
+  ],
+  "right": [
+   "chevron.right"
+  ],
+  "down": [
+   "chevron.down"
+  ],
+  "up": [
+   "arrow.up"
+  ],
+  "x": [
+   "xmark"
+  ],
+  "plus": [
+   "plus"
+  ],
+  "check": [
+   "checkmark"
+  ],
+  "more": [
+   "ellipsis"
+  ],
+  "dot": [
+   "circle.fill"
+  ],
+  "dumbbell": [
+   "dumbbell",
+   "dumbbell.fill"
+  ],
+  "fork": [
+   "fork.knife"
+  ],
+  "scan": [
+   "viewfinder"
+  ],
+  "drop": [
+   "drop",
+   "drop.fill"
+  ],
+  "note": [
+   "note.text"
+  ],
+  "sparkle": [
+   "sparkles"
+  ],
+  "moon": [
+   "moon",
+   "moon.fill"
+  ],
+  "pulse": [
+   "waveform.path.ecg",
+   "waveform.path"
+  ],
+  "clock": [
+   "clock"
+  ],
+  "heart": [
+   "heart",
+   "heart.fill"
+  ],
+  "run": [
+   "figure.run"
+  ],
+  "walk": [
+   "figure.walk"
+  ],
+  "bike": [
+   "figure.outdoor.cycle",
+   "bicycle"
+  ],
+  "bell": [
+   "bell"
+  ],
+  "shield": [
+   "shield",
+   "lock.shield"
+  ],
+  "lock": [
+   "lock",
+   "lock.fill"
+  ],
+  "user": [
+   "person",
+   "person.fill"
+  ],
+  "watch": [
+   "applewatch",
+   "watch.analog"
+  ],
+  "phone": [
+   "iphone"
+  ],
+  "link": [
+   "link"
+  ],
+  "target": [
+   "target"
+  ],
+  "mountain": [
+   "mountain.2"
+  ],
+  "flame": [
+   "flame",
+   "flame.fill"
+  ],
+  "leaf": [
+   "leaf"
+  ],
+  "book": [
+   "book.closed"
+  ],
+  "sliders": [
+   "slider.horizontal.3",
+   "switch.2"
+  ],
+  "globe": [
+   "network",
+   "globe"
+  ],
+  "star": [
+   "star",
+   "star.fill"
+  ],
+  "doc": [
+   "doc",
+   "doc.text"
+  ],
+  "chart": [
+   "chart.bar",
+   "chart.bar.fill",
+   "chart.xyaxis.line",
+   "chart.line.uptrend.xyaxis"
+  ],
+  "bed": [
+   "bed.double",
+   "bed.double.fill"
+  ],
+  "sun": [
+   "sun.max",
+   "sun.max.fill"
+  ],
+  "calendar": [
+   "calendar"
+  ],
+  "search": [
+   "magnifyingglass"
+  ],
+  "info": [
+   "info",
+   "info.circle"
+  ],
+  "camera": [
+   "camera",
+   "camera.fill"
+  ],
+  "bolt": [
+   "bolt",
+   "bolt.fill"
+  ],
+  "download": [
+   "arrow.down.app",
+   "arrow.down.doc",
+   "square.and.arrow.down",
+   "tray.and.arrow.down"
+  ],
+  "logout": [
+   "rectangle.portrait.and.arrow.right"
+  ],
+  "sort": [
+   "arrow.up.arrow.down"
+  ],
+  "home": [
+   "house",
+   "house.fill"
+  ],
+  "zzz": [
+   "zzz"
+  ],
+  "thermo": [
+   "thermometer"
+  ],
+  "share": [
+   "square.and.arrow.up"
+  ],
+  "scale": [
+   "scalemass"
+  ],
+  "sunrise": [
+   "sunrise"
+  ],
+  "spo2Lungs": [
+   "lungs"
+  ],
+  "rise": [
+   "chevron.up"
+  ],
+  "expand": [
+   "chevron.up.chevron.down"
+  ],
+  "minus": [
+   "minus"
+  ],
+  "go": [
+   "arrow.right"
+  ],
+  "external": [
+   "arrow.up.right",
+   "arrow.up.forward.app"
+  ],
+  "descend": [
+   "arrow.down"
+  ],
+  "undo": [
+   "arrow.uturn.backward"
+  ],
+  "retry": [
+   "arrow.clockwise",
+   "arrow.trianglehead.clockwise",
+   "repeat"
+  ],
+  "sync": [
+   "arrow.triangle.2.circlepath"
+  ],
+  "merge": [
+   "arrow.triangle.merge"
+  ],
+  "send": [
+   "paperplane"
+  ],
+  "sendUp": [
+   "arrow.up.circle"
+  ],
+  "doneCircle": [
+   "checkmark.circle"
+  ],
+  "selected": [
+   "checkmark.circle.fill"
+  ],
+  "verified": [
+   "checkmark.seal"
+  ],
+  "checkbox": [
+   "checkmark.square.fill"
+  ],
+  "emptyBox": [
+   "square"
+  ],
+  "circle": [
+   "circle"
+  ],
+  "record": [
+   "record.circle",
+   "circle.inset.filled"
+  ],
+  "half": [
+   "circle.lefthalf.filled"
+  ],
+  "pending": [
+   "circle.dashed",
+   "circle.dotted"
+  ],
+  "remove": [
+   "minus.circle"
+  ],
+  "add": [
+   "plus.circle"
+  ],
+  "clear": [
+   "xmark.circle",
+   "xmark.circle.fill"
+  ],
+  "options": [
+   "ellipsis.circle"
+  ],
+  "backspace": [
+   "delete.left"
+  ],
+  "edit": [
+   "pencil"
+  ],
+  "write": [
+   "square.and.pencil"
+  ],
+  "trash": [
+   "trash"
+  ],
+  "copy": [
+   "doc.on.doc",
+   "rectangle.on.rectangle"
+  ],
+  "play": [
+   "play",
+   "play.fill"
+  ],
+  "pause": [
+   "pause.fill",
+   "pause"
+  ],
+  "pauseCircle": [
+   "pause.circle"
+  ],
+  "stop": [
+   "stop",
+   "stop.circle",
+   "stop.fill"
+  ],
+  "skip": [
+   "forward.end",
+   "forward.end.fill"
+  ],
+  "list": [
+   "list.bullet",
+   "list.bullet.rectangle"
+  ],
+  "checklist": [
+   "checklist"
+  ],
+  "clipboard": [
+   "list.bullet.clipboard"
+  ],
+  "grid": [
+   "square.grid.2x2"
+  ],
+  "hash": [
+   "number"
+  ],
+  "alarm": [
+   "alarm"
+  ],
+  "timer": [
+   "timer"
+  ],
+  "history": [
+   "clock.arrow.circlepath"
+  ],
+  "deadline": [
+   "clock.badge.exclamationmark"
+  ],
+  "sand": [
+   "hourglass"
+  ],
+  "nap": [
+   "powersleep"
+  ],
+  "night": [
+   "moon.zzz"
+  ],
+  "battery": [
+   "battery.25percent"
+  ],
+  "alertBell": [
+   "bell.badge"
+  ],
+  "mute": [
+   "bell.slash"
+  ],
+  "code": [
+   "barcode"
+  ],
+  "readCode": [
+   "barcode.viewfinder"
+  ],
+  "mail": [
+   "envelope",
+   "envelope.fill"
+  ],
+  "visible": [
+   "eye"
+  ],
+  "hidden": [
+   "eye.slash"
+  ],
+  "notice": [
+   "exclamationmark"
+  ],
+  "error": [
+   "exclamationmark.circle"
+  ],
+  "warning": [
+   "exclamationmark.triangle",
+   "exclamationmark.triangle.fill"
+  ],
+  "syncAlert": [
+   "exclamationmark.arrow.triangle.2.circlepath"
+  ],
+  "help": [
+   "questionmark",
+   "questionmark.circle"
+  ],
+  "folder": [
+   "questionmark.folder"
+  ],
+  "scheduled": [
+   "doc.badge.clock"
+  ],
+  "draft": [
+   "doc.badge.ellipsis"
+  ],
+  "inbox": [
+   "tray"
+  ],
+  "cloudUp": [
+   "icloud.and.arrow.up"
+  ],
+  "local": [
+   "icloud.slash"
+  ],
+  "offline": [
+   "wifi.slash"
+  ],
+  "wifi": [
+   "wifi.exclamationmark"
+  ],
+  "waves": [
+   "wave.3.right"
+  ],
+  "desktop": [
+   "desktopcomputer"
+  ],
+  "server": [
+   "server.rack"
+  ],
+  "pass": [
+   "key"
+  ],
+  "connect": [
+   "link.badge.plus"
+  ],
+  "privacy": [
+   "hand.raised"
+  ],
+  "account": [
+   "person.crop.circle"
+  ],
+  "approval": [
+   "person.crop.circle.badge.checkmark"
+  ],
+  "accountAlert": [
+   "person.crop.circle.badge.exclamationmark"
+  ],
+  "brain": [
+   "brain"
+  ],
+  "health": [
+   "heart.text.square"
+  ],
+  "report": [
+   "heart.text.clipboard"
+  ],
+  "noHeart": [
+   "heart.slash"
+  ],
+  "energy": [
+   "bolt.heart"
+  ],
+  "medical": [
+   "stethoscope"
+  ],
+  "location": [
+   "location"
+  ],
+  "map": [
+   "map"
+  ],
+  "flag": [
+   "flag"
+  ],
+  "trophy": [
+   "trophy"
+  ],
+  "settings": [
+   "gearshape.2.fill",
+   "gear"
+  ],
+  "plates": [
+   "circle.grid.cross"
+  ],
+  "stand": [
+   "figure.stand"
+  ],
+  "open": [
+   "figure.arms.open"
+  ],
+  "lift": [
+   "figure.strengthtraining.traditional"
+  ],
+  "kettle": [
+   "figure.strengthtraining.functional"
+  ],
+  "climb": [
+   "figure.climbing"
+  ],
+  "cool": [
+   "figure.cooldown"
+  ],
+  "core": [
+   "figure.core.training"
+  ],
+  "cross": [
+   "figure.elliptical"
+  ],
+  "stretch": [
+   "figure.flexibility"
+  ],
+  "interval": [
+   "figure.highintensity.intervaltraining"
+  ],
+  "hike": [
+   "figure.hiking"
+  ],
+  "indoorBike": [
+   "figure.indoor.cycle"
+  ],
+  "pilates": [
+   "figure.pilates"
+  ],
+  "swim": [
+   "figure.pool.swim"
+  ],
+  "racket": [
+   "figure.racquetball"
+  ],
+  "row": [
+   "figure.rower"
+  ],
+  "nordic": [
+   "figure.skiing.crosscountry"
+  ],
+  "ski": [
+   "figure.skiing.downhill"
+  ],
+  "board": [
+   "figure.snowboarding"
+  ],
+  "soccer": [
+   "figure.soccer"
+  ],
+  "stairs": [
+   "figure.stair.stepper"
+  ],
+  "tennis": [
+   "figure.tennis"
+  ],
+  "yoga": [
+   "figure.yoga"
+  ],
+  "photo": [
+   "photo"
+  ],
+  "radio": [
+   "antenna.radiowaves.left.and.right"
+  ],
+  "watchSync": [
+   "applewatch.radiowaves.left.and.right"
+  ],
+  "ring": [
+   "circle.circle"
+  ],
+  "band": [
+   "figure.run.circle"
+  ],
+  "mixed": [
+   "figure.mixed.cardio"
+  ]
+ },
+ "names": {
+  "left": "Zurück",
+  "right": "Weiter",
+  "down": "Aufklappen",
+  "up": "Nach oben",
+  "x": "Schließen",
+  "plus": "Hinzufügen",
+  "check": "Bestätigen",
+  "more": "Mehr",
+  "dot": "Punkt",
+  "dumbbell": "Krafttraining",
+  "bowl": "Ernährung",
+  "fork": "Mahlzeit",
+  "scan": "Scannen",
+  "drop": "Wasser",
+  "note": "Notiz",
+  "sparkle": "Begleiter",
+  "moon": "Schlaf",
+  "pulse": "Herzfrequenz",
+  "wind": "Atempause",
+  "gauge": "Belastung",
+  "clock": "Uhrzeit",
+  "heart": "Gesundheit",
+  "run": "Laufen",
+  "walk": "Gehen",
+  "bike": "Radfahren",
+  "bell": "Mitteilungen",
+  "shield": "Datenschutz",
+  "lock": "Gesperrt",
+  "user": "Profil",
+  "watch": "Uhr",
+  "phone": "Telefon",
+  "link": "Verbindung",
+  "target": "Ziel",
+  "mountain": "Höhenmeter",
+  "flame": "Energie",
+  "leaf": "Erholung",
+  "grain": "Getreide",
+  "fruit": "Obst",
+  "fish": "Fisch",
+  "book": "Tagebuch",
+  "sliders": "Einstellungen",
+  "globe": "Sprache",
+  "star": "Favorit",
+  "chat": "Coach",
+  "doc": "Dokument",
+  "chart": "Verlauf",
+  "bed": "Schlafenszeit",
+  "sun": "Tag",
+  "calendar": "Kalender",
+  "search": "Suche",
+  "info": "Info",
+  "camera": "Kamera",
+  "bolt": "Schnellzugriff",
+  "download": "Herunterladen",
+  "logout": "Abmelden",
+  "sort": "Sortieren",
+  "home": "Heute",
+  "zzz": "Schlummern",
+  "thermo": "Temperatur",
+  "share": "Teilen",
+  "scale": "Gewicht",
+  "sunrise": "Tagesbeginn",
+  "addFoodBag": "Lebensmittel",
+  "spo2Lungs": "Atmung",
+  "spo2Measurement": "Sauerstoff",
+  "trainTab": "Training",
+  "rise": "Einklappen",
+  "expand": "Auswählen",
+  "minus": "Abziehen",
+  "go": "Fortfahren",
+  "external": "Öffnen",
+  "descend": "Nach unten",
+  "undo": "Rückgängig",
+  "retry": "Wiederholen",
+  "sync": "Synchronisieren",
+  "merge": "Zusammenführen",
+  "send": "Senden",
+  "sendUp": "Hochladen",
+  "doneCircle": "Erledigt",
+  "selected": "Ausgewählt",
+  "verified": "Bestätigt",
+  "checkbox": "Abgehakt",
+  "emptyBox": "Offen",
+  "circle": "Kreis",
+  "record": "Aufnahme",
+  "half": "In Arbeit",
+  "pending": "Ausstehend",
+  "remove": "Entfernen",
+  "add": "Einfügen",
+  "clear": "Leeren",
+  "options": "Optionen",
+  "backspace": "Zeichen löschen",
+  "edit": "Bearbeiten",
+  "write": "Eintragen",
+  "trash": "Löschen",
+  "copy": "Kopieren",
+  "play": "Start",
+  "pause": "Pause",
+  "pauseCircle": "Pausieren",
+  "stop": "Beenden",
+  "skip": "Überspringen",
+  "list": "Liste",
+  "checklist": "Aufgaben",
+  "clipboard": "Protokoll",
+  "grid": "Übersicht",
+  "hash": "Anzahl",
+  "alarm": "Wecker",
+  "timer": "Stoppuhr",
+  "history": "Verlauf",
+  "deadline": "Zeitüberschreitung",
+  "sand": "Warten",
+  "nap": "Nickerchen",
+  "night": "Nachtruhe",
+  "battery": "Akkustand",
+  "alertBell": "Neue Mitteilung",
+  "mute": "Stumm",
+  "code": "Strichcode",
+  "readCode": "Produktscan",
+  "mail": "E-Mail",
+  "visible": "Einblenden",
+  "hidden": "Ausblenden",
+  "notice": "Hinweis",
+  "error": "Fehler",
+  "warning": "Warnung",
+  "syncAlert": "Sync prüfen",
+  "help": "Hilfe",
+  "folder": "Ordner suchen",
+  "scheduled": "Geplant",
+  "draft": "Entwurf",
+  "inbox": "Ablage",
+  "cloudUp": "Upload",
+  "local": "Lokal gespeichert",
+  "offline": "Offline",
+  "wifi": "Verbindung prüfen",
+  "waves": "Übertragung",
+  "desktop": "Computer",
+  "server": "Server",
+  "pass": "Schlüssel",
+  "connect": "Verknüpfen",
+  "privacy": "Freigabe",
+  "account": "Konto",
+  "approval": "Konto bestätigt",
+  "accountAlert": "Konto prüfen",
+  "brain": "Fokus",
+  "health": "Gesundheitsdaten",
+  "report": "Gesundheitsbericht",
+  "noHeart": "Keine Herzdaten",
+  "energy": "Trainingsenergie",
+  "medical": "Medizin",
+  "location": "Standort",
+  "map": "Route",
+  "flag": "Etappenziel",
+  "trophy": "Erfolg",
+  "settings": "Optionen",
+  "plates": "Hantelscheiben",
+  "stand": "Stehen",
+  "open": "Eigengewicht",
+  "lift": "Langhantel",
+  "kettle": "Kettlebell",
+  "climb": "Klettern",
+  "cool": "Auslaufen",
+  "core": "Rumpftraining",
+  "cross": "Crosstrainer",
+  "stretch": "Dehnen",
+  "interval": "Intervalle",
+  "hike": "Wandern",
+  "indoorBike": "Indoor Cycling",
+  "pilates": "Pilates",
+  "swim": "Schwimmen",
+  "racket": "Racketsport",
+  "row": "Rudern",
+  "nordic": "Langlauf",
+  "ski": "Ski alpin",
+  "board": "Snowboard",
+  "soccer": "Fußball",
+  "stairs": "Treppen",
+  "tennis": "Tennis",
+  "yoga": "Yoga",
+  "photo": "Foto",
+  "radio": "Funk",
+  "watchSync": "Uhr verbinden",
+  "ring": "Ring",
+  "band": "Fitnessband",
+  "trail": "Trailrunning",
+  "treadmill": "Laufband",
+  "mtb": "Mountainbike",
+  "gravel": "Gravelbike",
+  "mixed": "Weitere Sportarten",
+  "oats": "Frühstück",
+  "supper": "Abendessen"
+ }
+}

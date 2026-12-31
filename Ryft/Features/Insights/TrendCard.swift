@@ -67,7 +67,7 @@ struct TrendCard: View {
                     noteText(note)
                         .multilineTextAlignment(.trailing)
                 }
-                Image(systemName: "chevron.down")
+                Image(ryftSymbol: "chevron.down")
                     .font(.system(size: InsightsLayout.chevron, weight: .regular))
                     .foregroundStyle(Theme.textSecondary)
                     .rotationEffect(.degrees(isExpanded ? 180 : 0))

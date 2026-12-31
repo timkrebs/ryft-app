@@ -127,7 +127,7 @@ struct BehaviorsSection: View {
                             .font(.ryft(.headline).monospacedDigit())
                             .foregroundStyle(r.significant ? color(r, spec: .recovery) : Theme.textSecondary)
                     }
-                    Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                    Image(ryftSymbol: isOpen ? "chevron.up" : "chevron.down")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.textTertiary)
                 }
@@ -179,7 +179,7 @@ struct BehaviorsSection: View {
 
     private func locked(_ impact: BehaviorImpact) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Image(systemName: "lock")
+            Image(ryftSymbol: "lock")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textTertiary)
             Text(impact.name)

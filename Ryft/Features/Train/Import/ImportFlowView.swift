@@ -345,7 +345,7 @@ struct ImportNoteLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: systemImage)
+            Image(ryftSymbol: systemImage)
                 .font(.ryft(.caption))
                 .foregroundStyle(attention ? Theme.warning : tertiary ? Theme.textTertiary : Theme.textSecondary)
                 .accessibilityHidden(true)
@@ -368,7 +368,7 @@ struct ImportCardNote: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: ImportLayout.lineGap) {
-            Image(systemName: systemImage)
+            Image(ryftSymbol: systemImage)
                 .font(.ryft(.caption))
                 .foregroundStyle(attention ? Theme.warning : Theme.textSecondary)
                 .accessibilityHidden(true)
@@ -421,7 +421,7 @@ struct ImportUnavailableSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: ImportLayout.lineGap) {
-                Image(systemName: "doc.text")
+                Image(ryftSymbol: "doc.text")
                     .font(.system(size: 28, weight: .light))
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.bottom, ImportLayout.lineGap)

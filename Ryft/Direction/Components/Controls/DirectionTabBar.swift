@@ -108,7 +108,8 @@ struct DirectionTabBar<Backdrop: View>: View {
             tab.icon
                 .background {
                     if tab == .today, active == tab {
-                        DirectionIconShape(icon: .home).fill()
+                        // Keep the mountain detail visible when Today is selected.
+                        DirectionIconShape(icon: .home).fill(DirectionColor.volt)
                     }
                 }
                 .accessibilityHidden(true)

@@ -317,7 +317,7 @@ struct DirectionFuelHome: View {
         let layout = wideText ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
             if let search = actions.search { shortcut("fuel_diary_search", .search, "search") { search(nil) } }
-            if let barcode = actions.barcode { shortcut("fuel_diary_barcode", .scan, "barcode", barcode) }
+            if let barcode = actions.barcode { shortcut("fuel_diary_barcode", .readCode, "barcode", barcode) }
             if let manual = actions.manual { shortcut("fuel_diary_manual", .plus, "manual", manual) }
             if let scan = actions.scan { shortcut("fuel_diary_photo", .sparkle, "photo", scan) }
         }
@@ -408,7 +408,7 @@ struct DirectionFuelHome: View {
     private func mealContent(_ slot: FuelSlot, summary: FuelMealSummary?, filled: Bool, action: (() -> Void)?) -> some View {
         FuelTile(action: action) {
             HStack(spacing: 10) {
-                DirectionIconView(slot == .lunch || slot == .dinner ? .fork : .bowl).accessibilityHidden(true)
+                DirectionIconView(slot.icon).accessibilityHidden(true)
                 let layout = wideText ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
                 layout {
                     VStack(alignment: .leading, spacing: 2) {

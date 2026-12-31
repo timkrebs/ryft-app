@@ -369,7 +369,7 @@ private struct FormFieldPreviewBoard: View {
                     SecureField(text: $password) { Text(verbatim: "Password") }
                 } trailing: {
                     Button { shows.toggle() } label: {
-                        Image(systemName: shows ? "eye.slash" : "eye")
+                        Image(ryftSymbol: shows ? "eye.slash" : "eye")
                             .font(.system(size: 15))
                             .foregroundStyle(Theme.textSecondary)
                             .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)

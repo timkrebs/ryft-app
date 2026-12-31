@@ -164,7 +164,7 @@ struct ExerciseMatchRow: View {
             withAnimation(Theme.Motion.respecting(reduceMotion)) { editingAnswer.toggle() }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "scalemass").imageScale(.small)
+                Image(ryftSymbol: "scalemass").imageScale(.small)
                 Text(verbatim: title)
             }
             .font(.ryft(.caption))
@@ -193,7 +193,7 @@ struct ExerciseMatchRow: View {
                 + Text(verbatim: " · ")
                 + Text("Muscle group", comment: "Training import, step 4: choose the new exercise's muscle group.")
                 + Text(verbatim: " ")
-                + Text(Image(systemName: "chevron.up.chevron.down")).font(.ryft(.caption)))
+                + Text(Image(ryftSymbol: "chevron.up.chevron.down")).font(.ryft(.caption)))
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -279,7 +279,7 @@ struct ExerciseMatchStatus: View {
                 .foregroundStyle(color(ink))
                 .fixedSize()
         case .checkmark:
-            Image(systemName: "checkmark")
+            Image(ryftSymbol: "checkmark")
                 .font(.system(size: GroupedListSpec.checkmarkSize, weight: .regular))
                 .foregroundStyle(Theme.textSecondary)
         }

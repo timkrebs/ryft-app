@@ -140,7 +140,7 @@ struct RyftTabBar: View {
         // Long-press at accessibility sizes: the tab's name (with its icon, where the bar shows only the icon).
         .accessibilityShowsLargeContentViewer {
             if designRyft {
-                Label { Text(item.title) } icon: { Image(systemName: item.symbol) }
+                Label { Text(item.title) } icon: { Image(ryftSymbol: item.symbol) }
             } else {
                 Text(item.title)
             }
@@ -150,7 +150,7 @@ struct RyftTabBar: View {
     /// The icon alone, centred in the icon row; below it, over a home indicator, the 20 pt into the inset. The item is the
     /// selected block from the line to the screen's edge.
     private func ryftLabel(_ item: Item, selected isSelected: Bool) -> some View {
-        Image(systemName: item.symbol).resizable().scaledToFit()
+        Image(ryftSymbol: item.symbol).resizable().scaledToFit()
             .frame(width: Self.iconSize, height: Self.iconSize)
             .foregroundStyle(isSelected ? Theme.Ryft.paper : Theme.Ryft.ink)
             .frame(maxWidth: .infinity, minHeight: Self.ryftIconRowHeight(bottomInset: bottomInset))

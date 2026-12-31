@@ -93,7 +93,7 @@ struct NutritionPhotoReviewItemCard: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: remove) {
-                Image(systemName: "minus.circle")
+                Image(ryftSymbol: "minus.circle")
                     .foregroundStyle(Theme.alert)
                     .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)
                     .contentShape(Rectangle())

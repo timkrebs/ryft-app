@@ -33,7 +33,7 @@ struct ExerciseCard: View {
                 Button {
                     controller.addSet(to: exercise)
                 } label: {
-                    Label("Add set", systemImage: "plus")
+                    Label("Add set", image: .ryftPlus)
                         .font(.ryft(.callout))
                         .foregroundStyle(Theme.textPrimary.opacity(ExercisePage.quietLink))
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -105,7 +105,7 @@ struct ExerciseCard: View {
                         controller.focus = nil
                         showsNotes = true
                     } label: {
-                        Label(exercise.notes, systemImage: "note.text")
+                        Label(exercise.notes, image: .ryftNote)
                             .font(.ryft(.caption))
                             .foregroundStyle(Theme.textSecondary)
                             .multilineTextAlignment(.leading)
@@ -124,7 +124,7 @@ struct ExerciseCard: View {
             Menu {
                 menuItems
             } label: {
-                Image(systemName: "ellipsis")
+                Image(ryftSymbol: "ellipsis")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: 44, height: 44)
@@ -191,7 +191,7 @@ struct SupersetBracket<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Superset", systemImage: "link")
+            Label("Superset", image: .ryftLink)
                 .ryftLabelStyle(Theme.textSecondary)
                 .padding(.leading, 18)
             HStack(spacing: 8) {

@@ -180,7 +180,7 @@ struct SleepDial: View {
     /// square (ADR 0031 §2): the 44 pt square in `ink` with the glyph in `paper` (18.34:1), all of it the touch target.
     @ViewBuilder private func handleFace(_ symbol: String) -> some View {
         if designRyft {
-            Image(systemName: symbol)
+            Image(ryftSymbol: symbol)
                 .resizable()
                 .scaledToFit()
                 .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)
@@ -189,7 +189,7 @@ struct SleepDial: View {
                 .background(Theme.Ryft.ink)
                 .contentShape(Rectangle())
         } else {
-            Image(systemName: symbol)
+            Image(ryftSymbol: symbol)
                 .font(.ryft(.headline))
                 .dynamicTypeSize(...DynamicTypeSize.large)
                 .foregroundStyle(Theme.background)

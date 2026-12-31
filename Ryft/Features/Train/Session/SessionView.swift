@@ -299,8 +299,8 @@ struct SessionView: View {
     /// Reorder exercises and Discard workout, in the one circle menu (D3); its 16 pt glyph is Minimise's.
     private var moreMenu: some View {
         CircleMenu(systemImage: "ellipsis", iconSize: LiveSessionSpec.headerIcon, accessibilityLabel: Text("More")) {
-            Button("Reorder exercises", systemImage: "arrow.up.arrow.down") { showsReorder = true }
-            Button("Discard workout", systemImage: "trash", role: .destructive) { confirmDiscard = true }
+            Button("Reorder exercises", image: .ryftSort) { showsReorder = true }
+            Button("Discard workout", image: .ryftTrash, role: .destructive) { confirmDiscard = true }
         }
         .headerEdgeButton()
         .accessibilityIdentifier("session.more")

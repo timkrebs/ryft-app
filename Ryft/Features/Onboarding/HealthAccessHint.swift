@@ -37,7 +37,7 @@ struct HealthAccessHint: View {
         if declined {
             Card {
                 VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
-                    Label("Apple Health isn't connected", systemImage: "heart.text.square")
+                    Label("Apple Health isn't connected", image: .ryftHealth)
                         .ryftType(.cardTitle)
                         .foregroundStyle(Theme.Ryft.ink)
                         .accessibilityAddTraits(.isHeader)
@@ -61,7 +61,7 @@ struct HealthAccessHint: View {
         } else {
             Card {
                 VStack(alignment: .leading, spacing: Theme.Ryft.space(3)) {
-                    Label("No Health data yet", systemImage: "heart.text.square")
+                    Label("No Health data yet", image: .ryftHealth)
                         .ryftType(.cardTitle)
                         .foregroundStyle(Theme.Ryft.ink)
                     if let app {
@@ -98,7 +98,7 @@ struct HealthAccessHint: View {
     private var declinedCard: some View {
         Card {
             VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
-                Label("Apple Health isn't connected", systemImage: "heart.text.square")
+                Label("Apple Health isn't connected", image: .ryftHealth)
                     .font(.ryft(.headline))
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityAddTraits(.isHeader)
@@ -124,7 +124,7 @@ struct HealthAccessHint: View {
     private var emptyCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Label("No Health data yet", systemImage: "heart.text.square")
+                Label("No Health data yet", image: .ryftHealth)
                     .font(.ryft(.headline))
                     .foregroundStyle(Theme.textPrimary)
                 if let app {

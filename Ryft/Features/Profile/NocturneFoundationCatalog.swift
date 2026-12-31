@@ -112,7 +112,7 @@ struct NocturneFoundationCatalog: View {
                     }
                     .focused($focus, equals: .password)
                 } trailing: {
-                    Image(systemName: "eye")
+                    Image(ryftSymbol: "eye")
                         .font(.system(size: 15))
                         .foregroundStyle(Theme.textSecondary)
                         .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)

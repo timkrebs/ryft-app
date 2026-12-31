@@ -20,12 +20,17 @@ struct DirectionSpecimen: View {
                             .directionText(.titleSection)
                             .accessibilityAddTraits(.isHeader)
                     }
-                    section("Icons · 20 pt", spacing: 6) { DirectionSpecimenIcons() }
+                    section("Icons · 20 pt", spacing: 6) {
+                        DirectionSpecimenIcons(icons: DirectionIcon.allCases.prefix(DirectionSpecimenIcons.originalCount))
+                    }
                     section("Effects", spacing: 6) { DirectionSpecimenEffects() }
                 }
                 .padding(.horizontal, DirectionSpacing.titlePadding)
                 .padding(.top, 12)
                 VStack(alignment: .leading, spacing: 32) {
+                    section("More icons · 20 pt", spacing: 6) {
+                        DirectionSpecimenIcons(icons: DirectionIcon.allCases.dropFirst(DirectionSpecimenIcons.originalCount))
+                    }
                     section("Type") { DirectionSpecimenType() }
                     section("Spacing") { DirectionSpecimenBars(rows: DirectionSpecimenBars.spacing, thickness: 8) }
                     section("Radius") { DirectionSpecimenBars(rows: DirectionSpecimenBars.radius, thickness: 8) }
@@ -258,15 +263,18 @@ private struct DirectionSpecimenEffects: View {
     }
 }
 
-/// The 61 icons at 20 pt in a dense grid of ten columns, in `DirectionIcon.allCases` order. Not controls, so no hit
+/// The icons at 20 pt in a dense grid of ten columns, in `DirectionIcon.allCases` order. Not controls, so no hit
 /// area; each reads its key to VoiceOver.
 private struct DirectionSpecimenIcons: View {
+    // Keep the original colour, icon and effect samples together in the first screenshot.
+    static let originalCount = 61
+    let icons: ArraySlice<DirectionIcon>
     static let columns = 10
     static let rowHeight: CGFloat = 28
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: Self.columns), alignment: .leading, spacing: 0) {
-            ForEach(DirectionIcon.allCases, id: \.self) { icon in
+            ForEach(icons, id: \.self) { icon in
                 DirectionIconView(icon, size: 20)
                     .foregroundStyle(DirectionColor.carbon)
                     .frame(maxWidth: .infinity, minHeight: Self.rowHeight)

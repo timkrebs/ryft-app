@@ -315,7 +315,7 @@ private struct SmallReadiness: View {
     /// No snapshot: a dashed outline where the orbit goes and the one thing to do.
     private var openApp: some View {
         VStack(spacing: 8) {
-            Image(systemName: "circle.dashed")
+            Image(ryftSymbol: "circle.dashed")
                 .font(.system(size: 30, weight: .ultraLight))
             Text(Words.status(nil))
                 .font(.caption)
@@ -355,7 +355,7 @@ private struct CircularReadiness: View {
             } else {
                 ZStack {
                     AccessoryWidgetBackground()
-                    Image(systemName: snapshot == nil ? "circle.dashed" : "moon.zzz")
+                    Image(ryftSymbol: snapshot == nil ? "circle.dashed" : "moon.zzz")
                         .font(.title3)
                 }
             }

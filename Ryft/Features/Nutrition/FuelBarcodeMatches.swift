@@ -19,7 +19,7 @@ struct FuelCachedBarcode: View {
     var body: some View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Available offline", systemImage: "icloud.slash").directionText(.labelStrong)
+                Label("Available offline", image: .ryftLocal).directionText(.labelStrong)
                 Text(verbatim: match.name).directionText(.cardTitle)
                 if !match.brand.isEmpty { Text(verbatim: match.brand).directionText(.bodyM) }
             }
@@ -76,7 +76,7 @@ struct FuelBarcodeMatches: View {
     @ViewBuilder private var actions: some View {
         Button(action: search) { Text("Search by name").directionText(.bodyMStrong).frame(minHeight: 44) }
             .accessibilityIdentifier("fuel.barcode.name")
-        Button(action: rescan) { Label("Scan again", systemImage: "viewfinder").directionText(.bodyMStrong).frame(minHeight: 44) }
+        Button(action: rescan) { Label("Scan again", image: .ryftScan).directionText(.bodyMStrong).frame(minHeight: 44) }
             .accessibilityIdentifier("fuel.barcode.rescan")
     }
 
@@ -84,14 +84,14 @@ struct FuelBarcodeMatches: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 if food.type == "custom" {
-                    Label("Your own food", systemImage: "lock").directionText(.captionStrong)
+                    Label("Your own food", image: .ryftLock).directionText(.captionStrong)
                 }
                 Text(verbatim: food.name).directionText(.bodyMStrong)
                 if !food.productDescription().isEmpty {
                     Text(verbatim: food.productDescription()).directionText(.bodyM)
                 }
                 if choice.selected.contains(food.id) {
-                    Label("Already in this meal", systemImage: "checkmark.circle.fill").directionText(.captionStrong)
+                    Label("Already in this meal", image: .ryftSelected).directionText(.captionStrong)
                     Text("Check the amount before adding another serving.").directionText(.captionMedium)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)

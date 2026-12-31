@@ -15,7 +15,7 @@ struct ImportSummaryCard: View {
                     Text("Alpha Progression export", comment: "Training import, step 2: the source, named factually.")
                         .ryftLabelStyle(Theme.textTertiary)
                     Spacer()
-                    Image(systemName: "checkmark")
+                    Image(ryftSymbol: "checkmark")
                         .font(.system(size: GroupedListSpec.checkmarkSize, weight: .regular))
                         .foregroundStyle(Theme.textSecondary)
                         .accessibilityHidden(true)

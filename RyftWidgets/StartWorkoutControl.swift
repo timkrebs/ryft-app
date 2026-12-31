@@ -10,7 +10,7 @@ struct StartWorkoutControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind) {
             ControlWidgetButton(action: OpenWorkoutIntent()) {
-                Label("Workout", systemImage: "dumbbell.fill")
+                Label("Workout", image: .ryftDumbbell)
             }
         }
         .displayName("Start workout")

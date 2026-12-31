@@ -32,7 +32,7 @@ struct ReorderSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if ex.supersetGroup != nil {
-                            Image(systemName: "link")
+                            Image(ryftSymbol: "link")
                                 .font(.system(size: 15, weight: .regular))
                                 .foregroundStyle(Theme.textSecondary)
                                 .accessibilityLabel(Text("In a superset"))

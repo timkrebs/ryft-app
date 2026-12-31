@@ -18,7 +18,7 @@ struct RyftComponentsCatalog: View {
                     RyftSectionHeader(title: Text(verbatim: "Build")) {
                         HStack(spacing: Theme.Ryft.grid) {
                             Text(verbatim: "Why")
-                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                            Image(ryftSymbol: "chevron.right").accessibilityHidden(true)
                         }
                     }
                     Text(verbatim: "Training and recovery").ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)

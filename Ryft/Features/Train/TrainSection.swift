@@ -239,7 +239,7 @@ struct StartWorkoutSheet: View {
                 if prominent {
                     circle("arrow.right")
                 } else if let chevron {
-                    Image(systemName: chevron)
+                    Image(ryftSymbol: chevron)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.textTertiary)
                 }
@@ -259,7 +259,7 @@ struct StartWorkoutSheet: View {
 
     /// The prominent option's 40 pt `background` circle with an ink glyph.
     private func circle(_ systemImage: String) -> some View {
-        Image(systemName: systemImage)
+        Image(ryftSymbol: systemImage)
             .font(.system(size: 16, weight: .regular))
             .foregroundStyle(Theme.textPrimary)
             .frame(width: StartOptionSpec.circle, height: StartOptionSpec.circle)
@@ -295,7 +295,7 @@ struct TrainTodayCard: View {
         } else if let done = model.doneToday {
             Card {
                 HStack(alignment: .top, spacing: Theme.Ryft.space(3)) {
-                    Image(systemName: "checkmark.seal")
+                    Image(ryftSymbol: "checkmark.seal")
                         .font(.system(size: 20))
                         .foregroundStyle(Theme.Ryft.ink)
                         .accessibilityHidden(true)
@@ -371,7 +371,7 @@ struct TrainTodayCard: View {
                 .foregroundStyle(Theme.Ryft.muted)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Image(systemName: "dumbbell.fill")
+            Image(ryftSymbol: "dumbbell.fill")
                 .font(.ryftType(.utility))
                 .foregroundStyle(Theme.Ryft.muted)
                 .accessibilityHidden(true)
@@ -384,7 +384,7 @@ struct TrainTodayCard: View {
         } else if let done = model.doneToday {
             Card {
                 HStack(alignment: .top, spacing: 14) {
-                    Image(systemName: "checkmark.seal")
+                    Image(ryftSymbol: "checkmark.seal")
                         .font(.system(size: 20))
                         .foregroundStyle(Theme.textPrimary)
                         .accessibilityHidden(true)
@@ -460,7 +460,7 @@ struct TrainTodayCard: View {
                 .ryftLabelStyle()
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Image(systemName: "dumbbell.fill")
+            Image(ryftSymbol: "dumbbell.fill")
                 .font(.ryft(.label))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityHidden(true)

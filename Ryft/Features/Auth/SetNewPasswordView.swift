@@ -34,7 +34,7 @@ struct SetNewPasswordView: View {
                 Label {
                     Text("Password saved.")
                 } icon: {
-                    Image(systemName: "checkmark.circle")
+                    Image(ryftSymbol: "checkmark.circle")
                         .font(.system(size: SetNewPasswordSpec.savedGlyph, weight: .regular))
                 }
                 .font(.ryft(.callout))

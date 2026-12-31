@@ -338,7 +338,7 @@ struct MyDayCardBody: View {
                         .ryftType(.body)
                         .foregroundStyle(Theme.Ryft.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
+                    Image(ryftSymbol: "chevron.right")
                         .font(.system(size: GroupedListSpec.chevronSize, weight: .semibold))
                         .foregroundStyle(Theme.Ryft.muted)
                         .accessibilityHidden(true)
@@ -363,7 +363,7 @@ struct MyDayCardBody: View {
                         .font(.ryft(.callout))
                         .foregroundStyle(Theme.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
+                    Image(ryftSymbol: "chevron.right")
                         .font(.system(size: GroupedListSpec.chevronSize, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
                         .accessibilityHidden(true)
@@ -563,15 +563,15 @@ struct MyDayAddMenu: View {
         CircleMenu(systemImage: "plus",
                    accessibilityLabel: Text("Add", comment: "VoiceOver: My Day's plus menu (Add activity, Add sleep, Start strength workout).")) {
             if let add = actions.addActivity {
-                Button(action: add) { Label("Add activity", systemImage: "square.and.pencil") }
+                Button(action: add) { Label("Add activity", image: .ryftWrite) }
                     .accessibilityIdentifier("myday.add.activity")
             }
             if let start = actions.startStrength {
-                Button(action: start) { Label("Start strength workout", systemImage: "dumbbell") }
+                Button(action: start) { Label("Start strength workout", image: .ryftDumbbell) }
                     .accessibilityIdentifier("myday.add.strength")
             }
             if let sleep = actions.addSleep {
-                Button(action: sleep) { Label("Add sleep", systemImage: "bed.double") }
+                Button(action: sleep) { Label("Add sleep", image: .ryftBed) }
                     .accessibilityIdentifier("myday.add.sleep")
             }
         }

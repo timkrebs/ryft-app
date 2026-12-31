@@ -77,7 +77,7 @@ struct CoachRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if content.opens != .nothing {
-                    Image(systemName: "chevron.right")
+                    Image(ryftSymbol: "chevron.right")
                         .imageScale(.small)
                         .font(.ryft(.caption))
                         .foregroundStyle(Theme.textSecondary)

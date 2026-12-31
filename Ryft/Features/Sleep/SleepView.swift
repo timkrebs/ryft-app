@@ -418,7 +418,7 @@ struct SleepNightCards: View {
             VStack(spacing: 14) {
                 if let nap = summary.nap {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label(nap, systemImage: "powersleep")
+                        Label(nap, image: .ryftNap)
                             .font(.ryft(.callout))
                             .foregroundStyle(Theme.textPrimary)
                             .padding(.horizontal, 12)
@@ -454,7 +454,7 @@ struct SleepNightCards: View {
                     Button { showsNeed = true } label: {
                         HStack(spacing: 8) {
                             StatRow(title: "Sleep need", value: summary.need)
-                            Image(systemName: "chevron.right")
+                            Image(ryftSymbol: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.textTertiary)
                                 .accessibilityHidden(true)

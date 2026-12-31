@@ -57,7 +57,7 @@ struct IconDisc: View {
     /// Ryft light: square, the glyph `ink` in a 1 pt `line` square (decorative: the row's words name it); the filled one
     /// `ink` with a `paper` glyph.
     private var ryftBody: some View {
-        Image(systemName: systemImage)
+        Image(ryftSymbol: systemImage)
             .font(.system(size: Self.glyphSize, weight: .light))
             .foregroundStyle(style == .filled ? Theme.Ryft.paper : Theme.Ryft.ink)
             .frame(width: size.diameter, height: size.diameter)
@@ -76,7 +76,7 @@ struct IconDisc: View {
     }
 
     private var existingBody: some View {
-        Image(systemName: systemImage)
+        Image(ryftSymbol: systemImage)
             .font(.system(size: Self.glyphSize, weight: .light))
             .foregroundStyle(Self.glyphInk(style))
             .frame(width: size.diameter, height: size.diameter)

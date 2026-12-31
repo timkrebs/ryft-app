@@ -105,7 +105,7 @@ private struct HeaderAvatar: View {
                     .dynamicTypeSize(...DynamicTypeSize.large)
                     .lineLimit(1)
             } else {
-                Image(systemName: "person").resizable().scaledToFit()
+                Image(ryftSymbol: "person").resizable().scaledToFit()
                     .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)
             }
         }
@@ -125,7 +125,7 @@ private struct HeaderAvatar: View {
                     Text(verbatim: initials)
                         .font(.ryftNumber(size: CircleButton.iconSize, weight: .light))
                 } else {
-                    Image(systemName: "person")
+                    Image(ryftSymbol: "person")
                         .font(.system(size: CircleButton.iconSize, weight: .regular))
                 }
             }

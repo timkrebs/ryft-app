@@ -275,7 +275,7 @@ private struct JournalReminderNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: InlineMessageSpec.glyphGap) {
-                Image(systemName: systemImage)
+                Image(ryftSymbol: systemImage)
                     .font(.system(size: glyphSize))
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityHidden(true)

@@ -255,7 +255,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
         return VStack(spacing: GroupedListSpec.detailGap) {
             HStack(spacing: GroupedListSpec.rowSpacing) {
                 Button { model.move(-1) } label: {
-                    Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    Image(ryftSymbol: "chevron.left").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Previous day"))
                 Text(model.date, format: dayFormat.weekday(.wide).month(.abbreviated).day())
@@ -265,7 +265,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("nutrition.date")
                 Button { model.move(1) } label: {
-                    Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    Image(ryftSymbol: "chevron.right").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Next day"))
                 .disabled(!model.canAdvance)
@@ -482,7 +482,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                     NutritionDisplay.total(total)
                         .foregroundStyle(Theme.textSecondary)
                 }
-                Image(systemName: "circle.fill")
+                Image(ryftSymbol: "circle.fill")
                     .font(.system(size: 5))
                     .opacity(isToday ? 1 : 0)
                     .accessibilityHidden(true)

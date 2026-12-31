@@ -158,7 +158,7 @@ struct PasswordField: View {
                 revealed.toggle()
                 if hadFocus { focus.wrappedValue = .password }
             } label: {
-                Image(systemName: revealed ? "eye.slash" : "eye")
+                Image(ryftSymbol: revealed ? "eye.slash" : "eye")
                     .font(.system(size: AuthScreenSpec.eyeSize, weight: .regular))
                     .foregroundStyle(Theme.textSecondary)
                     // At the accessibility sizes FormField puts it under the field: the glyph on the text's leading edge.
@@ -174,7 +174,7 @@ struct PasswordField: View {
             .accessibilityLabel(revealed ? Text("Hide password") : Text("Show password"))
             .accessibilityShowsLargeContentViewer {
                 Label { revealed ? Text("Hide password") : Text("Show password") } icon: {
-                    Image(systemName: revealed ? "eye.slash" : "eye")
+                    Image(ryftSymbol: revealed ? "eye.slash" : "eye")
                 }
             }
         }

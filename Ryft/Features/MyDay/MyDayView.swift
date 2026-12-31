@@ -333,12 +333,12 @@ private struct MyDayRowEditing: ViewModifier {
         if offers, let delete {
             content
                 .contextMenu {
-                    if let edit { Button { edit(item) } label: { Label("Edit", systemImage: "pencil") } }
+                    if let edit { Button { edit(item) } label: { Label("Edit", image: .ryftEdit) } }
                     Button(role: .destructive) { delete(item) } label: {
                         if item.isManualSleep {
-                            Label("Delete this entry", systemImage: "trash")
+                            Label("Delete this entry", image: .ryftTrash)
                         } else {
-                            Label("Delete", systemImage: "trash")
+                            Label("Delete", image: .ryftTrash)
                         }
                     }
                 }

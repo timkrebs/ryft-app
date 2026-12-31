@@ -134,7 +134,7 @@ struct DirectionScanReview: View {
                 .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).accessibilityFocused($focused)
             Spacer(minLength: 0)
             Button { requestExit(close: true) } label: {
-                Image(systemName: "xmark").font(.body.bold()).frame(width: 44, height: 44)
+                Image(ryftSymbol: "xmark").font(.body.bold()).frame(width: 44, height: 44)
                     .background(DirectionColor.pure, in: Circle())
             }.accessibilityLabel(Text("Close"))
         }
@@ -158,7 +158,7 @@ struct DirectionScanReview: View {
                                         search: { target = .replace(row.id) })
             }
             Button { target = .add } label: {
-                Label("Add food", systemImage: "plus").directionText(.bodyMStrong).frame(minHeight: 44)
+                Label("Add food", image: .ryftPlus).directionText(.bodyMStrong).frame(minHeight: 44)
             }.disabled(!model.canEdit || model.rows.count >= NutritionMealEditor.maximumItems || search == nil)
         }
         .fuelGroup(1, visible: shown, reduceMotion: motion.reduceMotion)
@@ -293,7 +293,7 @@ private struct DirectionScanIngredient: View {
             model.setAmount(result, for: row.id)
             AccessibilityNotification.Announcement(formatted(result)).post()
         } label: {
-            Image(systemName: increase ? "plus" : "minus").font(.body.bold()).frame(width: 44, height: 44)
+            Image(ryftSymbol: increase ? "plus" : "minus").font(.body.bold()).frame(width: 44, height: 44)
         }
         .accessibilityLabel(Text(increase ? "scan_more" : "scan_less", tableName: "Direction"))
         .accessibilityValue(Text(verbatim: (row.foodName ?? row.label) + ", " + quantity))

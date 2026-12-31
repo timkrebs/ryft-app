@@ -70,7 +70,7 @@ struct BodyDetailsFields: View {
                             Button {
                                 sex = selected ? nil : option
                             } label: {
-                                ValueChip(selected ? Text(Image(systemName: "checkmark")) + Text(verbatim: " ") + title : title)
+                                ValueChip(selected ? Text(Image(ryftSymbol: "checkmark")) + Text(verbatim: " ") + title : title)
                                     .frame(minHeight: Theme.Metrics.minHitTarget)
                             }
                             .buttonStyle(.plain)
@@ -112,7 +112,7 @@ struct SexMenuRow: View {
             ForEach(Sex.allCases, id: \.self) { sex in
                 Button { choose(sex) } label: {
                     if selection == sex {
-                        Label { Text(sex.title) } icon: { Image(systemName: "checkmark") }
+                        Label { Text(sex.title) } icon: { Image(ryftSymbol: "checkmark") }
                     } else {
                         Text(sex.title)
                     }

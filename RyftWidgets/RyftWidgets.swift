@@ -146,7 +146,7 @@ struct WorkoutIslandLabel: View {
         Label {
             Text(workout.label).font(.caption.weight(.medium))
         } icon: {
-            Image(systemName: workout.glyph).font(.caption)
+            Image(ryftSymbol: workout.glyph).font(.caption)
         }
         .foregroundStyle(workout.inks.islandLabel.island)
         .padding(.leading, 4)
@@ -193,7 +193,7 @@ struct WorkoutGlyph: View {
     let workout: WorkoutShown
 
     var body: some View {
-        Image(systemName: workout.glyph)
+        Image(ryftSymbol: workout.glyph)
             .foregroundStyle(workout.inks.islandLabel.island)
             .dynamicTypeSize(...WorkoutActivityLook.glanceLargestType)
             .accessibilityLabel(Text(workout.label))
