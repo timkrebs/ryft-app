@@ -272,6 +272,58 @@ struct APIClientStatusTests {
     }
 
     @MainActor
+    @Test(arguments: [403, 404, 409])
+    func mealRefusalSurvivesAFailedDocumentUpdateAndRelaunch(_ status: Int) async throws {
+        let documents = DocumentRefusingPersistence(base: TrainStore(inMemory: true))
+        let credentials = HeldCredentials()
+        let (env, diary, meal, api) = try await queuedMeal(credentials: credentials, persistence: documents)
+        let account = try #require(env.auth.accountID)
+        credentials.hold.release()
+        documents.refuses = true
+        let refusal = status == 403 ? Self.codeBody("consent_required") : Data()
+        StubURLProtocol.script([.init(status: status, body: refusal),
+                                .init(status: 200, body: Data(NutritionDiaryFixtures.meal.utf8))])
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(diary.pending == meal && diary.pendingNeedsResubmission)
+        documents.refuses = false
+        let reopened = AppEnvironment.test(clock: TestClock(now: env.clock.now()), auth: env.auth, flags: [.nutritionDiaryEnabled: true],
+                                          persistence: documents.base, defaults: env.defaults)
+        reopened.confirmedConsent = env.confirmedConsent
+        let next = NutritionDiaryModel(env: reopened, api: api, account: account, timezone: "UTC")
+        await reopened.mealOutbox.resume(in: reopened, api: api)
+        #expect(StubURLProtocol.requests.count == 1)
+        #expect(next.pending == meal && next.pendingNeedsResubmission)
+        _ = try await next.create(meal)
+        #expect(StubURLProtocol.requests.count == 2)
+        #expect(next.pending == nil)
+    }
+
+    @MainActor
+    @Test func uncommittedMealResubmissionCannotBeSentByAnotherSave() async throws {
+        let documents = DocumentRefusingPersistence(base: TrainStore(inMemory: true))
+        let credentials = HeldCredentials()
+        let (env, diary, meal, api) = try await queuedMeal(credentials: credentials, persistence: documents)
+        credentials.hold.release()
+        StubURLProtocol.script([.init(status: 404, body: Data()),
+                                .init(status: 200, body: Data(NutritionDiaryFixtures.meal.utf8))])
+        await env.mealOutbox.resume(in: env, api: api)
+        try #require(diary.pendingNeedsResubmission)
+        documents.context.autosaveEnabled = false
+        documents.refuses = true
+        documents.stagesRefusedUpdate = true
+        await #expect(throws: NutritionInputError.storage) { try await diary.create(meal) }
+        #expect(diary.pendingNeedsResubmission && diary.pending == meal)
+        documents.refuses = false
+        try #require(documents.save())
+        let fresh = NutritionMealOutbox()
+        await fresh.resume(in: env, api: api)
+        #expect(StubURLProtocol.requests.count == 1)
+        #expect(diary.pendingNeedsResubmission)
+        _ = try await diary.create(meal)
+        #expect(StubURLProtocol.requests.count == 2 && diary.pending == nil)
+    }
+
+    @MainActor
     @Test(arguments: [200, 201, 409])
     func explicitResaveStopsOnConflict(_ response: Int) async throws {
         let credentials = HeldCredentials()

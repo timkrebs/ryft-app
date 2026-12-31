@@ -55,7 +55,9 @@ final class NutritionMealOutbox {
     }
 
     private func isBound(_ entry: Entry, in env: AppEnvironment) -> Bool {
-        entry.grant != nil && entry.grant == env.confirmedConsent() && (entry.withdrawalGeneration ?? 0) == env.consent.withdrawalRevision
+        guard let account = env.auth.accountID,
+              env.defaults.string(forKey: reviewKey(account)) != entry.meal.clientRequestId.uuidString else { return false }
+        return entry.grant != nil && entry.grant == env.confirmedConsent() && (entry.withdrawalGeneration ?? 0) == env.consent.withdrawalRevision
     }
 
     func isSending(_ meal: NutritionMealWrite, owner: AccountBinding) -> Bool {
@@ -83,9 +85,27 @@ final class NutritionMealOutbox {
         revision += 1
     }
 
+    private func reviewKey(_ account: String) -> String { "nutrition.review.\(account)" }
+
+    private func committed(_ draft: Entry, account: String, in env: AppEnvironment) -> Bool {
+        guard let store = env.accountDocuments, !env.isLive || store.isDurable,
+              let data = try? store.committedDocumentData(key: "nutrition.pending.\(account)") else { return false }
+        return WireCoding.decode(Entry.self, data) == draft
+    }
+
+    private func requireReview(_ meal: NutritionMealWrite, account: String, in env: AppEnvironment) {
+        // A refused document update can leave the old grant on disk. As with discard, keep only
+        // the request ID outside SwiftData until the unbound draft itself is committed.
+        let key = reviewKey(account)
+        env.defaults.set(meal.clientRequestId.uuidString, forKey: key)
+        let draft = Entry(meal: meal, grant: nil, withdrawalGeneration: env.consent.withdrawalRevision)
+        persist(draft, account: account, in: env)
+        if committed(draft, account: account, in: env) { env.defaults.removeObject(forKey: key) }
+    }
+
     func consentWithdrawn(in env: AppEnvironment) {
         guard let account = env.auth.accountID, let entry = entry(account, in: env), entry.grant != nil else { return }
-        persist(Entry(meal: entry.meal, grant: nil, withdrawalGeneration: env.consent.withdrawalRevision), account: account, in: env)
+        requireReview(entry.meal, account: account, in: env)
     }
 
     /// An explicit Save binds the draft to the current grant. Automatic replay never changes that binding.
@@ -101,7 +121,11 @@ final class NutritionMealOutbox {
         let withdrawn = env.consentWithdrawn || gate == .gate(.consentRequired)
         let draft = Entry(meal: meal, grant: withdrawn ? nil : env.confirmedConsent(), withdrawalGeneration: env.consent.withdrawalRevision)
         persist(draft, account: account, in: env)
-        guard entry(account, in: env) == draft else { throw NutritionInputError.storage }
+        guard entry(account, in: env) == draft, committed(draft, account: account, in: env) else {
+            env.defaults.set(meal.clientRequestId.uuidString, forKey: reviewKey(account))
+            throw NutritionInputError.storage
+        }
+        env.defaults.removeObject(forKey: reviewKey(account))
         guard env.connectivity.isOnline else { throw NutritionInputError.offline }
         guard draft.grant != nil else { throw NutritionInputError.mealConsent }
         return try await send(draft, account: account, api: api, env: env, owner: owner)
@@ -148,7 +172,7 @@ final class NutritionMealOutbox {
         } catch let error as APIError {
             if (error.gate == .consentRequired || error.status == 404 || error.status == 409), owner.isCurrent(in: env),
                entry(account, in: env) == draft {
-                persist(Entry(meal: meal, grant: nil, withdrawalGeneration: env.consent.withdrawalRevision), account: account, in: env)
+                requireReview(meal, account: account, in: env)
             }
             throw error
         }
@@ -192,6 +216,9 @@ final class NutritionMealOutbox {
                 guard store.document(Entry.self, key: key) == nil, try store.committedDocumentData(key: key) == nil else { return }
             } else if live?.meal.clientRequestId.uuidString == id || committed?.meal.clientRequestId.uuidString == id {
                 return
+            }
+            if env.defaults.string(forKey: reviewKey(account)) == id {
+                env.defaults.removeObject(forKey: reviewKey(account))
             }
             env.defaults.removeObject(forKey: discardKey(account))
         } catch {
