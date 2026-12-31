@@ -171,7 +171,7 @@ struct ActivityStateMark: View {
             if let word = state.shownWord {
                 HStack(alignment: .firstTextBaseline, spacing: ActivityStateMarkSpec.glyphGap) {
                     if case .uploading = state {
-                        Image(systemName: "arrow.up.circle")
+                        Image(ryftSymbol: "arrow.up.circle")
                             .font(.system(size: ActivityStateMarkSpec.glyphSize, weight: .regular))
                             .accessibilityHidden(true)
                     }
@@ -205,7 +205,7 @@ struct ActivityStateMark: View {
             if let word = state.shownWord {
                 HStack(alignment: .firstTextBaseline, spacing: ActivityStateMarkSpec.glyphGap) {
                     if case .uploading = state {
-                        Image(systemName: "arrow.up.circle")
+                        Image(ryftSymbol: "arrow.up.circle")
                             .font(.system(size: ActivityStateMarkSpec.glyphSize, weight: .regular))
                             .accessibilityHidden(true)
                     }

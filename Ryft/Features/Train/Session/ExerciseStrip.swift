@@ -62,7 +62,7 @@ struct ExerciseTile: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
         VStack(spacing: 3) {
-            Image(systemName: symbol)
+            Image(ryftSymbol: symbol)
                 .font(.system(size: isLarge ? 24 : 20, weight: .medium))
                 // A fixed box, so the numbers below it share one baseline.
                 .frame(width: isLarge ? 26 : 22, height: isLarge ? 26 : 22)
@@ -79,7 +79,7 @@ struct ExerciseTile: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if isDone {
-                Image(systemName: "checkmark")
+                Image(ryftSymbol: "checkmark")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Theme.background)
                     .frame(width: Self.badge, height: Self.badge)
@@ -205,7 +205,7 @@ struct ExerciseStrip: View {
 
     private var addTile: some View {
         Button(action: onAdd) {
-            Image(systemName: "plus")
+            Image(ryftSymbol: "plus")
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: Self.tileSize(typeSize), height: Self.tileSize(typeSize))

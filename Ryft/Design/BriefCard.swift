@@ -287,7 +287,7 @@ private struct BriefCardHeader: View {
         HStack(spacing: Theme.Ryft.grid) {
             Text(verbatim: content.why)
                 .ryftType(.utilityCaps)
-            Image(systemName: "chevron.right")
+            Image(ryftSymbol: "chevron.right")
                 .resizable()
                 .scaledToFit()
                 .frame(width: Self.ryftChevron, height: Self.ryftChevron)
@@ -326,7 +326,7 @@ private struct BriefCardHeader: View {
     private var why: some View {
         HStack(spacing: 4) {
             Text(verbatim: content.why)
-            Image(systemName: "chevron.right").imageScale(.small)
+            Image(ryftSymbol: "chevron.right").imageScale(.small)
         }
         .font(.ryft(.caption))
         .foregroundStyle(Theme.textSecondary)

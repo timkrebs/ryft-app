@@ -288,7 +288,7 @@ struct ReportProblemView: View {
                                 .foregroundStyle(Theme.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: includedOpen ? "chevron.up" : "chevron.down")
+                            Image(ryftSymbol: includedOpen ? "chevron.up" : "chevron.down")
                                 .font(.system(size: GroupedListSpec.chevronSize * chevronScale, weight: .semibold))
                                 .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
                                 .accessibilityHidden(true)
@@ -368,7 +368,7 @@ struct ReportProblemView: View {
         case (false, _): "Saved. It will be sent as soon as you're back online. You can close the app."
         }
         return VStack(spacing: ReportProblemLayout.outcomeGap) {
-            Image(systemName: sent ? "checkmark" : "clock")
+            Image(ryftSymbol: sent ? "checkmark" : "clock")
                 .font(.system(size: ReportProblemLayout.outcomeGlyph, weight: .light))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: ReportProblemLayout.outcomeCircle, height: ReportProblemLayout.outcomeCircle)

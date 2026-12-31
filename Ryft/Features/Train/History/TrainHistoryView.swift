@@ -97,7 +97,7 @@ struct TrainOfflineNote: View {
             Text(verbatim: Self.text(fetchedAt: fetchedAt, offline: offline, now: now))
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
-            Image(systemName: offline ? "wifi.slash" : "clock")
+            Image(ryftSymbol: offline ? "wifi.slash" : "clock")
         }
         .font(.ryft(.caption))
         .monospacedDigit()
@@ -215,7 +215,7 @@ struct TrainHistoryPage: View {
     private var empty: some View {
         PlaceholderRow(height: ActivityListRowSpec.minHeight, radius: ActivityListRowSpec.radius) {
             HStack(alignment: .center, spacing: TrainHistoryLayout.emptyGlyphGap) {
-                Image(systemName: "dumbbell")
+                Image(ryftSymbol: "dumbbell")
                     .font(.system(size: TrainHistoryLayout.emptyGlyphSize, weight: .light))
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityHidden(true)

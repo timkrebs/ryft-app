@@ -186,7 +186,7 @@ struct NutritionFoodPicker: View {
                     editing = false
                     copying = true
                 } label: {
-                    Label("Copy from diary", systemImage: "doc.on.doc")
+                    Label("Copy from diary", image: .ryftCopy)
                         .directionText(.bodyMStrong).frame(maxWidth: .infinity, minHeight: 44)
                         .background(DirectionColor.pure, in: Capsule())
                 }
@@ -321,7 +321,7 @@ struct NutritionFoodPicker: View {
     private var directionSearchControls: some View {
         VStack(spacing: 10) {
             HStack {
-                Image(systemName: searchesBarcode ? "barcode" : "magnifyingglass").accessibilityHidden(true)
+                Image(ryftSymbol: searchesBarcode ? "barcode" : "magnifyingglass").accessibilityHidden(true)
                 if searchesBarcode {
                     TextField("Barcode digits", text: $barcode, prompt: Text("Barcode digits").foregroundColor(DirectionColor.muted))
                         .keyboardType(.numberPad).focused($editing)
@@ -339,14 +339,14 @@ struct NutritionFoodPicker: View {
                 }
                 if !searchesBarcode, !query.isEmpty {
                     Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                        Image(ryftSymbol: "xmark.circle.fill").frame(width: 44, height: 44)
                     }.accessibilityLabel(Text("Clear search"))
                 }
                 Button {
                     cameraCode = nil
                     searchesBarcode.toggle()
                 } label: {
-                    Image(systemName: searchesBarcode ? "magnifyingglass" : "barcode").frame(width: 44, height: 44)
+                    Image(ryftSymbol: searchesBarcode ? "magnifyingglass" : "barcode").frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(searchesBarcode ? Text("Search foods") : Text("Barcode"))
                 .accessibilityIdentifier("nutrition.barcodeMode")
@@ -360,7 +360,7 @@ struct NutritionFoodPicker: View {
             } label: {
                 Label {
                     Text("fuel_scan_action", tableName: "Direction")
-                } icon: { Image(systemName: "viewfinder") }
+                } icon: { Image(ryftSymbol: "viewfinder") }
                 .directionText(.bodyMStrong).frame(maxWidth: .infinity, minHeight: 48)
                 .foregroundStyle(DirectionColor.pure).background(DirectionColor.scoreSurface, in: Capsule())
             }
@@ -605,7 +605,7 @@ struct NutritionFoodPicker: View {
                                                                editingID: item.id))
                 quickAddFeedback += 1
             } label: {
-                Image(systemName: choice == nil ? "chevron.right" : "plus")
+                Image(ryftSymbol: choice == nil ? "chevron.right" : "plus")
                     .frame(width: 44, height: 44)
                     .foregroundStyle(DirectionColor.carbon)
                     .background(DirectionColor.cloud, in: Circle())

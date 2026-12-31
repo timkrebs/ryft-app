@@ -51,7 +51,7 @@ struct FuelProductLabel: View {
         let portion = food.describedSelection?.summary(locale: locale) ?? ""
         VStack(alignment: .leading, spacing: 3) {
             if selected {
-                Label("In this meal", systemImage: "checkmark.circle.fill")
+                Label("In this meal", image: .ryftSelected)
                     .directionText(.captionStrong)
             }
             Text(verbatim: food.name).directionText(.bodyMStrong)

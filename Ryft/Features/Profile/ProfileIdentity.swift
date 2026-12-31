@@ -257,7 +257,7 @@ struct ProfileAvatar: View {
                     .lineLimit(1)
                     .fixedSize()
             } else {
-                Image(systemName: "person")
+                Image(ryftSymbol: "person")
                     .font(.system(size: L.initialsSize, weight: .light))
                     .foregroundStyle(Theme.textPrimary)
             }

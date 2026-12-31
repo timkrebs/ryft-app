@@ -213,7 +213,7 @@ struct RestChoicesSheet: View {
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
                 if isCurrent {
-                    Image(systemName: "checkmark")
+                    Image(ryftSymbol: "checkmark")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                 }

@@ -26,7 +26,7 @@ struct ImportResumeRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if dismiss == nil {
-                        Image(systemName: "chevron.right")
+                        Image(ryftSymbol: "chevron.right")
                             .font(.system(size: ActivityListRowSpec.chevronSize, weight: .semibold))
                             .foregroundStyle(Theme.textTertiary)
                             .accessibilityHidden(true)

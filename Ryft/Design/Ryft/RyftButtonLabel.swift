@@ -28,7 +28,7 @@ struct RyftButtonLabel: View {
                         if busy {
                             ProgressView().controlSize(.small).tint(Theme.Ryft.ink)
                         } else {
-                            Image(systemName: isSheetCommit ? PillButton.Icon.forward : glyph).resizable().scaledToFit()
+                            Image(ryftSymbol: isSheetCommit ? PillButton.Icon.forward : glyph).resizable().scaledToFit()
                                 .frame(width: Self.glyphSize, height: Self.glyphSize)
                         }
                     }

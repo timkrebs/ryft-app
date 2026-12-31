@@ -245,7 +245,7 @@ struct NutritionView: View {
 
     private var dayPicker: some View {
         HStack(spacing: GroupedListSpec.rowSpacing) {
-            Button { model.move(-1) } label: { Image(systemName: "chevron.left") }
+            Button { model.move(-1) } label: { Image(ryftSymbol: "chevron.left") }
                 .accessibilityLabel(Text("Previous day"))
                 .frame(minWidth: 44, minHeight: 44)
             Text(model.date, format: .dateTime.weekday(.wide).month(.abbreviated).day())
@@ -253,7 +253,7 @@ struct NutritionView: View {
                 .font(.ryft(.label))
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("nutrition.date")
-            Button { model.move(1) } label: { Image(systemName: "chevron.right") }
+            Button { model.move(1) } label: { Image(ryftSymbol: "chevron.right") }
                 .accessibilityLabel(Text("Next day"))
                 .frame(minWidth: 44, minHeight: 44)
                 .disabled(!model.canAdvance)

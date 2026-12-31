@@ -447,7 +447,7 @@ private struct SessionExerciseCard: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right")
+            Image(ryftSymbol: "chevron.right")
                 .font(.system(size: GroupedListSpec.chevronSize, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
         }

@@ -41,7 +41,7 @@ struct TodayQuickLogButton: View {
 
     private var ryftBody: some View {
         Button(action: open) {
-            Image(systemName: "plus")
+            Image(ryftSymbol: "plus")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.Ryft.paper)
                 .frame(width: Self.ryftSide, height: Self.ryftSide)
@@ -55,7 +55,7 @@ struct TodayQuickLogButton: View {
 
     private var existingBody: some View {
         Button(action: open) {
-            Image(systemName: "plus")
+            Image(ryftSymbol: "plus")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.background)
                 .frame(width: Theme.Metrics.pillHeight, height: Theme.Metrics.pillHeight)

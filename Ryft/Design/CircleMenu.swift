@@ -27,13 +27,13 @@ struct CircleMenu<Items: View>: View {
         Menu {
             items
         } label: {
-            Image(systemName: systemImage)
+            Image(ryftSymbol: systemImage)
                 .font(.system(size: iconSize, weight: .regular))
                 .modifier(CircleButtonLook())
         }
         .accessibilityLabel(accessibilityLabel)
         .accessibilityShowsLargeContentViewer {
-            Label { accessibilityLabel } icon: { Image(systemName: systemImage) }
+            Label { accessibilityLabel } icon: { Image(ryftSymbol: systemImage) }
         }
     }
 }
@@ -45,8 +45,8 @@ private struct CircleMenuPreviewBoard: View {
     var body: some View {
         HStack(spacing: 8) {
             CircleMenu(systemImage: "ellipsis", accessibilityLabel: Text(verbatim: "More")) {
-                Button {} label: { Label { Text(verbatim: "Edit") } icon: { Image(systemName: "pencil") } }
-                Button(role: .destructive) {} label: { Label { Text(verbatim: "Delete") } icon: { Image(systemName: "trash") } }
+                Button {} label: { Label { Text(verbatim: "Edit") } icon: { Image(ryftSymbol: "pencil") } }
+                Button(role: .destructive) {} label: { Label { Text(verbatim: "Delete") } icon: { Image(ryftSymbol: "trash") } }
             }
             CircleButton(systemImage: "ellipsis", accessibilityLabel: Text(verbatim: "More")) {}
             CircleMenu(systemImage: "ellipsis", accessibilityLabel: Text(verbatim: "More")) {
@@ -56,7 +56,7 @@ private struct CircleMenuPreviewBoard: View {
             CircleButton(systemImage: "ellipsis", accessibilityLabel: Text(verbatim: "More")) {}
                 .disabled(true)
             CircleMenu(systemImage: "plus", accessibilityLabel: Text(verbatim: "Add")) {
-                Button {} label: { Label { Text(verbatim: "Add activity") } icon: { Image(systemName: "square.and.pencil") } }
+                Button {} label: { Label { Text(verbatim: "Add activity") } icon: { Image(ryftSymbol: "square.and.pencil") } }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

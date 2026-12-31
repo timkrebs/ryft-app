@@ -65,7 +65,7 @@ struct NeedDisclosure: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
+                Image(ryftSymbol: "chevron.right")
                     .font(usesRyftScope ? .ryftType(.utility) : .system(size: GroupedListSpec.chevronSize * glyphScale, weight: .semibold))
                     .foregroundStyle(usesRyftScope ? Theme.Ryft.muted : Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -727,7 +727,7 @@ private struct ScheduleNoticeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: InlineMessageSpec.glyphGap) {
-                Image(systemName: systemImage)
+                Image(ryftSymbol: systemImage)
                     .font(.system(size: glyphSize))
                     .foregroundStyle(tone == .attention ? Theme.warning : Theme.textSecondary)
                     .accessibilityHidden(true)
@@ -741,7 +741,7 @@ private struct ScheduleNoticeRow: View {
                 Button(action: openSettings) {
                     HStack(spacing: 4) {
                         Text("Open Settings")
-                        Image(systemName: PillButton.Icon.linkOut)
+                        Image(ryftSymbol: PillButton.Icon.linkOut)
                             .imageScale(.small)
                             .accessibilityHidden(true)
                     }

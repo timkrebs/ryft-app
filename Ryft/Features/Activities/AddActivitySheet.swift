@@ -159,7 +159,7 @@ struct AddActivitySheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if !model.sportLocked {
-                        Image(systemName: "chevron.up.chevron.down")
+                        Image(ryftSymbol: "chevron.up.chevron.down")
                             .font(.system(size: ActivitiesLayout.chevronSize, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary.opacity(ActivitiesLayout.chevronOpacity))
                             .accessibilityHidden(true)
@@ -387,7 +387,7 @@ struct AddActivitySheet: View {
         if count >= 400 {
             HStack(alignment: .firstTextBaseline, spacing: ActivitiesLayout.issueGlyphGap) {
                 if count >= AddActivityModel.notesLimit {
-                    Image(systemName: "exclamationmark.circle")
+                    Image(ryftSymbol: "exclamationmark.circle")
                         .font(.ryft(.caption))
                         .foregroundStyle(Theme.textPrimary)
                         .accessibilityHidden(true)
@@ -503,7 +503,7 @@ struct IssueLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: ActivitiesLayout.issueGlyphGap) {
-            Image(systemName: "exclamationmark.circle")
+            Image(ryftSymbol: "exclamationmark.circle")
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityHidden(true)

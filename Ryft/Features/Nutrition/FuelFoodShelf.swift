@@ -173,7 +173,7 @@ struct FuelShelfView: View {
                 FuelProductLabel(food: food, selected: selectedIDs.contains(food.id))
             }
             Button { fast ? add(food) : open(food) } label: {
-                Image(systemName: fast ? "plus" : "chevron.right").font(.body.weight(.semibold))
+                Image(ryftSymbol: fast ? "plus" : "chevron.right").font(.body.weight(.semibold))
                     .frame(width: 44, height: 44).background(DirectionColor.cloud, in: Circle())
             }
             .accessibilityLabel(fast ? Text("Add \(food.name)") : Text("Check amount"))

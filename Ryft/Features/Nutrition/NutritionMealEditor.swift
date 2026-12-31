@@ -297,7 +297,7 @@ struct NutritionMealEditor: View {
                         GroupedRowLabel(Text(verbatim: item.name), detail: itemQuantity(item))
                     }
                     Button(role: .destructive) { items.removeAll { $0.id == item.id } } label: {
-                        Image(systemName: "minus.circle")
+                        Image(ryftSymbol: "minus.circle")
                             .frame(minWidth: 44, minHeight: 44)
                             .foregroundStyle(Theme.alert)
                     }

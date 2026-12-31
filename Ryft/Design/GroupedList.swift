@@ -623,7 +623,7 @@ struct GroupedRowLabel: View {
             EmptyView()
         case .chevron:
             if isRyftTodaySheet {
-                Image(systemName: "chevron.right").resizable().scaledToFit()
+                Image(ryftSymbol: "chevron.right").resizable().scaledToFit()
                     .frame(width: 14, height: 14).foregroundStyle(Theme.Ryft.muted).accessibilityHidden(true)
             } else {
                 decoration("chevron.right", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
@@ -678,7 +678,7 @@ struct GroupedRowLabel: View {
     }
 
     private func decoration(_ name: String, size: CGFloat, weight: Font.Weight, color: Color) -> some View {
-        Image(systemName: name)
+        Image(ryftSymbol: name)
             .font(.system(size: size * glyphScale, weight: weight))
             .foregroundStyle(color)
             .accessibilityHidden(true)
@@ -710,7 +710,7 @@ private struct GroupedRowText: View {
         HStack(alignment: .center, spacing: GroupedListSpec.rowSpacing) {
             if let icon {
                 if isRyftTodaySheet {
-                    Image(systemName: icon).resizable().scaledToFit()
+                    Image(ryftSymbol: icon).resizable().scaledToFit()
                         .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)
                         .foregroundStyle(Theme.Ryft.ink)
                         .frame(width: Theme.Ryft.space(8), height: Theme.Ryft.space(8))
@@ -765,7 +765,7 @@ struct RyftRowIcon: View {
     let systemImage: String
 
     var body: some View {
-        Image(systemName: systemImage)
+        Image(ryftSymbol: systemImage)
             .resizable()
             .scaledToFit()
             .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)

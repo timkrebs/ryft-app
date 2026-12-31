@@ -241,7 +241,7 @@ struct OnboardingPoint: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: OnboardingPointSpec.stackedGap))
             : AnyLayout(HStackLayout(alignment: .top, spacing: OnboardingPointSpec.glyphGap))
         layout {
-            Image(systemName: symbol)
+            Image(ryftSymbol: symbol)
                 .font(.system(size: OnboardingPointSpec.glyphSize, weight: .regular))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: OnboardingPointSpec.glyphColumn, alignment: typeSize.isAccessibilitySize ? .leading : .center)
@@ -582,7 +582,7 @@ struct CheckboxToggleStyle: ToggleStyle {
                 configuration.isOn.toggle()
             } label: {
                 HStack(alignment: .top, spacing: ConsentSpec.glyphGap) {
-                    Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                    Image(ryftSymbol: configuration.isOn ? "checkmark.square.fill" : "square")
                         .font(.system(size: glyph, weight: .regular))
                         .foregroundStyle(configuration.isOn ? Theme.textPrimary : Theme.textSecondary)
                     configuration.label

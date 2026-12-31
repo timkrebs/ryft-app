@@ -113,7 +113,7 @@ struct FuelMealFields: View {
             }
             if let scan {
                 Button(action: scan) {
-                    Label("Scan next product", systemImage: "barcode.viewfinder")
+                    Label("Scan next product", image: .ryftReadCode)
                         .directionText(.bodyMStrong).frame(maxWidth: .infinity, minHeight: 48)
                         .foregroundStyle(DirectionColor.pure).background(DirectionColor.scoreSurface, in: Capsule())
                 }

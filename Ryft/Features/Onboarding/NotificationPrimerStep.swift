@@ -76,7 +76,7 @@ struct NotificationPrimer: View {
     private var ryftCard: some View {
         Card {
             VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
-                Label { title } icon: { Image(systemName: "bell.badge") }
+                Label { title } icon: { Image(ryftSymbol: "bell.badge") }
                     .ryftType(.cardTitle)
                     .foregroundStyle(Theme.Ryft.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -106,7 +106,7 @@ struct NotificationPrimer: View {
         } else {
             Card {
                 VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
-                    Label { title } icon: { Image(systemName: "bell.badge") }
+                    Label { title } icon: { Image(ryftSymbol: "bell.badge") }
                         .font(.ryft(.headline))
                         .accessibilityAddTraits(.isHeader)
                     example

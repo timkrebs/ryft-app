@@ -139,7 +139,7 @@ struct TrackerCheckView: View {
     private var permissionCard: some View {
         GroupedCard {
             HStack(alignment: .firstTextBaseline, spacing: InlineMessageSpec.glyphGap) {
-                Image(systemName: "lock")
+                Image(ryftSymbol: "lock")
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityHidden(true)
@@ -262,7 +262,7 @@ private struct TrackerCheckBlock: View {
 
     private var header: some View {
         HStack(spacing: CheckSyncSpec.rowGlyphGap) {
-            Image(systemName: tracker.symbol)
+            Image(ryftSymbol: tracker.symbol)
                 .font(.system(size: headerGlyph, weight: .regular))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: headerGlyphWidth)
@@ -400,7 +400,7 @@ private struct TrackerCheckBlock: View {
     private var silent: some View {
         GroupedCard {
             VStack(alignment: .leading, spacing: CheckSyncSpec.stepSpacing) {
-                Image(systemName: "tray")
+                Image(ryftSymbol: "tray")
                     .font(.system(size: trayGlyph, weight: .light))
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityHidden(true)

@@ -18,7 +18,7 @@ struct ImportWarningsList: View {
                 withAnimation(Theme.Motion.respecting(reduceMotion)) { isExpanded.toggle() }
             } label: {
                 HStack(alignment: .top, spacing: GroupedListSpec.rowSpacing) {
-                    Image(systemName: "exclamationmark.circle")
+                    Image(ryftSymbol: "exclamationmark.circle")
                         .font(.system(size: GroupedListSpec.glyphSize, weight: .regular))
                         .foregroundStyle(Theme.warning)
                         .padding(.top, 1)
@@ -34,7 +34,7 @@ struct ImportWarningsList: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
-                    Image(systemName: "chevron.down")
+                    Image(ryftSymbol: "chevron.down")
                         .font(.system(size: GroupedListSpec.chevronSize, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))

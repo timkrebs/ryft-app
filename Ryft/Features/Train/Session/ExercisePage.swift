@@ -150,7 +150,7 @@ struct ExercisePage: View {
                         .foregroundStyle(Theme.textPrimary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "chevron.right")
+                    Image(ryftSymbol: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Theme.textTertiary)
                 }
@@ -178,7 +178,7 @@ struct ExercisePage: View {
             Menu {
                 menuItems
             } label: {
-                Image(systemName: "ellipsis")
+                Image(ryftSymbol: "ellipsis")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: 44, height: 44)
@@ -201,7 +201,7 @@ struct ExercisePage: View {
     private var supersetLine: some View {
         let partners = controller.supersetPartners(of: exercise).map(\.name)
         if !partners.isEmpty {
-            Label("Superset with \(partners.formatted())", systemImage: "link")
+            Label("Superset with \(partners.formatted())", image: .ryftLink)
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(minHeight: 20)
@@ -293,7 +293,7 @@ struct ExercisePage: View {
                 onSheet(.notes(exercise.id))
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "note.text")
+                    Image(ryftSymbol: "note.text")
                         .font(.system(size: 13, weight: .regular))
                     Text(exercise.notes)
                         .font(.ryft(.caption))
@@ -316,14 +316,14 @@ struct ExercisePage: View {
             withAnimation(motion) { controller.setWarmups(expanded: !isExpanded, for: exercise) }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "flame")
+                Image(ryftSymbol: "flame")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.textSecondary)
                 warmupTitle
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "chevron.down")
+                Image(ryftSymbol: "chevron.down")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.textTertiary)
                     .rotationEffect(.degrees(isExpanded ? 180 : 0))
@@ -360,7 +360,7 @@ struct ExercisePage: View {
             controller.addWarmup(to: exercise)
         } label: {
             Label(String(localized: "Add warm-up set", comment: "Exercise menu in a workout: adds a warm-up set to this exercise."),
-                  systemImage: "plus")
+                  image: .ryftPlus)
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textPrimary.opacity(Self.quietLink))
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -402,7 +402,7 @@ struct ExercisePage: View {
         Button {
             controller.addSet(to: exercise)
         } label: {
-            Label("Add set", systemImage: "plus")
+            Label("Add set", image: .ryftPlus)
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textPrimary.opacity(Self.quietLink))
                 .frame(maxWidth: .infinity, minHeight: 48)
@@ -630,7 +630,7 @@ struct SessionChip: View {
     static let edge = Theme.textPrimary.opacity(LiveSessionSpec.restingEdge)
 
     private func glyph(_ name: String) -> some View {
-        Image(systemName: name)
+        Image(ryftSymbol: name)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(Theme.textTertiary)
     }

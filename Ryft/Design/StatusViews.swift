@@ -229,7 +229,7 @@ struct InlineMessage: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: InlineMessageSpec.glyphGapAbove))
             : AnyLayout(HStackLayout(alignment: .top, spacing: InlineMessageSpec.glyphGap))
         let row = layout {
-            Image(systemName: systemImage)
+            Image(ryftSymbol: systemImage)
                 .font(.system(size: iconSize, weight: .regular))
                 .foregroundStyle(Theme.Ryft.ink)
                 .frame(width: iconColumn, alignment: typeSize.isAccessibilitySize ? .leading : .center)
@@ -344,7 +344,7 @@ struct InlineMessage: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: InlineMessageSpec.glyphGapAbove))
             : AnyLayout(HStackLayout(alignment: .top, spacing: InlineMessageSpec.glyphGap))
         let row = layout {
-            Image(systemName: systemImage)
+            Image(ryftSymbol: systemImage)
                 .font(.system(size: iconSize, weight: .regular))
                 .foregroundStyle(severity.glyphColor)
                 .frame(width: iconColumn, alignment: typeSize.isAccessibilitySize ? .leading : .center)
@@ -638,7 +638,7 @@ struct SyncStatusLineView: View {
 
     private func ryftLabel(now: Date) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: current.systemImage)
+            Image(ryftSymbol: current.systemImage)
                 .symbolEffect(.pulse, options: .repeating, isActive: current.isActive && !reduceMotion)
                 .accessibilityHidden(true)
             Text(current.text(now: now))
@@ -746,7 +746,7 @@ struct SyncStatusLineView: View {
     private func label(now: Date) -> some View {
         // The icon sits on the first line when the text wraps.
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: current.systemImage)
+            Image(ryftSymbol: current.systemImage)
                 .symbolEffect(.pulse, options: .repeating, isActive: current.isActive && !reduceMotion)
                 .accessibilityHidden(true)
             // Wraps at every size, never truncates ("Demodaten · Aktuell · gerade eben" at AX3 is
@@ -1021,7 +1021,7 @@ private struct RequestIDRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button(action: copy) {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        Image(ryftSymbol: copied ? "checkmark" : "doc.on.doc")
                             .font(.system(size: GroupedListSpec.glyphSize, weight: .regular))
                             .foregroundStyle(copied ? Theme.Ryft.ink : Theme.Ryft.muted)
                             .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)
@@ -1061,7 +1061,7 @@ private struct RequestIDRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button(action: copy) {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        Image(ryftSymbol: copied ? "checkmark" : "doc.on.doc")
                             .font(.system(size: GroupedListSpec.glyphSize, weight: .regular))
                             .foregroundStyle(copied ? Theme.textPrimary : Theme.textSecondary)
                             .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)
@@ -1190,7 +1190,7 @@ struct CheckRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: kind.symbol)
+            Image(ryftSymbol: kind.symbol)
                 .font(.system(size: glyphSize, weight: .regular))
                 .foregroundStyle(kind.color)
                 .frame(width: glyphWidth)
@@ -1434,7 +1434,7 @@ struct TrackerSetupCard: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: tracker.symbol)
+            Image(ryftSymbol: tracker.symbol)
                 .font(.system(size: 22, weight: .regular))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityHidden(true)
@@ -1452,7 +1452,7 @@ struct TrackerSetupCard: View {
             withAnimation(Theme.Motion.respecting(reduceMotion)) { expanded.wrappedValue.toggle() }
         } label: {
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: tracker.symbol)
+                Image(ryftSymbol: tracker.symbol)
                     .font(.system(size: 22, weight: .regular))
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityHidden(true)
@@ -1466,7 +1466,7 @@ struct TrackerSetupCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: reduceMotion && expanded.wrappedValue ? "chevron.up" : "chevron.down")
+                Image(ryftSymbol: reduceMotion && expanded.wrappedValue ? "chevron.up" : "chevron.down")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textTertiary)
                     .rotationEffect(.degrees(!reduceMotion && expanded.wrappedValue ? 180 : 0))
@@ -1534,7 +1534,7 @@ struct TrackerSetupCard: View {
     private var honestLimit: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "info.circle")
+                Image(ryftSymbol: "info.circle")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.top, 1)
@@ -1601,7 +1601,7 @@ struct TrackerSetupCard: View {
                         .font(.ryft(.callout))
                         .foregroundStyle(Theme.textPrimary)
                     Spacer()
-                    Image(systemName: "arrow.up.right")
+                    Image(ryftSymbol: "arrow.up.right")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.textTertiary)
                         .accessibilityHidden(true)
@@ -1647,7 +1647,7 @@ struct TrackerSetupCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "circle.fill")
+                        Image(ryftSymbol: "circle.fill")
                             .font(.system(size: 4))
                             .foregroundStyle(Theme.textTertiary)
                             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }

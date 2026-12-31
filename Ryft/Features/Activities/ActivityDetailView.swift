@@ -113,10 +113,10 @@ struct ActivityDetailScreen: View {
         CircleMenu(systemImage: "ellipsis",
                    accessibilityLabel: Text("More", comment: "VoiceOver: the activity detail's menu (Edit, Delete).")) {
             if model.isEditable {
-                Button { editing = model.editModel() } label: { Label("Edit", systemImage: "pencil") }
+                Button { editing = model.editModel() } label: { Label("Edit", image: .ryftEdit) }
                     .accessibilityIdentifier("activityDetail.menu.edit")
             }
-            Button(role: .destructive) { confirmsDelete = true } label: { Label("Delete", systemImage: "trash") }
+            Button(role: .destructive) { confirmsDelete = true } label: { Label("Delete", image: .ryftTrash) }
                 .accessibilityIdentifier("activityDetail.menu.delete")
         }
         .accessibilityIdentifier("activityDetail.menu")
@@ -312,7 +312,7 @@ struct ActivityDetailScreen: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     if let systemImage {
-                        Image(systemName: systemImage)
+                        Image(ryftSymbol: systemImage)
                             .font(.ryft(.callout))
                             .foregroundStyle(Theme.textSecondary)
                             .accessibilityHidden(true)
@@ -385,7 +385,7 @@ struct ActivityDetailScreen: View {
             Button { editing = model.editModel() } label: {
                 HStack(spacing: ActivitiesLayout.addNoteSpacing) {
                     // The row's `callout`, so the glyph grows with the words.
-                    Image(systemName: "square.and.pencil")
+                    Image(ryftSymbol: "square.and.pencil")
                         .accessibilityHidden(true)
                     Text("Add a note")
                         .fixedSize(horizontal: false, vertical: true)

@@ -39,7 +39,7 @@ struct DateRangeControl: View {
     /// words alone: see the row's value).
     private var resultText: Text {
         guard isEmpty else { return Text(verbatim: result) }
-        return Text(Image(systemName: "exclamationmark.circle")).foregroundStyle(Theme.warning) + Text(verbatim: " \(result)")
+        return Text(Image(ryftSymbol: "exclamationmark.circle")).foregroundStyle(Theme.warning) + Text(verbatim: " \(result)")
     }
 
     private func dateRow(_ title: Text, day: Binding<LocalDate>) -> some View {

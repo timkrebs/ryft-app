@@ -31,7 +31,7 @@ struct JournalReviewLink: View {
                 Button {
                     opened = store.owner
                 } label: {
-                    Label(locale.journal("Review saved entries", "Gespeicherte Einträge prüfen"), systemImage: "list.bullet.clipboard")
+                    Label(locale.journal("Review saved entries", "Gespeicherte Einträge prüfen"), image: .ryftClipboard)
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }

@@ -177,7 +177,7 @@ struct PillButton: View {
                         .controlSize(.small)
                         .tint(Theme.textPrimary)
                 } else {
-                    Image(systemName: systemImage)
+                    Image(ryftSymbol: systemImage)
                         .font(.system(size: Self.iconSize, weight: .regular))
                         .foregroundStyle(Theme.textPrimary)
                 }

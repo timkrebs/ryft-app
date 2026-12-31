@@ -195,7 +195,7 @@ struct RestBar: View {
         }
         .padding(.vertical, Self.verticalPadding)
         .padding(.leading, Self.horizontalPadding)
-        .padding(.trailing, Self.horizontalPadding - 2)
+        .padding(.trailing, isAX ? Self.horizontalPadding : Self.horizontalPadding - 2)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         .modifier(RestBarCard(shape: RoundedRectangle(cornerRadius: Self.radius, style: .continuous)))
         .contentShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
@@ -203,7 +203,7 @@ struct RestBar: View {
     }
 
     private var bell: some View {
-        Image(systemName: "bell")
+        Image(ryftSymbol: "bell")
             .font(.system(size: 17, weight: .regular))
             .foregroundStyle(Theme.textSecondary)
             .accessibilityHidden(true)

@@ -164,13 +164,13 @@ private struct PlansScreen: View {
                     editing = .blank()
                 } label: {
                     Label(String(localized: "Start from scratch", comment: "My Plans → New plan: the plan builder."),
-                          systemImage: "square.and.pencil")
+                          image: .ryftWrite)
                 }
                 Button {
                     importer.start()
                 } label: {
                     Label(String(localized: "Import from file", comment: "My Plans → New plan: the training import."),
-                          systemImage: "square.and.arrow.down")
+                          image: .ryftDownload)
                 }
                 .accessibilityIdentifier("plans.import")
             } label: {
@@ -539,7 +539,7 @@ private struct PlanDetailScreen: View {
     private func exerciseRow(_ e: PlanExercise) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if e.supersetGroup != nil {
-                Image(systemName: "link")
+                Image(ryftSymbol: "link")
                     .font(.system(size: PlansLayout.supersetGlyph, weight: .regular))
                     .foregroundStyle(Theme.textSecondary)
             }

@@ -577,7 +577,7 @@ struct TodayView: View {
                         HStack {
                             Text("Open food journal").ryftType(.body)
                             Spacer()
-                            Image(systemName: "chevron.right").ryftType(.utility).accessibilityHidden(true)
+                            Image(ryftSymbol: "chevron.right").ryftType(.utility).accessibilityHidden(true)
                         }
                     }
                 }
@@ -992,7 +992,7 @@ struct ImportCard: View {
                 HStack(spacing: Theme.Ryft.grid) {
                     ImportStepChip(title: step.title, isCurrent: step == progress.step, ink: Theme.Ryft.ink)
                     if step != ImportProgress.Step.allCases.last {
-                        Image(systemName: "chevron.right")
+                        Image(ryftSymbol: "chevron.right")
                             .resizable()
                             .scaledToFit()
                             .frame(width: Theme.Ryft.space(2), height: Theme.Ryft.space(2))
@@ -1066,7 +1066,7 @@ struct ImportCard: View {
                                    ink: step == progress.step ? Theme.background
                                        : step < progress.step ? Theme.textSecondary : Theme.textTertiary)
                     if step != ImportProgress.Step.allCases.last {
-                        Image(systemName: "chevron.right")
+                        Image(ryftSymbol: "chevron.right")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(Theme.textTertiary)
                             .accessibilityHidden(true)
@@ -1345,7 +1345,7 @@ struct WatchSyncHintCard: View {
     /// Small `ink`, its age in Utility `muted`, the action in Body Small `forest`, underlined (a text link's look).
     private func ryftCard(now: Date, action: WatchSyncHint.Action?) -> some View {
         HStack(alignment: .top, spacing: Theme.Ryft.space(3)) {
-            Image(systemName: hint.systemImage)
+            Image(ryftSymbol: hint.systemImage)
                 .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(Theme.Ryft.muted)
                 .frame(width: iconColumn)
@@ -1372,7 +1372,7 @@ struct WatchSyncHintCard: View {
                             .underline(true, pattern: .solid, color: Theme.Ryft.forest)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
-                        Image(systemName: action.opensApp ? "arrow.up.forward.app" : "arrow.down.app")
+                        Image(ryftSymbol: action.opensApp ? "arrow.up.forward.app" : "arrow.down.app")
                             .font(.system(size: iconSize, weight: .medium))
                             .foregroundStyle(Theme.Ryft.muted)
                             .accessibilityHidden(true)
@@ -1390,7 +1390,7 @@ struct WatchSyncHintCard: View {
 
     private func existingCard(now: Date, action: WatchSyncHint.Action?) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: hint.systemImage)
+            Image(ryftSymbol: hint.systemImage)
                 .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: iconColumn)
@@ -1443,7 +1443,7 @@ struct WatchSyncHintCard: View {
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Image(systemName: action.opensApp ? "arrow.up.forward.app" : "arrow.down.app")
+            Image(ryftSymbol: action.opensApp ? "arrow.up.forward.app" : "arrow.down.app")
                 .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityHidden(true)

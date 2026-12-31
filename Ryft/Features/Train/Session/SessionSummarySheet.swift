@@ -182,7 +182,7 @@ struct SessionSummarySheet: View {
                     }
                     if !prs.isEmpty { records(prs) }
                     if let heartRate {
-                        Label(heartRate.text, systemImage: "heart")
+                        Label(heartRate.text, image: .ryftHeart)
                             .font(.ryft(.caption))
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)

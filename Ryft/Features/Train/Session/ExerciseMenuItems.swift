@@ -22,7 +22,7 @@ struct ExerciseMenuItems: View {
                 onReplace()
             } label: {
                 Label(String(localized: "Replace exercise…", comment: "Exercise menu in a workout: pick another exercise for this one."),
-                      systemImage: "arrow.triangle.2.circlepath")
+                      image: .ryftSync)
             }
             .disabled(!controller.canReplace(exercise))
             .accessibilityIdentifier("session.replace")
@@ -31,7 +31,7 @@ struct ExerciseMenuItems: View {
                 onTargets()
             } label: {
                 Label(String(localized: "Edit targets…", comment: "Exercise menu in a workout: sets, reps, weight and rest for this workout."),
-                      systemImage: "slider.horizontal.3")
+                      image: .ryftSliders)
             }
             .accessibilityIdentifier("session.editTargets")
             Button {
@@ -39,31 +39,31 @@ struct ExerciseMenuItems: View {
                 onNotes()
             } label: {
                 Label(String(localized: "Notes", comment: "Exercise menu in a workout: this exercise's notes."),
-                      systemImage: "note.text")
+                      image: .ryftNote)
             }
             if exercise.kind == .barbell {
-                Button("Plate calculator", systemImage: "circle.grid.cross") { onPlates() }
+                Button("Plate calculator", image: .ryftPlates) { onPlates() }
             }
-            Button("History", systemImage: "chart.xyaxis.line") { onHistory() }
+            Button("History", image: .ryftChart) { onHistory() }
             Menu {
                 RestChoices(controller: controller, exercise: exercise)
             } label: {
-                Label("Rest \(Fmt.clock(TimeInterval(exercise.restSec)))", systemImage: "timer")
+                Label("Rest \(Fmt.clock(TimeInterval(exercise.restSec)))", image: .ryftTimer)
             }
             if let onAddWarmup {
                 Button(action: onAddWarmup) {
                     Label(String(localized: "Add warm-up set", comment: "Exercise menu in a workout: adds a warm-up set to this exercise."),
-                          systemImage: "flame")
+                          image: .ryftFlame)
                 }
             }
             if exercise.supersetGroup != nil {
-                Button("Remove from superset", systemImage: "link.badge.plus") { controller.toggleSuperset(exercise) }
+                Button("Remove from superset", image: .ryftConnect) { controller.toggleSuperset(exercise) }
             } else if controller.canLinkBelow(exercise) {
-                Button("Superset with next", systemImage: "link") { controller.toggleSuperset(exercise) }
+                Button("Superset with next", image: .ryftLink) { controller.toggleSuperset(exercise) }
             }
         }
         Section {
-            Button("Remove exercise", systemImage: "trash", role: .destructive) { onRemove() }
+            Button("Remove exercise", image: .ryftTrash, role: .destructive) { onRemove() }
         }
     }
 }

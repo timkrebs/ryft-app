@@ -64,7 +64,7 @@ struct NumberPad: View {
                     let g = controller.ghost(for: target.set, in: target.exercise)
                     onPlates(target.set.weightKg ?? g.kg ?? PlateCalculator.barKg)
                 } label: {
-                    Label("Plates", systemImage: "circle.grid.cross")
+                    Label("Plates", image: .ryftPlates)
                         .font(.ryft(.callout))
                         .foregroundStyle(Theme.textPrimary)
                         .frame(minHeight: Theme.Metrics.minHitTarget)
@@ -120,7 +120,7 @@ struct NumberPad: View {
         Button(action: action) {
             Group {
                 if let systemImage {
-                    Image(systemName: systemImage).font(.system(size: 20, weight: .semibold))
+                    Image(ryftSymbol: systemImage).font(.system(size: 20, weight: .semibold))
                 } else {
                     Text(title).font(.ryft(.headline))
                 }

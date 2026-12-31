@@ -339,7 +339,7 @@ private struct HabitRow: View {
         .overlay(alignment: .trailing) {
             Button(action: delete) {
                 // As tall as the row: a tap above or below the glyph is the trash's, never the switch's.
-                Image(systemName: "trash")
+                Image(ryftSymbol: "trash")
                     .font(.system(size: JournalSettingsLayout.trashGlyph, weight: .regular))
                     .foregroundStyle(Theme.textPrimary.opacity(JournalSettingsLayout.trashOpacity))
                     .frame(width: JournalSettingsLayout.trashTarget)

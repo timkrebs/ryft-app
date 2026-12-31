@@ -209,7 +209,7 @@ struct SegmentedMenu<Value: Hashable>: View {
                     selection = option
                 } label: {
                     if option == selection {
-                        Label(title(option), systemImage: "checkmark")
+                        Label(title(option), image: .ryftCheck)
                     } else {
                         Text(title(option))
                     }
@@ -243,7 +243,7 @@ struct SegmentedMenu<Value: Hashable>: View {
     private func selectedLabel(spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
             Text(title(selection))
-            Image(systemName: "chevron.down")
+            Image(ryftSymbol: "chevron.down")
                 .imageScale(.small)
                 .accessibilityHidden(true)
         }

@@ -160,7 +160,7 @@ private enum DirectionQuickAddAction: CaseIterable {
         case .startWorkout: .dumbbell
         case .addActivity: .run
         case .logMeal: .bowl
-        case .barcode: .scan
+        case .barcode: .readCode
         case .water: .drop
         case .journal: .note
         case .addSleep: .moon

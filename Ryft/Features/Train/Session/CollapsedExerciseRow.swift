@@ -20,7 +20,7 @@ struct CollapsedExerciseRow: View {
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         Button(action: onExpand) {
             HStack(spacing: 10) {
-                Image(systemName: Self.checkSymbol)
+                Image(ryftSymbol: Self.checkSymbol)
                     .font(.system(size: Self.checkSize, weight: .regular))
                     .foregroundStyle(Self.checkInk)
                 if typeSize.isAccessibilitySize {
@@ -34,7 +34,7 @@ struct CollapsedExerciseRow: View {
                     Spacer(minLength: 8)
                     detail(summary.text).fixedSize()
                 }
-                Image(systemName: "chevron.down")
+                Image(ryftSymbol: "chevron.down")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textTertiary)
             }

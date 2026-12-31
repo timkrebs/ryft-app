@@ -28,7 +28,7 @@ struct ImportSessionRow: View {
             Button(action: onOpen) {
                 HStack(alignment: .top, spacing: GroupedListSpec.rowSpacing) {
                     if isDuplicate {
-                        Image(systemName: "rectangle.on.rectangle")
+                        Image(ryftSymbol: "rectangle.on.rectangle")
                             .font(.system(size: GroupedListSpec.checkmarkSize, weight: .regular))
                             .foregroundStyle(Theme.textPrimary)
                             .padding(.top, 2)
@@ -99,7 +99,7 @@ struct ImportSessionRow: View {
     private var control: some View {
         if preview.verdict == .alreadyImported {
             HStack(spacing: 4) {
-                Image(systemName: "checkmark").accessibilityHidden(true)
+                Image(ryftSymbol: "checkmark").accessibilityHidden(true)
                 Text("Already imported", comment: "Training import, step 5: the workout's id is already in RYFT.")
             }
             .font(.ryft(.caption))
@@ -117,7 +117,7 @@ struct ImportSessionRow: View {
                             .foregroundStyle(Theme.textPrimary)
                         Spacer(minLength: 0)
                     }
-                    Image(systemName: isIncluded ? "checkmark.circle.fill" : "circle")
+                    Image(ryftSymbol: isIncluded ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 22, weight: .light))
                         .foregroundStyle(isIncluded ? Theme.textPrimary : Theme.textTertiary)
                 }

@@ -97,7 +97,7 @@ struct InsightDismissButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
+            Image(ryftSymbol: "xmark")
                 .font(.system(size: InsightsLayout.dismissGlyph, weight: .regular))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: InsightsLayout.dismissTarget, height: InsightsLayout.dismissTarget)

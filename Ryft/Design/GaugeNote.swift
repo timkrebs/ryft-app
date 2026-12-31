@@ -23,13 +23,13 @@ struct GaugeNote: View {
     private var ryftBody: some View {
         Group {
             if typeSize.isAccessibilitySize {
-                (Text(Image(systemName: systemImage)) + Text(verbatim: "\u{2007}") + Text(text))
+                (Text(Image(ryftSymbol: systemImage)) + Text(verbatim: "\u{2007}") + Text(text))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(Text(text))
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: systemImage)
+                    Image(ryftSymbol: systemImage)
                         .accessibilityHidden(true)
                     Text(text)
                         .multilineTextAlignment(.center)
@@ -49,13 +49,14 @@ struct GaugeNote: View {
             if typeSize.isAccessibilitySize {
                 // Wrapped over several lines, the symbol leads the first one and the paragraph is centred as a whole,
                 // instead of sitting at the edge beside short centred lines. A figure space doesn't break.
-                (Text(Image(systemName: systemImage)) + Text(verbatim: "\u{2007}") + Text(text))
+                (Text(Image(ryftSymbol: systemImage)) + Text(verbatim: "\u{2007}") + Text(text))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(Text(text))
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: systemImage)
+                    Image(ryftSymbol: systemImage)
+                        .imageScale(.large)
                         .accessibilityHidden(true)
                     Text(text)
                         .multilineTextAlignment(.center)
@@ -94,7 +95,7 @@ struct GaugeNoteLink: View {
     /// Ryft light: a text link in Body Small `forest`, the words underlined, centred, at least 44 pt tall.
     private var ryftBody: some View {
         Button(action: action) {
-            (Text(title).underline() + Text(verbatim: "\u{00A0}") + Text(Image(systemName: "chevron.right")))
+            (Text(title).underline() + Text(verbatim: "\u{00A0}") + Text(Image(ryftSymbol: "chevron.right")))
                 .ryftType(.bodySmall)
                 .foregroundStyle(Theme.Ryft.forest)
                 .multilineTextAlignment(.center)
@@ -115,7 +116,7 @@ struct GaugeNoteLink: View {
             // One text, so the chevron follows the last word when the title wraps (at AX3). `.ryftLink()` underlines
             // every run; the space and the chevron opt out, so the line is under the words only.
             (Text(title) + Text(verbatim: "\u{00A0}").underline(false)
-                + Text(Image(systemName: "chevron.right")).font(.ryft(.caption)).underline(false))
+                + Text(Image(ryftSymbol: "chevron.right")).font(.ryft(.caption)).underline(false))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12)

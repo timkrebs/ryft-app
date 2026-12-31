@@ -319,7 +319,7 @@ struct InsightsPage: View {
 
 struct InsightsWellnessFooter: View {
     var body: some View {
-        Label("RYFT is a wellness tool, not a medical device. Talk to a doctor about health concerns.", systemImage: "stethoscope")
+        Label("RYFT is a wellness tool, not a medical device. Talk to a doctor about health concerns.", image: .ryftMedical)
             .font(.ryft(.caption))
             .foregroundStyle(Theme.textTertiary)
             .fixedSize(horizontal: false, vertical: true)

@@ -98,7 +98,7 @@ struct NFCTagListView: View {
             editor = Editor(tag: tag, mode: .edit(tag.revision))
         }
         .contextMenu {
-            Button("Delete", systemImage: "trash", role: .destructive) { deleting = tag }
+            Button("Delete", image: .ryftTrash, role: .destructive) { deleting = tag }
         }
         .accessibilityAction(named: Text("Delete")) { deleting = tag }
     }

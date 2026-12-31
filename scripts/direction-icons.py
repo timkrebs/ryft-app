@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Compile the Direction SVG sources into Swift geometry for the Direction view layer."""
 import argparse
+import hashlib
 import json
 import math
 import re
+import subprocess
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -177,22 +179,135 @@ def svg(name):
     return root
 
 
+
+SYMBOLS = ROOT / "docs/brand/ryft/symbols.json"
+CATALOG = ROOT / "Ryft/RyftSymbols.xcassets"
+WIDGETS = ROOT / "RyftWidgets/RyftSymbols.xcassets"
+TEMPLATE = ROOT / "scripts/ryft-symbol-template.svg"
+OUTLINES = ROOT / "scripts/ryft-outlines.swift"
+
+
+def layers(markup):
+    elements = ET.fromstring(f"<g>{markup}</g>")
+    return ([line for el in elements if el.get("stroke") != "none" for line in geometry(el)],
+            [line for el in elements if el.get("fill", "none") != "none" for line in geometry(el)])
+
+
+def art(source, key):
+    icons = source["icons"]
+    return icons[key] if key in icons else source["extended"]["glyphs"][key]
+
+
+def symbol_aliases(source):
+    aliases = source["aliases"]
+    keys = [name for names in aliases.values() for name in names]
+    assert len(keys) == len(set(keys)) and "apple.logo" not in keys
+    lines = ["// Regenerate with make direction-icons.", "import SwiftUI", "",
+             "/// Existing identifiers are input tokens only. Draw from our own vector catalogue in both targets.",
+             "enum RyftSymbol {", "    nonisolated static func key(_ token: String) -> String? {",
+             "        switch token {"]
+    for key, names in aliases.items():
+        labels = ", ".join(json.dumps(name) for name in names)
+        lines.append(f'        case {labels}: "{key}"')
+    lines += ["        default: nil", "        }", "    }", "",
+              "    nonisolated static func asset(_ token: String) -> String {",
+              '        "ryft-" + (key(token) ?? "help")', "    }", "}", "",
+              "extension Image {", "    init(ryftSymbol token: String) {",
+              '        if token == "apple.logo" {', '            self.init(systemName: "apple.logo")',
+              "        } else {", "            self.init(decorative: RyftSymbol.asset(token))",
+              "        }", "    }", "}", ""]
+    return "\n".join(lines)
+
+
+def outlines(source):
+    # Compile on macOS only when regenerating. CI can verify the checked-in
+    # outlines on any OS without depending on Core Graphics rounding differences.
+    code = [OUTLINES.read_text()]
+    for key in source["aliases"]:
+        stroke, fill = layers(art(source, key))
+        code += [f'emit("{key}", Path {{ path in', *stroke, "}, Path { path in", *fill,
+                 f'}}, width: {source["stroke_width"]})']
+    result = subprocess.run(["xcrun", "swift", "-"], input="\n".join(code), stdout=subprocess.PIPE,
+                            text=True, check=True)
+    return dict(line.split(":", 1) for line in result.stdout.splitlines())
+
+
+def scaled_outline(path, scale):
+    # The helper emits absolute M/L/Q/C coordinates. Keep the centre on the
+    # cap-height midline at y = -50 and scale the advance from its left edge.
+    def pair(match):
+        x, y = map(float, match.groups())
+        return num(x * scale) + " " + num((y + 50) * scale - 50)
+    return re.sub(rf"({NUMBER.pattern}) ({NUMBER.pattern})", pair, path)
+
+
+def symbol_assets(check, stale):
+    source = json.loads(SYMBOLS.read_text())
+    template = TEMPLATE.read_text()
+    helper = OUTLINES.read_text()
+    info = {"author": "xcode", "version": 1}
+    expected = {CATALOG / "Contents.json": json.dumps({"info": info}) + "\n",
+                ROOT / "Shared/RyftSymbol.swift": symbol_aliases(source)}
+    # Shared/ contains only Swift. Bundle the widget's subset separately, including
+    # state-dependent tokens (e.g. the four outdoor Live Activity states).
+    widget_tokens = {"questionmark"}
+    widget_keys = set()
+    for file in WIDGETS.parent.rglob("*.swift"):
+        widget_keys.update(re.findall(r"\.ryft([A-Z]\w+)", file.read_text()))
+        widget_tokens.update(re.findall(r'"([a-z0-9.]+)"', file.read_text()))
+    expected[WIDGETS / "Contents.json"] = expected[CATALOG / "Contents.json"]
+    vectors = {} if check else outlines(source)
+    for key in source["aliases"]:
+        name = "ryft-" + key
+        folder = CATALOG / (name + ".symbolset")
+        svg_file = folder / (name + ".svg")
+        symbol = {"filename": svg_file.name, "idiom": "universal"}
+        expected[folder / "Contents.json"] = json.dumps({"info": info, "symbols": [symbol]}) + "\n"
+        if check:
+            if not svg_file.exists():
+                stale.append(name)
+                continue
+            vectors[key] = ET.parse(svg_file).find(".//{*}g[@id='Regular-M']/{*}path").attrib["d"]
+        path = vectors[key]
+        payload = json.dumps([layers(art(source, key)), source["stroke_width"], path])
+        digest = hashlib.sha256((helper + payload).encode()).hexdigest()
+        drawing = template.replace("<!-- outlines -->", f'<!-- {digest} --><path d="{path}"/>')
+        # Native small and large scales each need their own drawing in a static symbol.
+        for size, scale in (("small", 0.8), ("large", 1.2)):
+            drawing = drawing.replace(f"<!-- {size} -->", f'<path d="{scaled_outline(path, scale)}"/>')
+        expected[svg_file] = drawing
+        if key[0].upper() + key[1:] in widget_keys or widget_tokens.intersection(source["aliases"][key]):
+            for file in (svg_file, folder / "Contents.json"):
+                expected[WIDGETS / file.relative_to(CATALOG)] = expected[file]
+    for file, text in expected.items():
+        if not file.exists() or file.read_text() != text:
+            if check:
+                stale.append(str(file.relative_to(ROOT)))
+            else:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(text)
+    for file in (p for catalog in (CATALOG, WIDGETS) for p in catalog.rglob("*")):
+        if file.is_file() and not file.name.startswith(".") and file not in expected:
+            stale.append(str(file.relative_to(ROOT)))
+
+
 def icons():
-    source = json.loads((DOCS / "icons.json").read_text())
+    source = json.loads(SYMBOLS.read_text())
     assert (source["viewBox"], source["stroke_linecap"], source["stroke_linejoin"]) == ("0 0 20 20", "round", "round")
     cases = {}
     fills = {}
     for key, markup in source["icons"].items():
         name = re.sub(r"[-_]([a-z])", lambda m: m[1].upper(), key)
-        elements = ET.fromstring(f"<g>{markup}</g>")
-        cases[name] = [line for el in elements for line in geometry(el)]
-        fills[name] = [line for el in elements if el.get("fill", source["fill"]) != "none" for line in geometry(el)]
+        cases[name], fills[name] = layers(markup)
     lines = ["enum DirectionIcon: String, CaseIterable {"]
     for name, key in zip(cases, source["icons"]):
         lines.append(f"    case {name}" + (f' = "{key}"' if key != name else ""))
     lines += ["", "    var hasFill: Bool {"]
     filled = [k for k in cases if fills[k]]
-    lines += ["        " + (" || ".join("self == ." + k for k in filled) if filled else "false"), "    }"]
+    lines += ["        switch self {"]
+    for i in range(0, len(filled), 7):
+        lines.append("        case " + ", ".join("." + k for k in filled[i:i+7]) + ": true")
+    lines += ["        default: false", "        }", "    }"]
     for title, drawing in [("path", cases), ("filledPath", fills)]:
         lines += ["", f"    func {title}(in rect: CGRect) -> Path {{"]
         if title == "filledPath" and not filled:
@@ -210,7 +325,7 @@ def icons():
               "struct DirectionIconView: View {", "    let icon: DirectionIcon", "    let size: CGFloat", "",
               "    init(_ icon: DirectionIcon, size: CGFloat = 20) {", "        self.icon = icon", "        self.size = size", "    }", "",
               "    var body: some View {", "        ZStack {", "            if icon.hasFill {",
-              "                icon.filledPath(in: CGRect(x: 0, y: 0, width: size, height: size)).fill()", "            }",
+              "                icon.filledPath(in: CGRect(x: 0, y: 0, width: size, height: size)).fill(style: FillStyle(eoFill: true))", "            }",
               "            DirectionIconShape(icon: icon)",
               f'                .stroke(style: StrokeStyle(lineWidth: {source["stroke_width"]} * size / 20, lineCap: .round, lineJoin: .round))',
               "        }", "        .frame(width: size, height: size)", "    }", "}"]
@@ -271,25 +386,17 @@ def check_wordmark():
 
 
 def glyphs():
-    nodes = {"sunrise": "116-530", "addFoodBag": "116-1287", "spo2Lungs": "116-1347", "spo2Measurement": "116-1426"}
-    lines = ["enum DirectionGlyph: String, CaseIterable, Shape {"] + [f"    case {k}" for k in [*nodes, "trainTab"]]
-    lines += ["", "    func path(in rect: CGRect) -> Path {", "        var path = Path()", "        let side: CGFloat",
-              "        let stroke: CGFloat", "        switch self {"]
-    for name, node in nodes.items():
-        root = svg(node)
-        elements = root.findall(".//{*}path")
-        widths = {el.attrib["stroke-width"] for el in elements}
-        assert len(widths) == 1 and root.get("fill") == "none"
-        lines += [f"        case .{name}:", f'            side = {root.attrib["width"]}', f"            stroke = {widths.pop()}"]
-        lines += indent([line for el in elements for line in geometry(el)], 12)
-    # No saved SVG for the dedicated Train slot. Keep the centre lines traced from its master.
-    lines += ["        case .trainTab:", "            // Traced from the 22 pt Train glyph in nodes 131:547 and 131:566.",
-              "            side = 22", "            stroke = 1.76"]
-    trace = ET.fromstring('<g><circle cx="13.85" cy="4.65" r="1.75"/>'
-                          '<path d="M6 10.7L9.8 7.6L12.8 9.7L15 13L17.6 13.4M9.8 7.6L9.2 13.2L4.6 17.4M9.2 13.2L12.4 15.7L12 19.6"/></g>')
-    lines += indent([line for el in trace for line in geometry(el)], 12)
-    return lines + ["        }", "        path = path.strokedPath(StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round))",
-                    *indent(transform("side", "side"), 8), "    }", "}"]
+    source = json.loads(SYMBOLS.read_text())
+    glyphs = source["extended"]["glyphs"]
+    lines = ["enum DirectionGlyph: String, CaseIterable, Shape {"] + [f"    case {k}" for k in glyphs]
+    lines += ["", "    func path(in rect: CGRect) -> Path {", "        var path = Path()", "        var fill = Path()",
+              "        switch self {"]
+    for name, markup in glyphs.items():
+        stroke, filled = layers(markup)
+        lines += [f"        case .{name}:"] + indent(stroke, 12) + indent([x.replace("path.", "fill.") for x in filled], 12)
+    return lines + ["        }",
+                    f'        path = path.strokedPath(StrokeStyle(lineWidth: {source["stroke_width"]}, lineCap: .round, lineJoin: .round))',
+                    "        path.addPath(fill)", *indent(transform("20", "20"), 8), "    }", "}"]
 
 
 def color(value):
@@ -375,6 +482,7 @@ def main():
                 continue
             raise ValueError(f"Accepted invalid SVG arc flags: {flags}")
     stale = []
+    symbol_assets(args.check, stale)
     generators = {"DirectionIcon": icons, "DirectionWordmark": wordmark, "DirectionGlyph": glyphs, "DirectionBodyFigure": body}
     for path in sorted(OUTPUT.glob("*.swift")):
         if path.stem not in generators:

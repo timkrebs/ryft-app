@@ -113,7 +113,7 @@ final class InboxResendModel {
 /// The outline that stands for the waiting link: decoration, hidden from VoiceOver.
 private struct EnvelopeMark: View {
     var body: some View {
-        Image(systemName: "envelope")
+        Image(ryftSymbol: "envelope")
             .font(.system(size: CheckInboxSpec.glyphSize, weight: .light))
             .foregroundStyle(Theme.textPrimary)
             .frame(width: CheckInboxSpec.markSide, height: CheckInboxSpec.markSide)

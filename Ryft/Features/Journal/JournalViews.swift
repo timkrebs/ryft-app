@@ -665,7 +665,7 @@ struct JournalOfflinePill: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: JournalLayout.pillSpacing) {
-            Image(systemName: "wifi.slash")
+            Image(ryftSymbol: "wifi.slash")
                 .font(.system(size: glyphSize))
                 .accessibilityHidden(true)
             Text(verbatim: Self.message(keepsAnswers: keepsAnswers))

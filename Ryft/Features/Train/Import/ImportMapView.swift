@@ -245,7 +245,7 @@ private struct ImportSearchField: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
+            Image(ryftSymbol: "magnifyingglass")
                 .font(.system(size: GroupedListSpec.glyphSize, weight: .regular))
                 .foregroundStyle(Theme.textTertiary)
                 .accessibilityHidden(true)
@@ -261,7 +261,7 @@ private struct ImportSearchField: View {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(ryftSymbol: "xmark.circle.fill")
                         .font(.system(size: GroupedListSpec.glyphSize, weight: .regular))
                         .foregroundStyle(Theme.textTertiary)
                         .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)

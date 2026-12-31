@@ -196,7 +196,7 @@ private struct MealPhotoHint: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: InlineMessageSpec.glyphGapAbove))
             : AnyLayout(HStackLayout(alignment: .top, spacing: InlineMessageSpec.glyphGap))
         layout {
-            Image(systemName: "info.circle")
+            Image(ryftSymbol: "info.circle")
                 .font(.system(size: iconSize))
                 .frame(width: iconColumn, alignment: typeSize.isAccessibilitySize ? .leading : .center)
                 .foregroundStyle(Theme.textPrimary)

@@ -69,7 +69,7 @@ struct AgeEntryCard: View {
             Text("RYFT Age").font(.ryft(.label))
             Spacer(minLength: 0)
             if showsChevron {
-                Image(systemName: "chevron.right")
+                Image(ryftSymbol: "chevron.right")
                     .font(.system(size: InsightsLayout.chevron, weight: .regular))
                     .accessibilityHidden(true)
             }

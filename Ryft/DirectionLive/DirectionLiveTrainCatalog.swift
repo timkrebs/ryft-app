@@ -2,13 +2,8 @@ import SwiftUI
 
 extension DirectionLiveTrain {
     static func icon(_ symbol: String) -> DirectionIcon {
-        if symbol.hasPrefix("dumbbell") { return .dumbbell }
-        if symbol.contains("cycle") { return .bike }
-        if symbol.contains("hiking") || symbol.contains("climb") { return .mountain }
-        if symbol.contains("walk") { return .walk }
-        if symbol.contains("run") { return .run }
-        if symbol.contains("swim") { return .drop }
-        return .bolt
+        guard let key = RyftSymbol.key(symbol), let icon = DirectionIcon(rawValue: key) else { return .mixed }
+        return icon
     }
 
     private struct Category {
@@ -99,7 +94,10 @@ extension DirectionLiveTrain {
 
     static func activity(_ sport: Sport, locale: Locale, changingSport: Bool) -> DirectionActivity {
         let icon: DirectionIcon = switch sport {
-        case .trailRunning, .hiking, .climbing, .skiing, .skiTouring: .mountain
+        case .trailRunning: .trail
+        case .indoorRunning: .treadmill
+        case .mountainBiking: .mtb
+        case .gravel: .gravel
         default: Self.icon(sport.symbol)
         }
         let tint: Color = switch sport {

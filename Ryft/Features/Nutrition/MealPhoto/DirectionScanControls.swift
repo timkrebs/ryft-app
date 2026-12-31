@@ -160,7 +160,7 @@ struct DirectionScanControls: View {
         VStack(spacing: 10) {
             if access == .denied || access == .unavailable {
                 VStack(spacing: 12) {
-                    Image(systemName: "camera.fill").font(.title).accessibilityHidden(true)
+                    Image(ryftSymbol: "camera.fill").font(.title).accessibilityHidden(true)
                     Text(access == .denied ? "scan_denied" : "scan_unavailable", tableName: "Direction")
                         .directionText(.bodyM)
                     if access == .denied {
@@ -278,7 +278,7 @@ struct DirectionScanControls: View {
 
     private func icon(_ name: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: name).font(.body.bold()).frame(width: 44, height: 44)
+            Image(ryftSymbol: name).font(.body.bold()).frame(width: 44, height: 44)
                 .background(DirectionColor.pure.opacity(0.14), in: Circle())
         }
         .accessibilityLabel(Text(label, tableName: "Direction"))
@@ -293,7 +293,7 @@ struct DirectionScanControls: View {
             action()
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: code ? "barcode" : "sparkles")
+                Image(ryftSymbol: code ? "barcode" : "sparkles")
                 Text(code ? "scan_code" : "scan_photo", tableName: "Direction")
                     .directionText(.labelStrong).fixedSize(horizontal: false, vertical: true)
             }
@@ -311,7 +311,7 @@ struct DirectionScanControls: View {
                 .padding(6).overlay(Circle().strokeBorder(DirectionColor.pure, lineWidth: 3))
                 .frame(width: 74, height: 74)
                 .overlay {
-                    if barcode { Image(systemName: "barcode.viewfinder").font(.title).foregroundStyle(DirectionColor.carbon) }
+                    if barcode { Image(ryftSymbol: "barcode.viewfinder").font(.title).foregroundStyle(DirectionColor.carbon) }
                 }
                 .animation(reduceMotion ? nil : .linear(duration: 0.09), value: busy)
         }
