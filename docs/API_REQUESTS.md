@@ -208,12 +208,30 @@ which source won that night's score. The sync header still follows /me/sync.
 
 ## Training delivery (open, 2026-12-28)
 
+**Review on 2026-12-31.** [P1 #526 at a5ba0b78](https://github.com/timkrebs/ryft-platform/blob/a5ba0b78ccae7fb51f120792317226e35a5ea324/docs/API.md#the-access-matrix)
+defines summaries, variants and revisions. See the [app review](work/2026-12-28-training-delivery/A2.md).
+Please resolve these remaining rollout details before activating any new path.
+
+- Specify the transition for the existing local TestFlight pilot. The matrix requires
+  `activities.recording` off until the P2 build floor, yet the pilot needs this flag.
+  Distinguish the requirements for starting locally from those for writing to the server.
+  Document how to handle the interval before the privacy version covers summaries.
+  The first internal build with #363 was [20261230.141748](https://github.com/timkrebs/ryft-app/actions/runs/52760556358).
+  Use 20261230.083434 as a pre-floor test case. The owner still decides on the floor.
+- Confirm whether the recording grant must itself be allow-listed for GPS. The client
+  only sees evaluated booleans. It cannot infer whether a true value came from a rollout.
+- Define opt-in and rollback by variant before C2. In particular, clarify how a walking
+  grant avoids implicitly enabling `nordic_walking` or `rucking`. Define the paged activity
+  export in P2 and keep imported-only notes separate from the activity note.
+
+### Original request
+
 The [delivery plan](work/2026-12-28-training-delivery/README.md) sequences the
 [existing activity requests](#activities-and-my-day-open-2026-10-22). Please
 resolve these cross-cutting questions in the platform contract with examples.
 
 1. Can manual activity, timer, GPS start and manual sleep be enabled independently?
-   The current client shares a publication check and queue with manual sleep.
+   The app now has independent publication checks and a shared queue with manual sleep.
    Define the handling of existing local-only entries, in-progress recordings,
    retries and deletes when availability or consent changes.
    For B4/C1, document a separate GPS grant per sport, its expiry and

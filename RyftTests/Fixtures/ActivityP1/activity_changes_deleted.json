@@ -1,0 +1,33 @@
+{
+  "activities": [
+    {
+      "id": "00000000-0000-4000-8000-000000000601",
+      "revision": 3,
+      "sport": null,
+      "variant": null,
+      "input": null,
+      "format": null,
+      "start": null,
+      "end": null,
+      "timezone": null,
+      "active_sec": null,
+      "elapsed_sec": null,
+      "pauses": null,
+      "distance_m": null,
+      "distance_source": null,
+      "avg_pace_sec_per_km": null,
+      "rpe": null,
+      "note": null,
+      "days": null,
+      "client_created_at": null,
+      "client_updated_at": null,
+      "created_at": null,
+      "updated_at": null,
+      "deleted_at": "2026-12-29T09:15:00Z",
+      "scoring": null,
+      "link": null
+    }
+  ],
+  "next_cursor": "AQAAAAAAAAABAAAAAAAAAAQ",
+  "has_more": false
+}
