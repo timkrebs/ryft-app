@@ -3369,6 +3369,10 @@
       "en": "Finish workout",
       "de": "Training beenden"
     },
+    "workout_finish_failed": {
+      "en": "Couldn’t finish saving your workout. It’s still active. Please try again.",
+      "de": "Abschluss nicht gespeichert. Dein Training läuft weiter. Versuche es erneut."
+    },
     "workout_finish_detail": {
       "en": "%1$lld min · %2$@",
       "de": "%1$lld Min. · %2$@"

@@ -5,7 +5,7 @@ enum DirectionWorkoutFixtures {
     private static let ids = (0..<10).map { _ in UUID() }
 
     static func screen(rest: Bool = false, timed: Bool = false, paused: Bool = false, empty: Bool = false, done: Bool = false,
-                       keypad: Bool = false, offline: Bool = false, failed: Bool = false, summary: Bool = false,
+                       keypad: Bool = false, offline: Bool = false, failed: Bool = false, finishFailed: Bool = false, summary: Bool = false,
                        sheet: DirectionWorkoutSheet? = nil, catalog: DirectionWorkoutCatalog? = nil, locale: Locale = .current) -> some View {
         let sets = (0..<4).map { index in
             DirectionWorkoutSet(id: ids[index], weight: 60, reps: 8, checked: index < (done ? 4 : rest ? 2 : 1),
@@ -19,7 +19,7 @@ enum DirectionWorkoutFixtures {
         let library = catalog ?? DirectionWorkoutCatalog(rows: rows, muscles: [.init(id: "chest", title: "Chest")], offline: offline)
         let status: DirectionWorkoutSync = offline ? .offline : failed ? .failed : .saved
         let title = timed ? DirectionUnwiredNotice.localized("outdoor_run", locale: locale) : "Strength · Upper Body"
-        let data = DirectionWorkoutData(title: title, exercises: empty ? [] : [bench, press],
+        var data = DirectionWorkoutData(title: title, exercises: empty ? [] : [bench, press],
                                         currentID: bench.id, elapsed: { _ in empty ? 0 : timed ? 1930 : rest ? 1562 : 1458 },
                                         heartRate: timed ? 148 : rest ? 118 : 132, volume: empty ? 0 : rest ? 3320 : 2840,
                                         checked: empty ? 0 : done ? 7 : 1, allDone: done, finishing: false,
@@ -28,6 +28,7 @@ enum DirectionWorkoutFixtures {
                                                              energy: 312, steps: 4180,
                                                              zone: 3, zoneMinutes: 12,
                                                              heartRateSeries: [120, 124, 132, 129, 137, 141, 138, 146, 150, 147, 149]) : nil)
+        data.finishFailures = finishFailed ? 1 : 0
         let finished = DirectionWorkoutSummaryData(title: data.title, date: "Sat, Dec 12 · 18:00 – 18:55", minutes: 55, effort: 7,
                                                    sets: 14, volume: 7420, records: [choice(7, "Bench press", "62.5 kg × 8"),
                                                                                      choice(8, "Barbell row", "70 kg × 6")],

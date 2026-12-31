@@ -108,6 +108,7 @@ struct DirectionWorkoutData {
     let sync: DirectionWorkoutSync
     let undo: String?
     let timed: DirectionWorkoutTimed?
+    var finishFailures = 0
     var restsEnded = 0
     var initialOffset: CGFloat = 0
     var initialUndo: UUID?

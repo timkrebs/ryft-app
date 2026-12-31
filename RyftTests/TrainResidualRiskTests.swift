@@ -64,6 +64,72 @@ struct TrainResidualRiskTests {
         #expect(rig.disk.store.pendingOps().map(\.account) == [a])
     }
 
+    /// A failed local commit is different from a queued completion waiting for connectivity.
+    @Test(arguments: [true, false], [true, false])
+    func refusedFinishKeepsTheWorkoutOpenUntilRetry(refuseQueue: Bool, lastEdit: Bool) async throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let defaults = UserDefaults.isolated()
+        let outbox = TrainSyncService(store: store, remote: { MockPlatformAPI() }, owner: { "acct-a" },
+                                      debounce: Self.debounce, monitorsNetwork: false, defaults: defaults)
+        outbox.gate = { _ in .gate(.consentRequired) }
+        let coordinator = TrainCoordinator(sync: outbox, library: TrainLibrary.preview(store: store, outbox: outbox),
+                                           liveActivities: false)
+        coordinator.sessionLayout = { .list }
+        coordinator.jumpToNext = { false }
+        coordinator.startEmpty()
+        let controller = try #require(coordinator.live)
+        defer { controller.stop() }
+        let session = controller.session
+        session.startedAt = Date.now.addingTimeInterval(-1_800)
+        let exercise = SessionFactory.add(MockTrain.bench, to: session, sets: 2, in: store)
+        let set = try #require(exercise.orderedSets.first)
+        set.reps = 5
+        set.completedAt = .now
+        outbox.sessionChanged(session)
+        if refuseQueue { controller.startRest(for: exercise, seconds: 120) } else { controller.pause() }
+        let restingUntil = session.restEndsAt
+        let phase = controller.phase
+        try #require(store.save())
+        let before = try inFile(store).ops.map(\.kind)
+        if lastEdit { set.reps = 7 }
+        let health = MockHealthStore()
+        let export = WorkoutHealthExport(health: health, defaults: defaults, account: { "acct-a" }, isDemo: { false })
+        await export.turnOn()
+
+        if refuseQueue { try disk.refuse("INSERT", on: .pendingTrainOp) } else { try disk.refuseDeletes() }
+        await coordinator.finish(controller, bodyweightKg: 80, export: export)
+        #expect(coordinator.summary == nil)
+        #expect(coordinator.live === controller && controller.isUnderway)
+        #expect(controller.phase == phase && controller.finishFailures == 1)
+        #expect(session.restEndsAt == restingUntil)
+        #expect(session.endedAt == nil && !session.pendingCompletion && session.bodyweightKg == nil)
+        #expect(session.deletedSetIDs.isEmpty && exercise.sets.count == 2)
+        #expect(health.savedWorkouts.isEmpty)
+        #expect(store.pendingOps().map(\.kind) == before)
+        #expect(store.context.hasChanges == lastEdit)
+        #expect(set.reps == (lastEdit ? 7 : 5))
+        if refuseQueue { try disk.allow("INSERT") } else { try disk.allowDeletes() }
+        // An unrelated save must not silently complete the session.
+        try #require(store.save())
+        let original = try inFile(store)
+        #expect(original.sessions.first?.endedAt == nil)
+        #expect(original.sessions.first?.exercises.first?.sets.count == 2)
+        #expect(original.sessions.first?.exercises.first?.orderedSets.first?.reps == (lastEdit ? 7 : 5))
+        #expect(original.ops.map(\.kind) == before)
+
+        controller.resume()
+        await coordinator.finish(controller, bodyweightKg: 80, export: export)
+        await coordinator.finish(controller, bodyweightKg: 80, export: export)
+        #expect(coordinator.summary?.sessionID == session.id)
+        #expect(health.savedWorkouts.map(\.sessionID) == [session.id])
+        let saved = try inFile(store)
+        #expect(saved.sessions.first?.status == .completed)
+        #expect(saved.sessions.first?.restEndsAt == nil)
+        #expect(saved.sessions.first?.exercises.first?.sets.count == 1)
+        #expect(saved.ops.map(\.kind) == [.put, .complete])
+    }
+
     // MARK: 2. a discard whose save fails
 
     /// The store refuses the save: the workout stays open, its `PUT` queued, no `DELETE`, and the screen can say so. A

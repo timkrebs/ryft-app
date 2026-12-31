@@ -91,6 +91,10 @@ struct DirectionWorkout: View {
                 AccessibilityNotification.Announcement(DirectionWorkoutFormat.text("workout_rest", locale: locale)).post()
             }
         }
+        .onChange(of: data.finishFailures) { _, failures in
+            guard failures > 0, sheet == .finish, scenePhase == .active else { return }
+            AccessibilityNotification.Announcement(DirectionWorkoutFormat.text("workout_finish_failed", locale: locale)).post()
+        }
         .onChange(of: data.restsEnded) { _, _ in
             if sheet == .runningRest { open(nil) }
             guard scenePhase == .active, sheet == nil, summary == nil else { return }
@@ -480,7 +484,10 @@ struct DirectionWorkout: View {
                     DirectionQuietButton("workout_discard", action: discard).disabled(data.finishing)
                 }
             }
+            finishError
             DirectionSecondaryButton("workout_keep_going") { open(nil) }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .disabled(data.finishing)
                 .accessibilityIdentifier("direction.workout.keepGoing")
             DirectionActionButton(text: Text("save", tableName: "Direction"), fill: DirectionColor.volt,
@@ -497,6 +504,7 @@ struct DirectionWorkout: View {
     private var finishSheet: some View {
         VStack(spacing: data.canFinish ? 8 : 12) {
             if data.canFinish {
+                finishError
                 DirectionActionButton(text: Text("workout_finish", tableName: "Direction"), fill: DirectionColor.volt,
                                       ink: DirectionColor.carbon, busy: data.finishing, action: actions.finish)
                     .accessibilityIdentifier("direction.workout.confirmFinish")
@@ -516,6 +524,17 @@ struct DirectionWorkout: View {
                     .accessibilityIdentifier("direction.workout.keepGoing")
             }
             if failed { discardError }
+        }
+    }
+
+    @ViewBuilder private var finishError: some View {
+        if data.finishFailures > 0, !data.finishing {
+            Text("workout_finish_failed", tableName: "Direction")
+                .directionText(.label)
+                .foregroundStyle(DirectionColor.carbon)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("direction.workout.finishError")
         }
     }
 
@@ -650,6 +669,7 @@ enum DirectionWorkoutSheet: Hashable {
 #Preview("Empty") { DirectionWorkoutFixtures.screen(empty: true) }
 #Preview("All sets done") { DirectionWorkoutFixtures.screen(done: true) }
 #Preview("Finish") { DirectionWorkoutFixtures.screen(sheet: .finish) }
+#Preview("Finish not saved") { DirectionWorkoutFixtures.screen(finishFailed: true, sheet: .finish) }
 #Preview("Empty finish") { DirectionWorkoutFixtures.screen(empty: true, sheet: .finish) }
 #Preview("Keypad") { DirectionWorkoutFixtures.screen(keypad: true) }
 #endif
