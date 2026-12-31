@@ -128,7 +128,9 @@ struct ActivityUploaderMarkerTests {
         #expect(tombstone.isTombstone)
         #expect(tombstone.notes.isEmpty) // a DELETE needs only the id (privacy review N3)
         await h.uploader.flush()
-        #expect(h.deletes() == 1 && h.store.snapshot(id: id) == nil)
+        // The mock has no row after cancellation. Its 404 must not be interpreted as a P1 delete receipt.
+        #expect(h.deletes() == 1 && h.store.snapshot(id: id)?.isTombstone == true)
+        #expect(h.store.activityRoutesMissing)
     }
 
     @Test func aNightCutOffBeforeItsAnswerCountsAsSent() async throws {

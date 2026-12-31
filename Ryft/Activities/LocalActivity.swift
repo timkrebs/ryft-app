@@ -23,6 +23,11 @@ final class LocalActivity {
     var rpe: Double?
     /// Only a validated P1 acknowledgement supplies this number. Never copy a local counter here.
     var serverRevision: Int?
+    /// A pending P1 PUT is immutable until its outcome is known. Never include these bytes in snapshots or diagnostics.
+    var summaryBody: Data?
+    var summaryRevision: Int?
+    var summaryAttempt: UUID?
+    var summaryHold: String?
     /// `RecordingPhase` while recording; `LocalActivity.savedPhase` for a saved document.
     var phaseRaw: String
     var start: Date
@@ -133,7 +138,9 @@ extension LocalActivity {
                               treadmillTimer: treadmillTimer == true, partialGPS: partialGPS == true,
                               createdWithUploadSupport: createdWithUploadSupport, inputRaw: inputRaw,
                               timezone: timezone, variant: variant, formatRaw: formatRaw,
-                              rpe: rpe ?? perceivedEffort.map(Double.init), pauses: pauses, serverRevision: serverRevision)
+                              rpe: rpe ?? perceivedEffort.map(Double.init), pauses: pauses, serverRevision: serverRevision,
+                              usesSummary: serverRevision != nil || summaryRevision != nil || summaryHold != nil,
+                              summaryLocalOnly: summaryHold == SummaryHold.localOnly.rawValue)
     }
 }
 
@@ -276,6 +283,9 @@ struct LocalActivitySnapshot: Identifiable, Equatable, Sendable {
     var pauses: [DateInterval]?
     var serverRevision: Int?
 
+    var usesSummary = false
+    var summaryLocalOnly = false
+
     /// A legacy acknowledgement or a lost response needs reconciliation before another write.
     /// This is a revision lookup only. It grants no permission to send.
     var baseRevision: Int? {
@@ -285,7 +295,9 @@ struct LocalActivitySnapshot: Identifiable, Equatable, Sendable {
     }
 
     /// Never interfere with edits, retries or erasure of a row already known to the server.
-    var localOnly: Bool { createdWithUploadSupport != true && confirmedRevision == 0 && sentAt == nil }
+    var localOnly: Bool {
+        summaryLocalOnly || (createdWithUploadSupport != true && confirmedRevision == 0 && sentAt == nil)
+    }
 
     /// Deleted by the user; the row stays until the platform confirms the `DELETE`.
     var isTombstone: Bool { deletedAt != nil }

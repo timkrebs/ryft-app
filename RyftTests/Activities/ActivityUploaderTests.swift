@@ -276,7 +276,7 @@ struct ActivityUploaderErrorTests {
         #expect(h.uploader.state(of: id) == .confirmed && h.puts() == 2)
     }
 
-    @Test func a404OnPutIsNotAvailableYetUntilTheAppIsActive() async throws {
+    @Test func a404OnPutStopsActivitiesForTheLaunch() async throws {
         let h = UploadHarness()
         let id = try #require(h.save())
         h.api.failNext = APIError.http(404, "not found")
@@ -285,7 +285,8 @@ struct ActivityUploaderErrorTests {
         await h.uploader.flush()
         #expect(h.puts() == 1)
         await h.uploader.appBecameActive()
-        #expect(h.puts() == 2 && h.uploader.state(of: id) == .confirmed)
+        await h.uploader.retry(id)
+        #expect(h.puts() == 1 && h.uploader.state(of: id) == .pending(.notAvailableYet))
     }
 
     @Test func aCancelledRequestIsNeverARefusalNorAFailure() async throws {
@@ -383,7 +384,7 @@ struct ActivityUploaderScopeTests {
         #expect(h.uploader.state(of: other) == .pending(.notAvailableYet))
         #expect(h.uploader.sleepState(day: night.day) == .confirmed)
         await h.uploader.appBecameActive()
-        #expect(h.uploader.pendingCount == 0 && h.api.count("putManualSleep") == 1)
+        #expect(h.uploader.pendingCount == 2 && h.puts() == 1 && h.api.count("putManualSleep") == 1)
     }
 
     @Test func missingSleepRouteDoesNotHoldANewActivity() async throws {
@@ -599,7 +600,7 @@ struct ActivityUploaderDeleteTests {
         #expect(h.deletes() == 0)
     }
 
-    @Test func aRowWhoseFirstPutTimedOutIsDeletedOnThePlatform() async throws {
+    @Test func aMissingDeleteRouteAfterATimeoutKeepsTheTombstone() async throws {
         let h = UploadHarness()
         let id = try #require(h.save())
         h.api.failNext = APIError.transport(URLError(.timedOut)) // it may have arrived
@@ -608,7 +609,9 @@ struct ActivityUploaderDeleteTests {
         #expect(h.store.snapshot(id: id)?.isTombstone == true)
         await h.uploader.flush(userInitiated: true)
         #expect(h.deletes() == 1)
-        #expect(h.store.snapshot(id: id) == nil) // a 404 there means gone
+        #expect(h.store.snapshot(id: id)?.isTombstone == true)
+        await h.uploader.appBecameActive()
+        #expect(h.deletes() == 1 && h.store.activityRoutesMissing)
     }
 
     @Test func anUploadedRowIsDeletedThenRemoved() async throws {
