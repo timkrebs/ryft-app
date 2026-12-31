@@ -121,7 +121,7 @@ private struct OutdoorStatus: View {
         let symbol = hidden ? "figure.mixed.cardio" : display.symbol
         Group {
             if iconOnly {
-                Image(ryftSymbol: symbol).accessibilityLabel(Text(title))
+                Image(RyftSymbol.asset(symbol), label: Text(title))
             } else {
                 Label(title, image: RyftSymbol.asset(symbol))
                     .lineLimit(2)

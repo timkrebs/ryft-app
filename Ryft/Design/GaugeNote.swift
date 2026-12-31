@@ -56,6 +56,7 @@ struct GaugeNote: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(ryftSymbol: systemImage)
+                        .imageScale(.large)
                         .accessibilityHidden(true)
                     Text(text)
                         .multilineTextAlignment(.center)

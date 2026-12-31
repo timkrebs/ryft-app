@@ -89,10 +89,9 @@ struct SnoozeIslandLabel: View {
 /// "Snoozing".
 struct SnoozeGlyph: View {
     var body: some View {
-        Image(ryftSymbol: "zzz")
+        Image(RyftSymbol.asset("zzz"), label: Text("Snoozing"))
             .foregroundStyle(WidgetInk.secondary.island)
             .dynamicTypeSize(...WorkoutActivityLook.glanceLargestType)
-            .accessibilityLabel(Text("Snoozing"))
     }
 }
 

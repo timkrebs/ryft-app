@@ -13,11 +13,12 @@
 
 - In Direction use `DirectionIconView(.home)` or an existing `DirectionGlyph`. Generated paths scale with the frame. Views stay independent of app models.
 - Native controls outside Direction can use typed resources, for example `Label("Workout", image: .ryftDumbbell)`. Model-supplied tokens go through `Image(ryftSymbol:)` and the generated alias table. The original strings are stable identifiers. Apple provider branding has a single explicit exception. Unknown tokens show a RYFT question mark.
+- The token initializer creates decorative images. For an icon that speaks on its own, use `Image(RyftSymbol.asset(token), label: Text(title))`. For a button with a decorative icon, give the button its accessible name.
 - Each sport in the activity picker has its own motif. Older history entries may identify only the sport family. Keep the family motif when the precise sport is unknown.
 - Only the app and widget targets own asset catalogues. The generator detects typed resource references and literal state tokens in the widget sources. When adding a computed token, make sure each possible value appears as a literal there. Shared Swift code stays in `Shared/`.
 
 ## Verification
 
-Run `make direction-icons` on macOS to regenerate Swift and symbol assets. The Swift helper converts strokes to closed outlines for the native asset compiler. The template supplies the baseline, cap height and advance. Keep generated files under version control. Remove obsolete symbol sets when retiring a token. `python3 scripts/direction-icons.py --check` compares the generated Swift, templates, source fingerprints and outlines without requiring a graphics runtime.
+Run `make direction-icons` on macOS to regenerate Swift and symbol assets. The Swift helper converts strokes to closed outlines for the native asset compiler. The template supplies the baseline, cap height and advance at all three SwiftUI image scales. Small and large outlines scale around the cap-height midline at 80% and 120%. Keep generated files under version control. Remove obsolete symbol sets when retiring a token. `python3 scripts/direction-icons.py --check` compares the generated Swift, templates, source fingerprints and outlines without requiring a graphics runtime.
 
 Run `DirectionIconTests` on an iOS simulator. Creating `build/SymbolShots/` before the run also saves a local comparison of SwiftUI paths and the compiled native symbols. Check the tab bar and activity picker in the context of their cards, ordinary and accessibility text sizes, and the widget on a device.

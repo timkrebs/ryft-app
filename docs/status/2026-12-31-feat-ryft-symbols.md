@@ -1,6 +1,6 @@
 ## 2026-12-31 · Original RYFT symbols
 
-Branch `feat/ryft-symbols`
+PR #388 · `feat/ryft-symbols`
 
 ### Done
 
@@ -9,6 +9,8 @@ Branch `feat/ryft-symbols`
 - All 23 activity picker entries have individual motifs. The food diary distinguishes each meal and uses a separate barcode scanner symbol. The selected Today house shows the mountain against Volt. No new permissions, data or service calls.
 - Compared simulator captures against 116:494, 148:1774 and 133:1278 for layout and sizing, and against Direction tokens for newer surfaces. Reviewed all four tabs with ordinary and accessibility text. Checked SwiftUI and compiled symbol drawings side by side and refined the smallest dots and figures.
 - Passed 160 focused tests in 15 suites and two UI tests in the iOS simulator. Project lint, SwiftFormat on all 118 changed Swift files, the compiler warning check and the independent 173-exercise seed comparison passed. SwiftLint found no errors or warnings on added lines.
+- Reproduced the three CI failures locally and passed all three unchanged tests after the fixes. Gave the superset and stand-alone Live Activity images explicit labels, kept the end-of-rest text inside its insets at accessibility sizes and enlarged the tiny icon beside the readiness caption. The two UI smoke shards had passed on the first run.
+- Added native small and large symbol variants after simulator logs and images exposed missing artwork at nondefault scales. Verified all 174 native symbols at all three scales. Reviewed updated simulator captures of the readiness note, end-of-rest text and reorder sheet. The targeted run logged no missing images.
 
 ### Open
 

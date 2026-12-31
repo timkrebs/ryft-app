@@ -10,6 +10,14 @@
 <line id="Capline-M" x1="100" y1="1100" x2="3200" y2="1100"/>
 <line id="left-margin-Regular-M" x1="1200" y1="1000" x2="1200" y2="1300"/>
 <line id="right-margin-Regular-M" x1="1320" y1="1000" x2="1320" y2="1300"/>
+<line id="left-margin-Regular-S" x1="1200" y1="400" x2="1200" y2="700"/>
+<line id="right-margin-Regular-S" x1="1296" y1="400" x2="1296" y2="700"/>
+<line id="left-margin-Regular-L" x1="1200" y1="1600" x2="1200" y2="1900"/>
+<line id="right-margin-Regular-L" x1="1344" y1="1600" x2="1344" y2="1900"/>
 </g>
-<g id="Symbols"><g id="Regular-M" transform="translate(1200 1200)"><!-- outlines --></g></g>
+<g id="Symbols">
+<g id="Regular-S" transform="translate(1200 600)"><!-- small --></g>
+<g id="Regular-M" transform="translate(1200 1200)"><!-- outlines --></g>
+<g id="Regular-L" transform="translate(1200 1800)"><!-- large --></g>
+</g>
 </svg>

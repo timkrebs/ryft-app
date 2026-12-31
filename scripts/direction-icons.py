@@ -232,6 +232,15 @@ def outlines(source):
     return dict(line.split(":", 1) for line in result.stdout.splitlines())
 
 
+def scaled_outline(path, scale):
+    # The helper emits absolute M/L/Q/C coordinates. Keep the centre on the
+    # cap-height midline at y = -50 and scale the advance from its left edge.
+    def pair(match):
+        x, y = map(float, match.groups())
+        return num(x * scale) + " " + num((y + 50) * scale - 50)
+    return re.sub(rf"({NUMBER.pattern}) ({NUMBER.pattern})", pair, path)
+
+
 def symbol_assets(check, stale):
     source = json.loads(SYMBOLS.read_text())
     template = TEMPLATE.read_text()
@@ -258,11 +267,15 @@ def symbol_assets(check, stale):
             if not svg_file.exists():
                 stale.append(name)
                 continue
-            vectors[key] = ET.parse(svg_file).find(".//{*}path").attrib["d"]
+            vectors[key] = ET.parse(svg_file).find(".//{*}g[@id='Regular-M']/{*}path").attrib["d"]
         path = vectors[key]
         payload = json.dumps([layers(art(source, key)), source["stroke_width"], path])
         digest = hashlib.sha256((helper + payload).encode()).hexdigest()
-        expected[svg_file] = template.replace("<!-- outlines -->", f'<!-- {digest} --><path d="{path}"/>')
+        drawing = template.replace("<!-- outlines -->", f'<!-- {digest} --><path d="{path}"/>')
+        # Native small and large scales each need their own drawing in a static symbol.
+        for size, scale in (("small", 0.8), ("large", 1.2)):
+            drawing = drawing.replace(f"<!-- {size} -->", f'<path d="{scaled_outline(path, scale)}"/>')
+        expected[svg_file] = drawing
         if key[0].upper() + key[1:] in widget_keys or widget_tokens.intersection(source["aliases"][key]):
             for file in (svg_file, folder / "Contents.json"):
                 expected[WIDGETS / file.relative_to(CATALOG)] = expected[file]

@@ -193,10 +193,9 @@ struct WorkoutGlyph: View {
     let workout: WorkoutShown
 
     var body: some View {
-        Image(ryftSymbol: workout.glyph)
+        Image(RyftSymbol.asset(workout.glyph), label: Text(workout.label))
             .foregroundStyle(workout.inks.islandLabel.island)
             .dynamicTypeSize(...WorkoutActivityLook.glanceLargestType)
-            .accessibilityLabel(Text(workout.label))
     }
 }
 

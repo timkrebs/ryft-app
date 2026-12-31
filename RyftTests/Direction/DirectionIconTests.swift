@@ -78,6 +78,22 @@ struct DirectionIconTests {
         #expect(RyftSymbol.asset("unknown.token") == "ryft-help")
     }
 
+    @Test("Native artwork exists at every SwiftUI image scale")
+    func nativeScales() throws {
+        let json = try DirectionSources.read(Self.jsonPath)
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let aliases = try #require(object["aliases"] as? [String: [String]])
+        let scales: [UIImage.SymbolScale] = [.small, .medium, .large]
+        for name in aliases.keys {
+            let widths = try scales.map { scale in
+                let config = UIImage.SymbolConfiguration(pointSize: 20, weight: .regular, scale: scale)
+                let image = try #require(UIImage(named: "ryft-" + name, in: .main, with: config), "\(name) \(scale)")
+                return image.size.width
+            }
+            #expect(widths[0] > 0 && widths[0] < widths[1] && widths[1] < widths[2], "\(name): \(widths)")
+        }
+    }
+
     @Test("Meal slots stay distinct even without colour")
     func meals() {
         #expect(Set(FuelSlot.allCases.map(\.icon)).count == FuelSlot.allCases.count)
