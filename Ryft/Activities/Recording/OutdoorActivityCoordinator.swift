@@ -180,7 +180,10 @@ final class OutdoorActivityCoordinator {
         let lifetime: TimeInterval = gps && !state.paused ? 90 : 8 * 60 * 60
         let staleDate = clock.now().addingTimeInterval(lifetime)
         if let last {
-            let transition = state.paused != last.paused || state.gpsWeak != last.gpsWeak
+            // Remove an obsolete rate even when a stop arrives inside the metric throttle.
+            let lostRate = (last.speedKmh != nil && state.speedKmh == nil)
+                || (last.secondsPerKilometre != nil && state.secondsPerKilometre == nil)
+            let transition = lostRate || state.paused != last.paused || state.gpsWeak != last.gpsWeak
                 || (state.runningSince == nil) != (last.runningSince == nil)
                 || tooFast != (snapshot.tooFastSince != nil)
             let metrics = state.distanceMetres != last.distanceMetres || state.secondsPerKilometre != last.secondsPerKilometre

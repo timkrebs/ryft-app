@@ -9,6 +9,7 @@ protocol ActivityRouteSource: AnyObject {
 
 enum ActivityLocationEvent {
     case requesting, searching, denied, reducedAccuracy, unavailable
+    case stationary(Date)
     case interrupted(Date)
     case fix(LocationFix, receivedAt: Date)
 }
@@ -250,6 +251,10 @@ final class ActivityRouteRecorder {
             case .reducedAccuracy: locationState = .reducedAccuracy
             default: locationState = .unavailable
             }
+        case .stationary(let time):
+            guard time >= start, time >= (lastPoint ?? start) else { return nil }
+            pipeline?.clearLiveRate()
+            return time
         case .interrupted(let time):
             return pause(at: time, location: .interrupted)
         case .fix(let fix, let received):

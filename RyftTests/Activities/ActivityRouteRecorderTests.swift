@@ -257,6 +257,38 @@ struct ActivityRouteRecorderTests {
         #expect(OutdoorActivityCoordinator.content(result, sport: sport, location: .off).distanceMetres == nil)
     }
 
+    @Test(arguments: [Sport.walking, .running, .trailRunning, .hiking, .cycling, .mountainBiking, .gravel])
+    func liveStopClearsRateUntilFreshMovementWithoutPausing(_ sport: Sport) throws {
+        let source = FakeActivityRouteSource()
+        let recorder = ActivityRouteRecorder(source: source)
+        let riding = sport.family == .cycle
+        let speed = riding ? 8.0 : (sport == .hiking || sport == .walking ? 1.5 : 3.0)
+        let fixes = SyntheticTrack.fixes([.init(seconds: 40, speed: speed), .init(seconds: 4, speed: 0, stationary: true),
+                                         .init(seconds: 40, speed: speed * 0.8)])
+        recorder.start(sport, gps: true, at: start)
+        for fix in fixes.prefix(41) { source.emit(fix) }
+        let moving = try #require(recorder.snapshot(at: time(40)))
+        try #require(moving.currentSpeed != nil && moving.currentPace != nil)
+        for fix in fixes[41...44] { source.emit(fix) }
+        let stopped = try #require(recorder.snapshot(at: time(44)))
+        #expect(stopped.currentSpeed == nil && stopped.currentPace == nil)
+        #expect(stopped.distanceM == moving.distanceM && stopped.movingSec == 44 && !recorder.paused)
+        #expect(stopped.averageSpeed != nil && !stopped.partialGPS)
+        for fix in fixes[45...50] { source.emit(fix) }
+        let restarting = try #require(recorder.snapshot(at: time(50)))
+        #expect(restarting.currentSpeed == nil && restarting.currentPace == nil)
+        for fix in fixes[51...] { source.emit(fix) }
+        let resumed = try #require(recorder.snapshot(at: time(84)))
+        let speedAfterStop = try #require(resumed.currentSpeed)
+        #expect(abs(speedAfterStop - speed * 0.8) < 0.15)
+        let banner = OutdoorActivityCoordinator.content(resumed, sport: sport, location: .active)
+        #expect((banner.speedKmh != nil) == riding && (banner.secondsPerKilometre != nil) != riding)
+        recorder.finish(at: time(84))
+        let result = try #require(recorder.snapshot(at: time(84)))
+        #expect(result.movingSec == 84 && result.elapsedSec == 84 && recorder.route.count == 1)
+        #expect(result.averageSpeed == resumed.averageSpeed && !result.partialGPS && result.ascentM == nil)
+    }
+
     @Test func lateFirstFixAndMissingTailSurviveFinishButNotReset() throws {
         let source = FakeActivityRouteSource()
         let recorder = ActivityRouteRecorder(source: source)
