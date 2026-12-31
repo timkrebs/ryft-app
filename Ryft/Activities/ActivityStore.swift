@@ -136,17 +136,23 @@ final class ActivityStore {
     /// Add activity: a new document at revision 1, waiting for its first upload. Nil when signed out.
     @discardableResult
     func save(manual draft: ActivityDraft) -> LocalActivitySnapshot? {
-        guard let account else { return nil }
+        guard let account, draft.validEffort, !context.hasChanges || store.save() else { return nil }
         let row = LocalActivity(account: account, sport: draft.sport, origin: .manual, start: draft.start,
                                 end: draft.end, movingSec: max(0, draft.end.timeIntervalSince(draft.start)),
                                 distanceM: draft.distanceM, perceivedEffort: draft.perceivedEffort, notes: draft.notes,
                                 localRevision: 1, createdAt: now)
         row.createdWithUploadSupport = uploadSupported()
+        row.timezone = draft.timezone.identifier
+        row.inputRaw = ActivityContract.ActivityPut.Input.manual.rawValue
+        row.variant = draft.variant
+        row.formatRaw = draft.format?.rawValue
+        row.rpe = draft.rpe
+        row.pausesData = Data("[]".utf8)
         context.insert(row)
-        return wrote(row)
+        return commitActivity() ? row.snapshot : nil
     }
 
-    /// Finish once under the owner and UUID captured at Start. Only totals enter the ordinary
+    /// Finish once under the owner and UUID captured at Start. Only the summary enters the ordinary
     /// revision queue. GPS measures the activity, never grants permission to store a route.
     @discardableResult
     // swiftlint:disable:next function_parameter_count
@@ -159,7 +165,11 @@ final class ActivityStore {
               elapsed.isFinite, elapsed > 0, elapsed <= 86_400, endedAt <= savedAt,
               snapshot.elapsedSec == elapsed, snapshot.movingSec > 0, snapshot.movingSec <= elapsed else { return nil }
 
+        guard let timing = RecordingTiming(snapshot, start: startedAt, end: endedAt) else { return nil }
         let measured = gps && sport.hasGPS
+        let gpsStart = snapshot.startedWithGPS ?? measured
+        guard !gpsStart || sport.hasGPS, !measured || gpsStart else { return nil }
+        let input: ActivityContract.ActivityPut.Input = gpsStart ? .gps : .timer
         let treadmill = sport == .indoorRunning && !gps && snapshot.distanceM == 0 && snapshot.gps == .off
         if let treadmillMetres {
             guard treadmill, AddActivityModel.distanceRange.contains(treadmillMetres) else { return nil }
@@ -182,6 +192,7 @@ final class ActivityStore {
             guard row.account == owner, row.parkedAt == nil, row.deletedAt == nil,
                   row.origin == .recorded, row.localRevision > 0,
                   row.sport == sport, row.start == startedAt, row.end == endedAt,
+                  row.timezone == snapshot.timezone, row.inputRaw == input.rawValue, row.pauses == timing.pauses,
                   treadmillMetres == nil || row.treadmillTimer == true, (row.partialGPS == true) == partial,
                   row.movingSec == snapshot.movingSec, row.distanceM == distance, row.ascentM == ascent,
                   row.descentM == descent else { return nil }
@@ -194,13 +205,16 @@ final class ActivityStore {
         if let draft = rows.first {
             guard let checkpoint, self.checkpoint(draft, owner: owner) == checkpoint,
                   checkpoint.sport == sport, checkpoint.pipeline.start == startedAt,
-                  checkpoint.time <= endedAt else { return nil }
+                  checkpoint.time <= endedAt, checkpoint.timezone == snapshot.timezone,
+                  checkpoint.gps == gpsStart else { return nil }
             row = draft
             row.phaseRaw = LocalActivity.savedPhase
             row.headerData = nil
             row.end = endedAt
             row.movingSec = snapshot.movingSec
             row.localRevision = 1
+            // A recovery checkpoint is not the first user save.
+            row.createdAt = savedAt
             row.updatedAt = savedAt
         } else {
             guard checkpoint == nil else { return nil }
@@ -209,13 +223,16 @@ final class ActivityStore {
                                 localRevision: 1, createdAt: savedAt)
             context.insert(row)
         }
+        row.inputRaw = input.rawValue
+        row.timezone = snapshot.timezone
+        row.pausesData = timing.data
         row.treadmillTimer = treadmill ? true : nil
         row.partialGPS = partial ? true : nil
         row.createdWithUploadSupport = uploadSupported()
         row.distanceM = distance
         row.ascentM = ascent
         row.descentM = descent
-        return commitRecording() ? row.snapshot : nil
+        return commitActivity() ? row.snapshot : nil
     }
 
     /// Manual activities take every field. Recorded activities keep measured values. An explicit treadmill
@@ -223,7 +240,8 @@ final class ActivityStore {
     /// again; no change, no new revision. Nil for a tombstone, a recording in progress or another account's id.
     @discardableResult
     func update(_ id: UUID, _ draft: ActivityDraft) -> LocalActivitySnapshot? {
-        guard let row = row(id), row.deletedAt == nil, row.phaseRaw == LocalActivity.savedPhase else { return nil }
+        guard let row = row(id), row.deletedAt == nil, row.phaseRaw == LocalActivity.savedPhase,
+              draft.validEffort, !context.hasChanges || store.save() else { return nil }
         var changed = false
         func set<T: Equatable>(_ keyPath: ReferenceWritableKeyPath<LocalActivity, T>, _ value: T) {
             guard row[keyPath: keyPath] != value else { return }
@@ -234,30 +252,39 @@ final class ActivityStore {
             guard row.treadmillTimer == true, row.origin == .recorded, row.localRevision == revision,
                   row.parkedAt == nil, row.sport.family == draft.sport.family, canFinishRecording(),
                   draft.distanceM.map(AddActivityModel.distanceRange.contains) ?? true else { return nil }
-            if context.hasChanges, !store.save() { return nil }
             set(\.distanceM, draft.distanceM)
         }
         // A sport this build doesn't know (an adopted row) shows as Other: keeping Other keeps the platform's value.
         let keepsSport = row.unknownSport != nil && draft.sport == .other
+        let changesSport = !keepsSport && draft.sport != row.sport
+        if changesSport, row.origin == .manual || draft.sport.family == row.sport.family {
+            set(\.variant, nil)
+        }
         switch row.origin {
         case .manual:
             if !keepsSport { set(\.sportRaw, draft.sport.rawValue) }
-            set(\.start, draft.start)
-            set(\.end, Optional(draft.end))
-            set(\.movingSec, max(0, draft.end.timeIntervalSince(draft.start)))
+            if row.start != draft.start || row.end != draft.end {
+                set(\.start, draft.start)
+                set(\.end, Optional(draft.end))
+                set(\.movingSec, max(0, draft.end.timeIntervalSince(draft.start)))
+                // The current form specifies a continuous window. Never reuse pauses from a different one.
+                if row.pausesData != nil { set(\.pausesData, Data("[]".utf8)) }
+            }
             set(\.distanceM, draft.distanceM)
         case .recorded:
             if !keepsSport, draft.sport.family == row.sport.family { set(\.sportRaw, draft.sport.rawValue) }
         }
-        set(\.perceivedEffort, draft.perceivedEffort)
+        if draft.rpe != (row.rpe ?? row.perceivedEffort.map(Double.init)) {
+            set(\.rpe, draft.rpe)
+            set(\.perceivedEffort, draft.perceivedEffort)
+        }
         set(\.notes, draft.notes)
         guard changed else { return row.snapshot }
         row.localRevision += 1
         row.updatedAt = now
         // A new revision is a new request: the platform's refusal of the last one no longer applies.
         row.lastAttemptData = nil
-        if draft.treadmillRevision != nil { return commitRecording() ? row.snapshot : nil }
-        return wrote(row)
+        return commitActivity() ? row.snapshot : nil
     }
 
     /// Edit or delete of one of the platform's activities this iPhone has no row for (recorded or added on another
@@ -297,6 +324,23 @@ final class ActivityStore {
         row.notes = ""
         _ = wrote(row)
         return true
+    }
+
+    /// For a validated P1 PUT response, after checking its id and content. The legacy uploader never calls this.
+    /// A later edit (or delete) remains pending. Save the two revision numbers in one transaction.
+    @discardableResult
+    func confirmSummary(_ id: UUID, owner: String, localRevision sent: Int, serverRevision received: Int) -> Bool {
+        guard owner == account, let row = row(id), row.parkedAt == nil, row.phaseRaw == LocalActivity.savedPhase,
+              row.createdWithUploadSupport == true, sent > 0, sent <= row.localRevision, received > 0 else { return false }
+        if sent == row.confirmedRevision { return row.serverRevision == received }
+        // P1 can acknowledge unchanged content with 200 and the same server revision.
+        guard sent > row.confirmedRevision, received >= (row.serverRevision ?? 0),
+              !context.hasChanges || store.save() else { return false }
+        row.serverRevision = received
+        row.confirmedRevision = sent
+        row.sentAt = nil
+        if sent == row.localRevision, row.deletedAt == nil { row.lastAttemptData = nil }
+        return commitActivity()
     }
 
     /// The platform answered 2xx to the `PUT` of `revision`. An answer for an older revision than one already
@@ -685,7 +729,8 @@ extension ActivityStore {
         if let draft = rows.first {
             guard let previous, checkpoint(draft, owner: owner) == previous,
                   previous.grant == saved.grant, previous.sport == saved.sport, previous.gps == saved.gps,
-                  previous.pipeline.start == saved.pipeline.start, previous.time <= saved.time else { return false }
+                  previous.timezone == saved.timezone, previous.pipeline.start == saved.pipeline.start,
+                  previous.time <= saved.time else { return false }
             row = draft
         } else {
             guard previous == nil, interruptedRecording(owner: owner, grant: saved.grant) == nil else { return false }
@@ -694,25 +739,57 @@ extension ActivityStore {
                                 localRevision: 0, createdAt: saved.time)
             context.insert(row)
         }
+        row.timezone = saved.timezone
+        row.inputRaw = (saved.gps ? ActivityContract.ActivityPut.Input.gps : .timer).rawValue
         row.phaseRaw = saved.phase
         row.headerData = data
         row.updatedAt = saved.time
-        return commitRecording()
+        return commitActivity()
     }
 
     func discardRecording(_ saved: RecordingCheckpoint, owner: String) -> Bool {
         guard !isDemo(), owner == account, canFinishRecording(), let draft = row(saved.id),
               checkpoint(draft, owner: owner) == saved, !context.hasChanges || store.save() else { return false }
         context.delete(draft)
-        return commitRecording()
+        return commitActivity()
     }
 
-    private func commitRecording() -> Bool {
+    private func commitActivity() -> Bool {
         guard store.save() else {
             if let train = store as? TrainStore { train.rollBack() } else { context.rollback() }
             return false
         }
         revision += 1
         return true
+    }
+}
+
+/// Preserve the actual boundaries on disk. Whole-second rounding and P1's 200-pause limit belong to the future writer.
+private struct RecordingTiming {
+    let pauses: [DateInterval]?
+    let data: Data?
+
+    init?(_ snapshot: TrackSnapshot, start: Date, end: Date) {
+        guard let intervals = snapshot.pauses else {
+            pauses = nil
+            data = nil
+            return
+        }
+        var previous = start
+        var result: [DateInterval] = []
+        var paused: TimeInterval = 0
+        for interval in intervals {
+            guard let stop = interval.end, interval.start >= previous, stop >= interval.start, stop <= end else { return nil }
+            previous = stop
+            // A finish at the recovery checkpoint closes a zero-duration interruption.
+            guard stop > interval.start else { continue }
+            let pause = DateInterval(start: interval.start, end: stop)
+            result.append(pause)
+            paused += pause.duration
+        }
+        guard abs(snapshot.elapsedSec - paused - snapshot.movingSec) < 0.001,
+              let encoded = try? JSONEncoder().encode(result) else { return nil }
+        pauses = result
+        data = encoded
     }
 }

@@ -39,6 +39,7 @@ final class ActivityRouteRecorder {
     private let source: any ActivityRouteSource
     private var pipeline: TrackPipeline?
     private var frozen: TrackSnapshot?
+    private var startTimezone: String?
     @ObservationIgnored private var subscription: UUID?
     @ObservationIgnored private var lastControl: Date?
     @ObservationIgnored private var lastPoint: Date?
@@ -81,7 +82,7 @@ final class ActivityRouteRecorder {
         onRecordingChange?(bounded)
     }
 
-    func start(_ sport: Sport, gps: Bool, at time: Date) {
+    func start(_ sport: Sport, gps: Bool, at time: Date, timezone: TimeZone = .current) {
         guard self.sport == nil, time.timeIntervalSinceReferenceDate.isFinite else { return }
         let tracks = gps && sport.hasGPS
         guard !tracks || allowsGPS(sport) else { return }
@@ -91,6 +92,7 @@ final class ActivityRouteRecorder {
             : .indoor(sport.trackProfile, autoPause: false, pedometer: false)
         self.sport = sport
         startedAt = time
+        startTimezone = timezone.identifier
         lastControl = time
         pipeline = TrackPipeline(configuration: configuration)
         pipeline?.start(at: time)
@@ -102,7 +104,8 @@ final class ActivityRouteRecorder {
         guard let sport, let pipeline, let saved = pipeline.checkpoint, let lastControl else { return nil }
         let bounded = max(time, lastControl, lastPoint ?? lastControl)
         return RecordingCheckpoint(id: id, sport: sport, grant: grant, time: bounded,
-                                   gps: pipeline.configuration.distance == .gps, paused: paused, pipeline: saved, goalMinutes: goalMinutes)
+                                   gps: pipeline.configuration.distance == .gps, paused: paused, pipeline: saved,
+                                   goalMinutes: goalMinutes, timezone: startTimezone)
     }
 
     /// Keep location off until the owner explicitly resumes. The next fix starts a new route segment.
@@ -116,6 +119,7 @@ final class ActivityRouteRecorder {
         goalMinutes = saved.goalMinutes
         laps = saved.pipeline.laps
         startedAt = saved.pipeline.start
+        startTimezone = saved.timezone
         lastControl = saved.time
         pipeline = TrackPipeline(configuration: configuration, restoring: saved.pipeline, interruptedAt: saved.time)
         paused = true
@@ -177,6 +181,7 @@ final class ActivityRouteRecorder {
         stopListening()
         _ = pipeline?.finish(at: time)
         frozen = pipeline?.snapshot(at: time, partialGPS: incompleteGPS)
+        frozen?.timezone = startTimezone
         pipeline = nil
         paused = false
         locationState = .off
@@ -198,6 +203,7 @@ final class ActivityRouteRecorder {
         goalMinutes = nil
         lastControl = nil
         startedAt = nil
+        startTimezone = nil
         sport = nil
         paused = false
         locationState = .off

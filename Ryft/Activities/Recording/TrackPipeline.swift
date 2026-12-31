@@ -189,6 +189,10 @@ struct TrackSnapshot: Sendable, Equatable {
     /// meanwhile, and the current pace and speed are nil.
     let tooFastSince: Date?
     var partialGPS = false
+    /// Only the frozen result carries the original capture mode and boundaries. A GPS start can finish without a fix.
+    var startedWithGPS: Bool?
+    var pauses: [PauseInterval]?
+    var timezone: String?
 }
 
 /// The location pipeline (design §3.3, ADR 0003): gates, the Kalman filter, distance, gaps, rolling pace, splits
@@ -642,7 +646,9 @@ struct TrackPipeline: Sendable {
             averageSpeed: average.flatMap { $0 > 0 ? 1000 / $0 : nil }, ascentM: ascentM, descentM: descentM, altitudeM: altitudeM,
             steps: steps, lastSplit: splits.last, gps: gpsQuality(at: time),
             movingAnchor: state == .recording && held == nil ? time.addingTimeInterval(-moving) : nil,
-            tooFastSince: tooFastSince, partialGPS: partialGPS
+            tooFastSince: tooFastSince, partialGPS: partialGPS,
+            startedWithGPS: state == .finished ? configuration.distance == .gps : nil,
+            pauses: state == .finished ? pauses : nil
         )
     }
 

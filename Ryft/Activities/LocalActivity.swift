@@ -14,6 +14,15 @@ final class LocalActivity {
     var parkedAt: Date?
     var sportRaw: String
     var originRaw: String
+    /// Optional for lightweight migration. An old recording's mode and zone cannot be inferred from its totals.
+    var inputRaw: String?
+    var timezone: String?
+    var variant: String?
+    var formatRaw: String?
+    /// Exact session effort. The original integer column remains readable by older stores.
+    var rpe: Double?
+    /// Only a validated P1 acknowledgement supplies this number. Never copy a local counter here.
+    var serverRevision: Int?
     /// `RecordingPhase` while recording; `LocalActivity.savedPhase` for a saved document.
     var phaseRaw: String
     var start: Date
@@ -44,7 +53,7 @@ final class LocalActivity {
     var headerData: Data?
     /// Bumped by every save or edit. A recording keeps 0 until Save, so it isn't uploaded mid-run.
     var localRevision: Int
-    /// The newest revision the platform answered 2xx to.
+    /// The newest *local* revision the platform answered 2xx to.
     var confirmedRevision: Int
     /// A tombstone until the `DELETE` is confirmed.
     var deletedAt: Date?
@@ -105,6 +114,12 @@ extension LocalActivity {
         localRevision > confirmedRevision || deletedAt != nil || phaseRaw != Self.savedPhase
     }
     var splits: [ActivitySplit] { WireCoding.decode([ActivitySplit].self, splitsData) ?? [] }
+    /// Local dates retain subsecond precision. The network encoder truncates them.
+    var pauses: [DateInterval]? {
+        guard let pausesData else { return nil }
+        return try? JSONDecoder().decode([DateInterval].self, from: pausesData)
+    }
+
     var lastAttempt: UploadAttempt? { WireCoding.decode(UploadAttempt.self, lastAttemptData) }
 
     var snapshot: LocalActivitySnapshot {
@@ -116,7 +131,9 @@ extension LocalActivity {
                               deletedAt: deletedAt, lastAttempt: lastAttempt, createdAt: createdAt,
                               updatedAt: updatedAt, unknownSport: unknownSport, sentAt: sentAt,
                               treadmillTimer: treadmillTimer == true, partialGPS: partialGPS == true,
-                              createdWithUploadSupport: createdWithUploadSupport)
+                              createdWithUploadSupport: createdWithUploadSupport, inputRaw: inputRaw,
+                              timezone: timezone, variant: variant, formatRaw: formatRaw,
+                              rpe: rpe ?? perceivedEffort.map(Double.init), pauses: pauses, serverRevision: serverRevision)
     }
 }
 
@@ -250,6 +267,23 @@ struct LocalActivitySnapshot: Identifiable, Equatable, Sendable {
     var hasEnteredDistance: Bool { treadmillTimer && distanceM != nil }
     var createdWithUploadSupport: Bool?
 
+    var inputRaw: String?
+    var timezone: String?
+    var variant: String?
+    var formatRaw: String?
+    var rpe: Double?
+    /// nil means unknown, [] means a known uninterrupted activity.
+    var pauses: [DateInterval]?
+    var serverRevision: Int?
+
+    /// A legacy acknowledgement or a lost response needs reconciliation before another write.
+    /// This is a revision lookup only. It grants no permission to send.
+    var baseRevision: Int? {
+        guard isSaved, sentAt == nil, !localOnly else { return nil }
+        if let serverRevision { return serverRevision }
+        return confirmedRevision == 0 && !isTombstone ? 0 : nil
+    }
+
     /// Never interfere with edits, retries or erasure of a row already known to the server.
     var localOnly: Bool { createdWithUploadSupport != true && confirmedRevision == 0 && sentAt == nil }
 
@@ -315,19 +349,32 @@ struct ActivityDraft: Equatable, Sendable {
     var start: Date
     var end: Date
     var distanceM: Double?
-    /// 1–10.
-    var perceivedEffort: Int?
+    var validEffort: Bool {
+        guard let rpe else { return true }
+        return (1...10).contains(rpe) && (rpe * 2).rounded() == rpe * 2
+    }
+
+    var timezone: TimeZone
+    var variant: String?
+    var format: ActivityContract.ActivityPut.Format?
+    var rpe: Double?
+    /// The current picker offers whole steps. Never silently round a half step.
+    var perceivedEffort: Int? {
+        get { rpe.flatMap(Int.init(exactly:)) }
+        set { rpe = newValue.map(Double.init) }
+    }
     var notes: String
     /// Only the editor of the original local timer may change or clear its distance.
     var treadmillRevision: Int?
 
     init(sport: Sport, start: Date, end: Date, distanceM: Double? = nil, perceivedEffort: Int? = nil,
-         notes: String = "") {
+         notes: String = "", timezone: TimeZone = .current) {
+        self.timezone = timezone
         self.sport = sport
         self.start = start
         self.end = end
         self.distanceM = distanceM
-        self.perceivedEffort = perceivedEffort
+        rpe = perceivedEffort.map(Double.init)
         self.notes = notes
     }
 }
