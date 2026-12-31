@@ -37,7 +37,6 @@ struct DirectionPreviewWiringTests {
         try await press("direction.welcome.getStarted")
         try await press("direction.dawn.goal.strength")
         try await press("direction.dawn.goal.next")
-        try await press("direction.dawn.xp.signup")
         try await window.wait("the account page") { node("welcome.google") != nil }
     }
 
@@ -67,8 +66,8 @@ struct DirectionPreviewWiringTests {
             await rig.auth.complete(.failure(ASAuthorizationError(.failed)), directionEntry: true)
             try #require(rig.auth.errorMessage != nil)
             try #require(node("firstRun.back")?.activate() == true)
-            try await window.wait("Back returns to the lesson") {
-                node("direction.dawn.xp.task") != nil && node("welcome.google") == nil
+            try await window.wait("Back returns directly to the goal") {
+                node("direction.dawn.goal.strength")?.isSelected == true && node("welcome.google") == nil
             }
             #expect(rig.auth.errorMessage == nil && model.directionPreview == nil)
             #expect(rig.api.count("me") == 0 && rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0)

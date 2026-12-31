@@ -111,10 +111,12 @@ struct WeekPaywall<Proposal: View>: View {
             HStack {
                 Text(String(t("plus"))).font(.headline).foregroundStyle(C.volt)
                 Spacer()
-                TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion || !moving || scene != .active)) { time in
-                    let phase = reduceMotion || !moving ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6)
-                    CompanionFigure(kind: .pli, pose: .review, seconds: phase)
-                }.frame(width: 76, height: 66).accessibilityHidden(true)
+                if checkout.simulated {
+                    TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion || !moving || scene != .active)) { time in
+                        let phase = reduceMotion || !moving ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6)
+                        CompanionFigure(kind: .pli, pose: .review, seconds: phase)
+                    }.frame(width: 76, height: 66).accessibilityHidden(true)
+                }
             }
             Text(String(t("headline_" + key))).font(.title.bold())
             Text(String(t("benefit_" + key)))

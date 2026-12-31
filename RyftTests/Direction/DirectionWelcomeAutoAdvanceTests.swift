@@ -158,8 +158,8 @@ struct DirectionWelcomePlaybackTests {
         }
     }
 
-    @Test(arguments: ["direction.welcome.getStarted", "direction.welcome.existingAccount", "direction.welcome.skip"])
-    func liveWelcomeBranchesAndReturnsToTheSameFigure(_ id: String) async throws {
+    @Test(arguments: ["direction.welcome.getStarted", "direction.welcome.existingAccount"])
+    func betaWelcomeOffersGoalsOrExistingLoginWithoutChoosingAFigure(_ id: String) async throws {
         let rig = DirectionLiveHostedTests.Rig(signedIn: false, reachedTabs: false)
         try #require(await eventually { rig.auth.state == .signedOut })
         let existing = id.hasSuffix("existingAccount")
@@ -169,9 +169,11 @@ struct DirectionWelcomePlaybackTests {
             .environment(\.directionWelcomePlayback, playback)
         try await rig.withWindow(root) { window in
             @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
-            try await window.wait("companion choice") { node("direction.welcome.loop") != nil }
-            try #require(node("direction.welcome.loop")?.activate() == true)
-            try await window.wait("Loop ready") { node("direction.welcome.getStarted")?.label.contains("Loop") == true }
+            try await window.wait("Welcome") { node(id) != nil }
+            for kind in CompanionKind.allCases {
+                #expect(node("direction.welcome." + kind.rawValue) == nil)
+            }
+            #expect(node("direction.welcome.skip") == nil && node("direction.welcome.pause") == nil)
             let control = try #require(node(id))
             #expect(control.isEnabled && control.frame.height >= 44)
             try #require(control.activate())
@@ -182,13 +184,13 @@ struct DirectionWelcomePlaybackTests {
             } else {
                 try await window.wait("select goal") { node("direction.dawn.goal.next") != nil }
                 let next = try #require(node("direction.dawn.goal.next"))
-                #expect(next.label.contains("Loop") == id.hasSuffix("getStarted"))
+                #expect(!CompanionKind.allCases.contains { next.label.contains($0.name) })
                 #expect(node("welcome.google") == nil)
             }
             #expect(rig.screens.onboarding.directionPreview == nil)
             try await window.waitForTransitions()
             try #require(node(destination)?.activate() == true)
-            try await window.wait("back on Welcome") { node("direction.welcome.getStarted")?.label.contains("Loop") == true }
+            try await window.wait("back on Welcome") { node("direction.welcome.getStarted") != nil }
             #expect(playback.claimed, "Returning must not replay the cold-start reveal")
         }
     }

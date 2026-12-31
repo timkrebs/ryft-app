@@ -46,7 +46,7 @@ final class JourneyPilotUITests: XCTestCase {
     func testTodayLakeside() throws {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today", "-coachMarks.today.done", "YES",
+        app.launchArguments = ["-demoMode", "YES", "-RyftCompanions", "-RyftTab", "today", "-coachMarks.today.done", "YES",
                                "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
         let close = app.buttons["direction.today.welcome.close"].firstMatch

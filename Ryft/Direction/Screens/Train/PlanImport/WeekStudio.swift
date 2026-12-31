@@ -45,7 +45,10 @@ struct WeekStudio: View {
     @State var revision = 0
     @State var remap = false
 
-    func t(_ key: String) -> String { DirectionUnwiredNotice.localized("week_" + key, locale: locale) }
+    func t(_ key: String) -> String {
+        let title = key == "coach" && !inputs.preview ? "setup" : key
+        return DirectionUnwiredNotice.localized("week_" + title, locale: locale)
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -166,8 +169,8 @@ struct WeekStudio: View {
             action("resume") { restore(stored) }
         }
         Text(String(t("title"))).font(.largeTitle.bold())
-        Text(String(t("subtitle"))).font(.subheadline)
-        Button { path.append(.coach) } label: { WeekMountain() }
+        Text(String(t(inputs.preview ? "subtitle" : "manual_subtitle"))).font(.subheadline)
+        Button { path.append(.coach) } label: { WeekMountain(preview: inputs.preview) }
             .accessibilityIdentifier("week.coach")
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -206,6 +209,7 @@ extension View {
 }
 
 private struct WeekMountain: View {
+    let preview: Bool
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scene
@@ -216,12 +220,12 @@ private struct WeekMountain: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(String(t("badge"))).font(.caption.bold())
-            Text(String(t("headline"))).font(.title.bold()).multilineTextAlignment(.leading).frame(maxWidth: 240, alignment: .leading)
+            if preview { Text(String(t("badge"))).font(.caption.bold()) }
+            Text(String(t(preview ? "headline" : "manual_headline"))).font(.title.bold()).multilineTextAlignment(.leading).frame(maxWidth: 240, alignment: .leading)
             Spacer(minLength: 25)
-            Text(String(t("with_pli"))).font(.headline).foregroundStyle(DirectionColor.pure)
+            Text(String(t(preview ? "with_pli" : "setup"))).font(.headline).foregroundStyle(DirectionColor.pure)
         }
-        .padding(18).padding(.trailing, 92).frame(maxWidth: .infinity, minHeight: 195, alignment: .leading)
+        .padding(18).padding(.trailing, preview ? 92 : 24).frame(maxWidth: .infinity, minHeight: 195, alignment: .leading)
         .background {
             Canvas { context, size in
                 let w = size.width
@@ -241,16 +245,18 @@ private struct WeekMountain: View {
             }.background(LinearGradient(gradient: P.sky, startPoint: .top, endPoint: .bottom))
         }
         .overlay(alignment: .bottomTrailing) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || finished || scene != .active)) { time in
-                let seconds = reduceMotion || finished ? 1.6 : min(1.6, time.date.timeIntervalSince(entered))
-                CompanionFigure(kind: .pli, pose: .training, seconds: seconds)
-            }.frame(width: 142, height: 128).padding(.trailing, 2).accessibilityHidden(true)
-                .task(id: reduceMotion) {
-                    guard !reduceMotion, !finished else { return }
-                    entered = Date()
-                    do { try await Task.sleep(for: .milliseconds(1600)) } catch { return }
-                    finished = true
-                }
+            if preview {
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || finished || scene != .active)) { time in
+                    let seconds = reduceMotion || finished ? 1.6 : min(1.6, time.date.timeIntervalSince(entered))
+                    CompanionFigure(kind: .pli, pose: .training, seconds: seconds)
+                }.frame(width: 142, height: 128).padding(.trailing, 2).accessibilityHidden(true)
+                    .task(id: reduceMotion) {
+                        guard !reduceMotion, !finished else { return }
+                        entered = Date()
+                        do { try await Task.sleep(for: .milliseconds(1600)) } catch { return }
+                        finished = true
+                    }
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26))
     }
@@ -259,7 +265,7 @@ private struct WeekMountain: View {
 #if DEBUG
 #Preview("Plan · RYFT") { WeekStudio(inputs: .fixture(plus: false)) }
 #Preview("Plan · Plus") { WeekStudio(inputs: .fixture(plus: true)) }
-#Preview("Plan · Pli") { WeekMountain() }
+#Preview("Plan · Pli") { WeekMountain(preview: true) }
 #endif
 
 struct WeekHost: View {

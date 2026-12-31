@@ -27,7 +27,7 @@ extension WeekStudio {
     @ViewBuilder var coach: some View {
         Text(String(t("suits"))).font(.largeTitle.bold())
         HStack {
-            CompanionFigure(kind: .pli, pose: .training).frame(width: 58)
+            if inputs.preview { CompanionFigure(kind: .pli, pose: .training).frame(width: 58) }
             Text(String(t("guide")))
         }.weekCard()
         VStack(alignment: .leading, spacing: 12) {
@@ -55,7 +55,7 @@ extension WeekStudio {
         let valid = (2...4).contains(chosen.count)
         if inputs.checkout?.canEnter(.generate) == true {
             action("generate", disabled: !valid) { present(.generate) }
-        } else {
+        } else if inputs.preview {
             Text(String(t("unavailable"))).font(.subheadline)
         }
         action("sample", lime: false, disabled: !valid) { sample.toggle() }

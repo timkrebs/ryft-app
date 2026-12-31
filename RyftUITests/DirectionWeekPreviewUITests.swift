@@ -6,7 +6,7 @@ final class DirectionWeekPreviewUITests: XCTestCase {
     func testTheFirstRunWalksThePreviewToTheAccountPage() throws {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-RyftDirection", "1", "-demoMode", "NO", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launchArguments = ["-RyftDirection", "1", "-RyftCompanions", "-demoMode", "NO", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
         func tap(_ id: String) {
             let item = app.buttons[id].firstMatch

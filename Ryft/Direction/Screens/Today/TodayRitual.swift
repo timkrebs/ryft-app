@@ -56,8 +56,7 @@ struct TodayRitual: View {
             .accessibilityFocused($resultFocused)
             if showing {
                 if input.ritual == nil {
-                    // Same decorative Pli as Today's greeting. No fabricated profile or level progression.
-                    EveningPanorama(actor: .pli, resting: breathing)
+                    EveningPanorama(actor: nil, resting: breathing)
                         .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
                     Text(question, tableName: "Direction").directionText(.bodyLMedium)
                     EveningActions(phoneFirst: input.previous == .putAway, breathe: { breathing = true },

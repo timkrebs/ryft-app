@@ -36,6 +36,38 @@ final class DirectionCompanionUITests: XCTestCase {
         }
     }
 
+    func testBetaSkipsCompanionsAndLevelLesson() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
+        app.launchArguments = ["-demoMode", "NO", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        XCTAssertTrue(app.buttons["direction.welcome.getStarted"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["direction.welcome.pli"].exists)
+        XCTAssertFalse(app.buttons["direction.welcome.skip"].exists)
+        try capture("beta-welcome")
+        tap("direction.welcome.getStarted", app)
+        XCTAssertTrue(app.buttons["direction.dawn.goal.next"].waitForExistence(timeout: 10))
+        try capture("beta-goal")
+        tap("direction.dawn.goal.next", app)
+        XCTAssertTrue(app.buttons["welcome.apple"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["direction.dawn.xp.task"].exists)
+    }
+
+    func testBetaTodayHasNoCompanionControls() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
+        app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today", "-coachMarks.today.done", "YES",
+                               "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        XCTAssertTrue(app.buttons["direction.today.briefing"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["crew.open"].exists)
+        XCTAssertFalse(app.buttons["companion.details"].exists)
+        try capture("beta-today")
+        tap("direction.profile.avatar", app)
+        XCTAssertFalse(app.buttons["companion.profile"].exists)
+        try capture("beta-profile")
+    }
+
     func testChoiceAndBypass() throws {
         let app = launch(demo: false)
         for id in ["zip", "pli", "loop", "bloc", "pip", "moa"] {
