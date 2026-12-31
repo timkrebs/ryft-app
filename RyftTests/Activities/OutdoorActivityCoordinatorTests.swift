@@ -250,6 +250,38 @@ struct OutdoorActivityCoordinatorTests {
         #expect(rig.client.starts.count == 1 && session.activeReturnID == nil)
     }
 
+    @Test(arguments: [Sport.gravel, .trailRunning])
+    func stopWithoutAnotherLocationClearsLiveRateImmediately(_ sport: Sport) async throws {
+        let rig = OutdoorRecordingRig()
+        let session = rig.open()
+        defer { session.end() }
+        rig.optedIn = true
+        rig.recorder.start(sport, gps: true, at: rig.clock.now())
+        let fixes = SyntheticTrack.fixes([.init(seconds: 30, speed: sport.family == .cycle ? 8 : 3)])
+        for (index, fix) in fixes.enumerated() {
+            if index > 0 { rig.clock.advance(by: .seconds(1)) }
+            rig.source.emit(.fix(fix, receivedAt: fix.timestamp))
+        }
+        try #require(await eventually {
+            guard let state = rig.client.updates.last?.state else { return false }
+            return sport.family == .cycle ? state.speedKmh != nil : state.secondsPerKilometre != nil
+        })
+        let before = try #require(rig.recorder.snapshot(at: rig.clock.now()))
+        let points = rig.recorder.route
+        rig.clock.advance(by: .seconds(1))
+        rig.source.emit(.stationary(rig.clock.now()))
+        try #require(await eventually {
+            guard let state = rig.client.updates.last?.state else { return false }
+            return state.speedKmh == nil && state.secondsPerKilometre == nil && !state.paused && state.runningSince != nil
+        })
+        let held = try #require(rig.recorder.snapshot(at: rig.clock.now()))
+        #expect(held.movingSec == before.movingSec + 1 && held.distanceM == before.distanceM)
+        #expect(rig.recorder.route == points && held.averageSpeed != nil && !held.partialGPS)
+        rig.clock.advance(by: .seconds(11))
+        let silent = try #require(rig.recorder.snapshot(at: rig.clock.now()))
+        #expect(silent.partialGPS && silent.averageSpeed == nil)
+    }
+
     @Test func gpsThrottlesMetricsButPublishesSignalLossInterruptionAndResume() async throws {
         let rig = OutdoorRecordingRig()
         let session = rig.open()

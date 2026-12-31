@@ -194,7 +194,7 @@ final class ActivityCoreLocationSource: NSObject, ActivityRouteSource, CLLocatio
         }
         guard !update.serviceSessionRequired else { end(.unavailable); return }
         guard !update.locationUnavailable, let location = update.location else {
-            if !update.stationary { receive?(.searching) }
+            receive?(update.stationary ? .stationary(.now) : .searching)
             return
         }
         let now = Date()

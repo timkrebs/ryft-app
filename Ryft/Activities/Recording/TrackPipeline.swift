@@ -939,7 +939,11 @@ struct TrackPipeline: Sendable {
         switch state {
         case .recording:
             count(span: span, step: step, side: limitSide, at: t, &events)
-            recordPaceSample(at: t)
+            if configuration.measuredOnly, fix.isStationary {
+                clearLiveRate()
+            } else {
+                recordPaceSample(at: t)
+            }
             if autoPauseEnabled {
                 slowSince = speed < threshold ? (slowSince ?? t) : nil
                 stationarySince = fix.isStationary ? (stationarySince ?? t) : nil
@@ -1359,6 +1363,13 @@ struct TrackPipeline: Sendable {
         splitStartMoving = moving
         splitStartAscent = ascent ?? 0
         return split
+    }
+
+    /// A confirmed stop ends the rolling window, not the recording. Keep totals and splits.
+    /// Core Location can also signal a stop without delivering another coordinate.
+    mutating func clearLiveRate() {
+        guard configuration.measuredOnly else { return }
+        paceSamples.removeAll(keepingCapacity: true)
     }
 
     private mutating func recordPaceSample(at time: Date) {
