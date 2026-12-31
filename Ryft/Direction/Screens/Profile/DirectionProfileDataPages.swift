@@ -117,6 +117,7 @@ extension DirectionProfilePage {
                 .accessibilityIdentifier("direction.devices.advanced")
         }
         .padding(.top, metrics.detailSectionGap)
+        KnowledgeSection(context: .devices)
     }
 
     private func sourceRow(_ source: DirectionDeviceSource) -> some View {

@@ -140,6 +140,8 @@ struct DirectionToday: View {
                     if let journey { JourneyToday(input: journey) }
                     #endif
                     TodaySummaryCards()
+                    KnowledgeSection(context: .today(neutralArc: data.recovery != nil &&
+                        (data.calibration != nil || data.recoverySource != nil || data.recoveryBand == nil)))
                     if showsEffort {
                         DirectionScoreSource(route: .effort) { activate in
                             DirectionSettingsRow("live_effort", accessory: .chevron { activate() })

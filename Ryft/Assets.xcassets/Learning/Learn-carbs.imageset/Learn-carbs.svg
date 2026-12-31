@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="350" height="155" viewBox="0 0 350 155">
+<path d="M-100-100H500V350H-100Z" fill="#ffeabc" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="160" cy="77" r="56" fill="#f9d590"/>
+<g transform="translate(167 82) rotate(-34) scale(1)">
+<ellipse cx="0" cy="5" rx="71" ry="35" fill="#9d5328" transform="rotate(0 0 5)"/>
+<ellipse cx="0" cy="0" rx="72" ry="34" fill="#ce7732" transform="rotate(0 0 0)"/>
+<ellipse cx="-2" cy="-6" rx="68" ry="29" fill="#e69b45" transform="rotate(0 -2 -6)"/>
+<g transform="translate(-37 -8) rotate(18) scale(1)">
+<path d="M-6 22Q-24-9 2-24Q-8-4-6 22Z" fill="#fff1c2" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(-13 -8) rotate(18) scale(1)">
+<path d="M-6 22Q-24-9 2-24Q-8-4-6 22Z" fill="#fff1c2" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(11 -8) rotate(18) scale(1)">
+<path d="M-6 22Q-24-9 2-24Q-8-4-6 22Z" fill="#fff1c2" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(35 -8) rotate(18) scale(1)">
+<path d="M-6 22Q-24-9 2-24Q-8-4-6 22Z" fill="#fff1c2" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g transform="translate(206 86) rotate(40) scale(0.86)">
+<path d="M0 75V-76" fill="none" stroke="#835318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="8" cy="-52" rx="6" ry="14" fill="#d49c22" transform="rotate(33 8 -52)"/>
+<ellipse cx="-8" cy="-40" rx="6" ry="14" fill="#d49c22" transform="rotate(-33 -8 -40)"/>
+<ellipse cx="8" cy="-28" rx="6" ry="14" fill="#d49c22" transform="rotate(33 8 -28)"/>
+<ellipse cx="-8" cy="-16" rx="6" ry="14" fill="#d49c22" transform="rotate(-33 -8 -16)"/>
+<ellipse cx="8" cy="-4" rx="6" ry="14" fill="#d49c22" transform="rotate(33 8 -4)"/>
+<ellipse cx="-8" cy="8" rx="6" ry="14" fill="#d49c22" transform="rotate(-33 -8 8)"/>
+</g>
+</svg>

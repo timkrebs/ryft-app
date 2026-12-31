@@ -28,6 +28,7 @@ struct DirectionTrain: View {
                 DirectionTrainActivityList(rows: train.activities, unavailable: train.activitiesUnavailable, openEffort: openEffort)
             }
             TrainingCurve(data: train, entered: entered)
+            KnowledgeSection(context: .training)
         }
         .onChange(of: visible, initial: true) { _, shown in
             if shown { entered = true }

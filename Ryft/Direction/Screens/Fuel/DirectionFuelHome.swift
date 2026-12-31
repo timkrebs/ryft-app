@@ -128,6 +128,7 @@ struct DirectionFuelHome: View {
             case .ready:
                 contents.disabled(data.busy)
             }
+            KnowledgeSection(context: .fuel)
         }
     }
 
