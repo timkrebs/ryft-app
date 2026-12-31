@@ -1,9 +1,9 @@
 import Foundation
 
-/// API.md → Activities (a draft of the platform brief until C1): activities the user recorded or added, and
-/// manual sleep. Every write is idempotent by the app's id or the day, so a retry never creates a second one.
+/// Existing local and demo interface. The operation comments describe the legacy draft.
+/// D480 requires ActivityContract payloads, revisions and pagination before the live client can send.
 protocol ActivitiesAPI {
-    /// The platform serves the activity endpoints. False before the contract is published (C1): reads show what's on
+    /// False until the new storage, consent and linking paths pass acceptance. Reads show what's on
     /// the phone without asking, and nothing is recorded as fetched or failed.
     var publishesActivities: Bool { get }
     /// Independent of activity support. A client must explicitly implement manual sleep before it can send nights.
@@ -30,7 +30,7 @@ enum ActivitiesError: Error, Equatable, Sendable {
     case notPublished
 }
 
-/// Until C1, the live client sends no activity requests and the uploader keeps manual entries on the phone.
+/// P1 describes shapes only. The live client keeps activities and manual sleep on the phone.
 extension APIClient: ActivitiesAPI {
     var publishesActivities: Bool { false }
     var publishesManualSleep: Bool { false }

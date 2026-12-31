@@ -33,8 +33,10 @@ Der Plan vergleicht den deutschen, interaktiven Trainingsprototyp mit den Hauptz
 | --- | --- | --- |
 | Kraft-Session | Bestehender Train-Dienst | `PUT /v1/sessions/{id}` und `POST /v1/sessions/{id}/complete`. Kein zusätzlicher Aktivitäts-Upload für denselben Abschluss. |
 | HealthKit-Workout | Externe Quelle, importiert über den bestehenden Sync | `POST /v1/sync` behält seinen bisherigen Zweck. Für die Anstrengung des sichtbaren Workouts den bestehenden RPE-Weg nutzen. Für eine Notiz einen separaten RYFT-Bezug klären. |
-| Nachtrag oder iPhone-Aufnahme | App bis zur Bestätigung, danach Plattform mit lokaler Warteschlange | Der Entwurf nennt `/v1/activities`. Pfad und Form sind offen. P1 muss Liste, Detail, Speichern, Änderung und Löschung sowie den Bezug zum Workout verbindlich festlegen. Kein künstliches HealthKit-Workout zur Umgehung dieses Vertrags. |
+| Nachtrag oder iPhone-Aufnahme | App bis zur Bestätigung, danach Plattform mit lokaler Warteschlange | Der geprüfte P1-Entwurf beschreibt `/v1/activities` als Zusammenfassung mit Revision, Änderungen und Löschmarken. Speicherung und Verknüpfung folgen in P2 und P3. Kein künstliches HealthKit-Workout zur Umgehung dieses Vertrags. |
 | Heute, Training und Wochenring | Plattform für bestätigte Auswertung, App für lokale Ergänzungen | Vorhandene Tagesabfragen weiterverwenden. Den lokalen Eintrag bei Bestätigung anhand der stabilen Identität ersetzen. Keine eigene Lastformel, keine Addition lokaler Minuten auf den Serverwert. |
+
+**[A2 · Vertragsabgleich, Pilotrisiken und nächste Implementierungsschritte](A2.md)** · Stand 31.12.2026. Plattform-PR #526 liegt zur Prüfung vor. Die neue Zusammenfassung ist für Offline-Tests gespiegelt. Die Aktivitäts- und Schlafübertragung bleiben aus.
 
 **[Aktualisierter Arbeitsauftrag für die Plattform · P1](Plattformauftrag.md)** · [Geräteabnahme B4 und C1](B4-C1.md) · [C2 und Feldprotokoll](C2.md)
 

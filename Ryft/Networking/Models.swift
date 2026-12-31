@@ -3507,11 +3507,151 @@ struct ExerciseHistory: Codable, Hashable {
     }
 }
 
-// MARK: - Activities (draft)
+// MARK: - Activities (D480, D481)
+
+/// Summary-only wire contract. Separate from ActivityKit and the local SportActivity document.
+/// No endpoint is enabled by these types. See docs/work/2026-12-28-training-delivery/A2.md.
+enum ActivityContract {
+    struct ActivityPause: Codable, Equatable, Sendable, ActivityContractPayload {
+        let start: Date
+        let end: Date
+    }
+
+    struct ActivityPut: Codable, Sendable, ActivityContractPayload {
+        enum Input: String, Codable, Sendable { case manual, timer, gps }
+        enum Format: String, Codable, Sendable { case intervals }
+        enum DistanceSource: String, Codable, Sendable {
+            case entered, gps
+            case gpsPartial = "gps_partial"
+        }
+
+        let baseRevision: Int
+        let sport: String
+        let variant: String?
+        let input: Input
+        let format: Format?
+        let start: Date
+        let end: Date
+        let timezone: String
+        let activeSec: Int
+        let pauses: [ActivityPause]?
+        let distanceM: Double?
+        let distanceSource: DistanceSource?
+        let rpe: Double?
+        let note: String?
+        let clientCreatedAt: Date
+        let clientUpdatedAt: Date
+
+        // Every nullable field must be written, including null for unknown pauses and [] for none.
+        // The id belongs in the path. Do not reuse the local document's coding keys here.
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(baseRevision, forKey: .baseRevision)
+            try c.encode(sport, forKey: .sport)
+            try c.encode(variant, forKey: .variant)
+            try c.encode(input, forKey: .input)
+            try c.encode(format, forKey: .format)
+            try c.encode(start, forKey: .start)
+            try c.encode(end, forKey: .end)
+            try c.encode(timezone, forKey: .timezone)
+            try c.encode(activeSec, forKey: .activeSec)
+            try c.encode(pauses, forKey: .pauses)
+            try c.encode(distanceM, forKey: .distanceM)
+            try c.encode(distanceSource, forKey: .distanceSource)
+            try c.encode(rpe, forKey: .rpe)
+            try c.encode(note, forKey: .note)
+            try c.encode(clientCreatedAt, forKey: .clientCreatedAt)
+            try c.encode(clientUpdatedAt, forKey: .clientUpdatedAt)
+        }
+    }
+
+    struct ActivityDay: Decodable, Equatable, Sendable, ActivityContractPayload {
+        let day: String
+        let activeSec: Int?
+    }
+
+    struct ActivityScoring: Decodable, Equatable, Sendable, ActivityContractPayload {
+        let state: String
+        let reason: String?
+        let rpeLoad: Int?
+        let strain: Double?
+        let modelVersion: String?
+    }
+
+    struct ActivityLink: Decodable, Equatable, Sendable, ActivityContractPayload {
+        let state: String
+        let workoutId: UUID?
+        let workoutSource: String?
+    }
+
+    /// A tombstone carries only id, revision and deletedAt. Read-side values remain open.
+    struct Activity: Decodable, Equatable, Sendable, ActivityContractPayload {
+        let id: UUID
+        let revision: Int
+        let sport: String?
+        let variant: String?
+        let input: String?
+        let format: String?
+        let start: Date?
+        let end: Date?
+        let timezone: String?
+        let activeSec: Int?
+        let elapsedSec: Int?
+        let pauses: [ActivityPause]?
+        let distanceM: Double?
+        let distanceSource: String?
+        let avgPaceSecPerKm: Double?
+        let rpe: Double?
+        let note: String?
+        let days: [ActivityDay]?
+        let clientCreatedAt: Date?
+        let clientUpdatedAt: Date?
+        let createdAt: Date?
+        let updatedAt: Date?
+        let deletedAt: Date?
+        let scoring: ActivityScoring?
+        let link: ActivityLink?
+    }
+
+    struct ActivityList: Decodable, Sendable, ActivityContractPayload {
+        let activities: [Activity]
+        let nextCursor: String?
+    }
+
+    struct ActivityChanges: Decodable, Sendable, ActivityContractPayload {
+        let activities: [Activity]
+        let nextCursor: String
+        let hasMore: Bool
+    }
+
+    struct ActivityConflict: Decodable, Sendable, ActivityContractPayload {
+        let error: String
+        let code: String
+        let requestId: String?
+        let current: Activity?
+    }
+
+    struct ActivityGone: Decodable, Sendable, ActivityContractPayload {
+        let error: String
+        let code: String
+        let requestId: String?
+        let deletedAt: Date
+    }
+}
+
+/// Keep health details, free text and cursors out of descriptions and debug mirrors.
+protocol ActivityContractPayload: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {}
+
+extension ActivityContractPayload {
+    var description: String { "\(Self.self)(redacted)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: [:]) }
+}
+
+// MARK: - Activities (local draft)
 //
-// Activities the user recorded or added, and manual sleep. A mirror of the platform brief
-// (`docs/work/2026-10-22-my-day-activities/platform-brief.md`), not of API.md: API.md → Activities isn't
-// published yet, and api-contract-keeper reconciles these shapes with it (C1). No field beyond the brief.
+// Local data, demo endpoints and manual sleep still use the original platform brief.
+// D480 uses ActivityContract above. Never send these legacy documents to the summary endpoints.
 // Two names differ from the brief: `Activity` is `SportActivity` here (ActivityKit owns `Activity`), and
 // `strain_source: "none"` is `StrainSource.noSource` (a case called `none` would read as `Optional.none`).
 // The closed `sport` enum lives here so the contract check, which compiles this file alone, can decode an
@@ -3577,9 +3717,7 @@ struct ActivitySplit: Codable, Hashable, Sendable {
     let ascentM: Double?
 }
 
-/// API.md → Activities `Activity` (renamed: ActivityKit owns `Activity`). The app picks the `id`, so a `PUT`
-/// is idempotent. The platform sets the fields after `clientUpdatedAt`; `SportActivityPut` is the body that
-/// leaves them out.
+/// Local activity and demo read model. The draft's SportActivityPut omits the demo's derived fields.
 ///
 /// This type's own encoding is what the read model caches: it keeps the platform's fields and never writes
 /// `route` or `hr_samples` (ADR 0006, review S5), whichever path caches it. Decoding reads them, for the detail
@@ -3753,7 +3891,7 @@ extension SportActivity: CustomStringConvertible, CustomDebugStringConvertible, 
     }
 }
 
-/// The body of `PUT /v1/activities/{id}`: the activity without the fields the platform sets. A field the
+/// Legacy draft for local use only. The D480 endpoint rejects this shape. A field the
 /// user can clear goes as `null` when it's empty, so the platform clears it; `route`, `hr_samples` and
 /// `splits` are left out when there are none, so the platform keeps what it has (API request R19).
 struct SportActivityPut: Encodable, Sendable {

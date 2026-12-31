@@ -1,0 +1,33 @@
+{
+  "activities": [
+    {
+      "id": "00000000-0000-4000-8000-000000000301",
+      "revision": 1,
+      "sport": "padel",
+      "variant": null,
+      "input": "manual",
+      "format": null,
+      "start": "2026-12-28T17:00:00Z",
+      "end": "2026-12-28T17:45:00Z",
+      "timezone": "Europe/Berlin",
+      "active_sec": 2700,
+      "elapsed_sec": 2700,
+      "pauses": [],
+      "distance_m": null,
+      "distance_source": null,
+      "avg_pace_sec_per_km": null,
+      "rpe": 6,
+      "note": "Doppel",
+      "days": [{"day":"2026-12-28","active_sec":2700}],
+      "client_created_at": "2026-12-28T17:50:00Z",
+      "client_updated_at": "2026-12-28T17:50:00Z",
+      "created_at": "2026-12-29T09:00:00Z",
+      "updated_at": "2026-12-29T09:00:00Z",
+      "deleted_at": null,
+      "scoring": {"state":"stored","reason":null,"rpe_load":null,"strain":null,"model_version":null},
+      "link": {"state":"none","workout_id":null,"workout_source":null}
+    }
+  ],
+  "next_cursor": "AQAAAAAAAAABAAAAAAAAAAE",
+  "has_more": false
+}
