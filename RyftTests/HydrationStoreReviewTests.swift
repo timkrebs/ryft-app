@@ -5,6 +5,82 @@ import Testing
 @Suite("Hydration store review")
 @MainActor
 struct HydrationStoreReviewTests {
+    @Test(arguments: [403, 404], [true, false])
+    func refusedWaterStaysOffTheQueueIfRecordingTheRefusalFails(_ status: Int, _ save: Bool) async throws {
+        let disk = HydrationDocumentStore()
+        let rig = HydrationRig(online: false, persistence: disk)
+        let now = rig.clock.now()
+        let grant = Consent(policyVersion: "2026-12-31", grantedAt: now)
+        rig.env.confirmedConsent = { grant }
+        let config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 3600, privacyPolicyVersion: grant.policyVersion,
+                                  purposes: .init(foodDiary: .init(read: false, write: .off), hydration: .init(read: true, write: .open)))
+        rig.env.consent.received(config, at: now, binding: AccountBinding(rig.env))
+        rig.platform.remoteConfig = config
+        let id = rig.drink(volume: 250)
+        rig.api.create = { _ in
+            disk.refusesWrites = true
+            throw APIError.http(status, "", code: status == 403 ? .consentRequired : nil)
+        }
+        await rig.goOnline()
+        rig.env.connectivityMonitor.update(false)
+        let account = try #require(rig.env.auth.accountID)
+        let key = HydrationStore.refusalKey(account)
+        #expect(rig.env.defaults.data(forKey: key) != nil)
+        #expect(rig.store.diaryTotalMl == 0)
+        #expect(rig.store.waterDrafts.map(\.clientLogId) == [id])
+        #expect(rig.disk?.queue.first?.write.logID == id)
+        disk.refusesWrites = false
+        rig.env.consent.cleared(.consentRequired)
+        rig.env.consent.received(config, at: now, binding: AccountBinding(rig.env))
+        let reopened = HydrationStore(env: rig.env, api: rig.api, refreshConsent: { _ in true })
+        rig.api.create = { rig.confirm($0) }
+        rig.env.connectivityMonitor.update(true)
+        await reopened.sync()
+        #expect(rig.env.defaults.data(forKey: key) == nil)
+        #expect(rig.api.creates.count == 1)
+        #expect(reopened.todayTotalMl == 0)
+        #expect(reopened.waterDrafts.map(\.clientLogId) == [id])
+        reopened.resolveWaterDraft(id, save: save)
+        await reopened.sync()
+        #expect(reopened.waterDrafts.isEmpty)
+        #expect(rig.disk?.queue.isEmpty == true)
+        #expect(reopened.todayTotalMl == (save ? 250 : 0))
+        #expect(rig.api.creates.count == (save ? 2 : 1))
+        #expect(!rig.api.calls.contains(.deleteLog(id)))
+    }
+
+    @Test(arguments: [true, false])
+    func repeatedSaveFailureKeepsTheWholeRefusedBatchAndHonorsWithdrawal(_ withdraw: Bool) async throws {
+        let disk = HydrationDocumentStore()
+        let rig = HydrationRig(online: false, persistence: disk)
+        let ids = [rig.drink(volume: 100), rig.drink(volume: 300)]
+        rig.api.create = { _ in
+            disk.refusesWrites = true
+            throw APIError.http(403, "", code: .consentRequired)
+        }
+        await rig.goOnline()
+        rig.env.connectivityMonitor.update(false)
+        let retry = HydrationStore(env: rig.env, api: rig.api, refreshConsent: { _ in true })
+        #expect(retry.waterDrafts.map(\.clientLogId) == ids)
+        if withdraw {
+            retry.consentClosed()
+        } else {
+            retry.resolveWaterDraft(ids[0], save: false)
+        }
+        #expect(retry.hasUnsavedWrites)
+        disk.refusesWrites = false
+        rig.env.consent.cleared(.consentRequired)
+        let reopened = HydrationStore(env: rig.env, api: rig.api, refreshConsent: { _ in true })
+        rig.api.create = { rig.confirm($0) }
+        rig.env.connectivityMonitor.update(true)
+        await reopened.sync()
+        #expect(rig.api.creates.count == 1)
+        #expect(reopened.todayTotalMl == 0)
+        #expect(reopened.waterDrafts.map(\.clientLogId) == (withdraw ? [] : ids))
+        #expect(rig.disk?.queue.isEmpty == true)
+        #expect(!rig.api.calls.contains(.deleteLog(ids[0])))
+    }
+
     @Test(arguments: [503, nil] as [Int?])
     func aFailedCapabilityProbeStillSendsQueuedErasures(status: Int?) async throws {
         let rig = HydrationRig()

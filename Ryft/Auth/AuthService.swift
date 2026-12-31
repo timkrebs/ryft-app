@@ -1289,6 +1289,7 @@ final class AuthService {
         }
         Analytics.clearInstallOptIn(defaults: defaults)
         let wiped = wipeLocalData(wipe)
+        if wiped, let account = wipe.account { defaults.removeObject(forKey: HydrationStore.refusalKey(account)) }
         onWipe?(wipe)
         return wiped
     }
