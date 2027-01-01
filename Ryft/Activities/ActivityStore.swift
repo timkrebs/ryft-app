@@ -76,6 +76,11 @@ final class ActivityStore {
         return liveStore
     }
     private var now: Date { clock.now() }
+    /// A missing route stops this launch, including foreground and manual retry.
+    private(set) var activityRoutesMissing = false
+    @ObservationIgnored private var summarySession = UUID()
+
+    func markActivityRoutesMissing() { activityRoutesMissing = true }
 
     // MARK: reads
 
@@ -281,6 +286,7 @@ final class ActivityStore {
         set(\.notes, draft.notes)
         guard changed else { return row.snapshot }
         row.localRevision += 1
+        if row.summaryHold == SummaryHold.invalid.rawValue { row.summaryHold = SummaryHold.ready.rawValue }
         row.updatedAt = now
         // A new revision is a new request: the platform's refusal of the last one no longer applies.
         row.lastAttemptData = nil
@@ -316,14 +322,17 @@ final class ActivityStore {
     /// account's id.
     @discardableResult
     func tombstone(_ id: UUID) -> Bool {
-        guard let row = row(id), row.phaseRaw == LocalActivity.savedPhase else { return false }
+        guard let row = row(id), row.phaseRaw == LocalActivity.savedPhase,
+              !context.hasChanges || store.save() else { return false }
         if row.deletedAt == nil {
             row.deletedAt = now
             row.updatedAt = now
         }
         row.notes = ""
-        _ = wrote(row)
-        return true
+        // Never replay a superseded PUT or retain its note after deletion.
+        row.summaryBody = nil
+        if row.summaryHold != SummaryHold.conflict.rawValue { row.summaryHold = nil }
+        return commitActivity()
     }
 
     /// For a validated P1 PUT response, after checking its id and content. The legacy uploader never calls this.
@@ -336,6 +345,10 @@ final class ActivityStore {
         // P1 can acknowledge unchanged content with 200 and the same server revision.
         guard sent > row.confirmedRevision, received >= (row.serverRevision ?? 0),
               !context.hasChanges || store.save() else { return false }
+        row.summaryBody = nil
+        row.summaryRevision = nil
+        row.summaryAttempt = nil
+        row.summaryHold = nil
         row.serverRevision = received
         row.confirmedRevision = sent
         row.sentAt = nil
@@ -639,6 +652,7 @@ final class ActivityStore {
     /// nothing typed in demo mode by one account is shown to the next, and readers read again (the sign-out wipe
     /// changed the account's store underneath).
     func accountChanged() {
+        summarySession = UUID()
         demoStoreInstance = nil
         revision += 1
     }
@@ -791,5 +805,132 @@ private struct RecordingTiming {
               let encoded = try? JSONEncoder().encode(result) else { return nil }
         pauses = result
         data = encoded
+    }
+}
+
+// MARK: - P1 summary writes (local preparation only)
+
+enum SummaryHold: String {
+    case conflict, invalid, localOnly, refreshConfig, ready
+}
+
+extension ActivityStore {
+    /// Called only after probing availability. Recheck access against the frozen sport and mode on every attempt.
+    /// No grant, including a later consent, can opt historical rows into upload.
+    func prepareSummary(_ id: UUID, owner: String, freshConfig: Bool = false,
+                        permits: (ActivityContract.ActivityPut) -> Bool) -> ActivitySummaryRequest? {
+        guard !activityRoutesMissing, !isDemo(), !owner.isEmpty, owner == account,
+              let row = row(id), row.parkedAt == nil, row.phaseRaw == LocalActivity.savedPhase,
+              row.isUnconfirmedOrRecording, !context.hasChanges || store.save() else { return nil }
+        let attempt = UUID()
+        if row.deletedAt != nil {
+            guard let base = row.serverRevision, base > 0, row.summaryHold == nil else { return nil }
+            row.summaryAttempt = attempt
+            guard commitActivity() else { return nil }
+            return ActivitySummaryRequest(session: summarySession, attempt: attempt, owner: owner, id: id, localRevision: row.localRevision,
+                                          baseRevision: base, body: nil)
+        }
+
+        guard row.createdWithUploadSupport == true,
+              row.summaryHold == nil || row.summaryHold == SummaryHold.ready.rawValue
+              || (freshConfig && row.summaryHold == SummaryHold.refreshConfig.rawValue) else { return nil }
+        let body: Data
+        let sent: Int
+        let put: ActivityContract.ActivityPut
+        if let frozen = row.summaryBody {
+            guard let revision = row.summaryRevision, revision > 0, revision <= row.localRevision,
+                  let decoded = try? APIClient.jsonDecoder.decode(ActivityContract.ActivityPut.self, from: frozen),
+                  decoded.baseRevision == (row.serverRevision ?? 0),
+                  let encoded = try? APIClient.jsonEncoder.encode(decoded),
+                  let original = try? JSONSerialization.jsonObject(with: frozen) as? NSDictionary,
+                  let checked = try? JSONSerialization.jsonObject(with: encoded) as? NSDictionary,
+                  original.isEqual(checked) else { return nil }
+            put = decoded
+            body = frozen
+            sent = revision
+        } else {
+            let snapshot = row.snapshot
+            guard row.summaryRevision == nil, let base = snapshot.baseRevision,
+                  row.pausesData == nil || snapshot.pauses != nil,
+                  let summary = snapshot.summary(base: base, now: now),
+                  let data = try? APIClient.jsonEncoder.encode(summary) else { return nil }
+            put = summary
+            body = data
+            sent = row.localRevision
+        }
+        guard permits(put), owner == account, row.deletedAt == nil, row.parkedAt == nil else { return nil }
+        row.summaryHold = nil
+        row.summaryBody = body
+        row.summaryRevision = sent
+        row.summaryAttempt = attempt
+        row.sentAt = row.sentAt ?? now
+        guard commitActivity() else { return nil }
+        return ActivitySummaryRequest(session: summarySession, attempt: attempt, owner: owner, id: id, localRevision: sent,
+                                      baseRevision: put.baseRevision, body: body)
+    }
+
+    /// The caller checks the session generation before handing over a response. Timeouts leave the frozen PUT intact.
+    func applySummary(_ request: ActivitySummaryRequest, status: Int, data: Data) -> ActivitySummaryRequest.Result {
+        guard summarySession == request.session, account == request.owner, let row = row(request.id), row.parkedAt == nil,
+              row.summaryAttempt == request.attempt, request.baseRevision == (row.serverRevision ?? 0),
+              request.body == nil ? row.deletedAt != nil : row.summaryRevision == request.localRevision else { return .ignored }
+        let result = request.result(status: status, data: data)
+        guard !context.hasChanges || store.save() else { return .storageFailure }
+        switch result {
+        case .confirmed(let server):
+            guard confirmSummary(request.id, owner: request.owner, localRevision: request.localRevision,
+                                 serverRevision: server) else { return .storageFailure }
+            return result
+        case .removed:
+            let id = row.id, owner = row.account
+            do {
+                try context.delete(model: ActivityTrackChunk.self, where: #Predicate { $0.activityID == id && $0.account == owner })
+            } catch { return .storageFailure }
+            context.delete(row)
+            return commitActivity() ? result : .storageFailure
+        case .unavailable:
+            markActivityRoutesMissing()
+            return result
+        case .refreshConfig:
+            if row.deletedAt != nil { return result }
+            row.summaryHold = SummaryHold.refreshConfig.rawValue
+        case .conflict:
+            row.summaryHold = SummaryHold.conflict.rawValue
+        case .localOnly:
+            if row.deletedAt != nil { return .access }
+            row.summaryHold = SummaryHold.localOnly.rawValue
+        case .invalid:
+            if request.body != nil, row.deletedAt != nil { return .reconcile }
+            row.summaryHold = row.localRevision == request.localRevision ? SummaryHold.invalid.rawValue : SummaryHold.ready.rawValue
+        default:
+            return result
+        }
+        row.summaryAttempt = nil
+        if row.summaryHold != SummaryHold.refreshConfig.rawValue {
+            row.summaryBody = nil
+            row.summaryRevision = nil
+            if row.summaryHold != SummaryHold.conflict.rawValue { row.sentAt = nil }
+        }
+        return commitActivity() ? result : .storageFailure
+    }
+
+    /// Explicit choice after a 409 (fetch the live copy first if current was null), or a delete after a lost create.
+    /// Never issue another PUT just to discover the revision of an activity the user already deleted.
+    func keepLocalSummary(_ current: ActivityContract.Activity, owner: String, localRevision: Int) -> Bool {
+        guard owner == account, let row = row(current.id), row.parkedAt == nil, row.localRevision == localRevision,
+              row.summaryHold == SummaryHold.conflict.rawValue || (row.deletedAt != nil && row.sentAt != nil),
+              current.deletedAt == nil, current.sport != nil, current.revision > 0,
+              current.revision >= (row.serverRevision ?? 0), !context.hasChanges || store.save() else { return false }
+        if row.deletedAt == nil {
+            guard let put = row.snapshot.summary(base: current.revision, now: now),
+                  put.invalidField(now: now, current: current) == nil else { return false }
+        }
+        row.serverRevision = current.revision
+        row.summaryAttempt = nil
+        row.summaryRevision = nil
+        row.summaryBody = nil
+        row.summaryHold = nil
+        row.sentAt = nil
+        return commitActivity()
     }
 }

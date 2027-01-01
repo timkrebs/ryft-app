@@ -16,7 +16,7 @@ protocol ActivitiesAPI {
     func activities(from: Date, to: Date) async throws -> [SportActivity]
     /// `GET /v1/activities/{id}`: one activity, with its route (the detail screen holds it in memory only).
     func activity(id: UUID) async throws -> SportActivity
-    /// `DELETE /v1/activities/{id}`: `204`; `404` when it's gone already.
+    /// Only a confirmed delete removes the local copy. A missing route leaves the tombstone pending.
     func deleteActivity(id: UUID) async throws
     /// `PUT /v1/sleep/manual/{day}`: a night the user added, for the wake day `yyyy-MM-dd`.
     func putManualSleep(day: String, _ body: ManualSleepPut) async throws

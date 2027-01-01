@@ -111,7 +111,7 @@ final class ActivityUploader {
     private func available(_ endpoint: Endpoint) -> Bool {
         guard let env, !unavailable.contains(endpoint) else { return false }
         switch endpoint {
-        case .activities: return env.api.publishesActivities
+        case .activities: return env.api.publishesActivities && !store.activityRoutesMissing
         case .manualSleep: return env.api.publishesManualSleep
         }
     }
@@ -181,7 +181,7 @@ final class ActivityUploader {
     func deleted(_ id: UUID) {
         guard let row = store.snapshot(id: id) else { return }
         backoffs[.activity(id)] = nil
-        guard mayBeOnPlatform(.activity(id), confirmed: row.confirmedRevision, sentAt: row.sentAt) else {
+        guard row.serverRevision != nil || mayBeOnPlatform(.activity(id), confirmed: row.confirmedRevision, sentAt: row.sentAt) else {
             store.remove(id)
             return
         }
@@ -445,6 +445,11 @@ final class ActivityUploader {
 
     private func permits(_ work: Work, item: Item) -> Bool {
         guard available(item.endpoint) else { return false }
+        // Never reinterpret a frozen P1 write as a legacy demo document.
+        switch work {
+        case .put(let row), .delete(let row): if row.usesSummary { return false }
+        case .night: break
+        }
         if work.write == .erasure { return true }
         // The contract cannot yet distinguish transcribed, partial and complete measurements.
         if case .put(let row) = work, row.hasEnteredDistance || row.partialGPS { return false }
@@ -516,8 +521,8 @@ final class ActivityUploader {
         defer { if generation == self.generation { inFlight = nil } }
         do {
             try await api.deleteActivity(id: row.id)
-        } catch let error as APIError where error.status == 404 || error.wasDelivered {
-            // Gone already, or deleted with an answer this build couldn't read.
+        } catch let error as APIError where error.wasDelivered {
+            // ADR 0022 for the legacy demo interface. P1 validates a 204 in ActivitySummaryRequest.
         } catch {
             guard generation == self.generation else { return .stop }
             return failed(item, error, request: .delete, current: true, nothingStored: {})
@@ -576,7 +581,12 @@ final class ActivityUploader {
     private func failed(_ item: Item, _ error: Error, request: UploadAttempt.Request, current: Bool,
                         nothingStored: () -> Void) -> Outcome {
         let api = error as? APIError
-        // No contract yet: the live stub, or a platform without the route (`404` on a `PUT`). Nothing was stored.
+        // A missing activity route also affects deletes. A foreground or manual retry is still the same launch.
+        if item.endpoint == .activities, api?.status == 404, api?.code == nil {
+            store.markActivityRoutesMissing()
+            nothingStored()
+            return .passOver
+        }
         if error as? ActivitiesError == .notPublished || (request == .put && api?.status == 404) {
             unavailable.insert(item.endpoint)
             nothingStored()
