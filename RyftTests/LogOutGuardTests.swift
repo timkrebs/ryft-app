@@ -433,6 +433,84 @@ struct LogOutWaterTests {
     }
 }
 
+@Suite("Log out: pending meal drafts")
+@MainActor
+struct LogOutMealTests {
+    private func meal(_ env: AppEnvironment) -> NutritionMealWrite {
+        NutritionMealWrite(clientRequestId: UUID(), consumedAt: env.clock.now(), timezone: "UTC", mealType: "dinner",
+                           inputMethod: "manual_search", name: "Private meal", notes: "",
+                           items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+    }
+
+    @Test(arguments: [false, true])
+    func legacyMealWarnsEvenWithoutDiaryAccess(demo: Bool) throws {
+        let g = LogOutGraph(demo: demo)
+        let account = try #require(g.env.auth.accountID)
+        let draft = meal(g.env)
+        let disk = g.env.persistence
+        disk.saveDocument(draft, key: "nutrition.pending." + LogOutGraph.b.uuidString, at: g.clock.now())
+        try #require(g.profile.logOutLoss.isEmpty)
+        disk.saveDocument(draft, key: "nutrition.pending." + account, at: g.clock.now())
+        let loss = g.profile.logOutLoss
+        #expect(loss.verifiedTotal == 1)
+        #expect(loss.kinds == [.meals])
+        #expect(g.profile.sendFirst == .unavailable)
+        #expect(!loss.message(offline: false).contains(draft.name))
+        #expect(!loss.message(offline: true).contains(draft.clientRequestId.uuidString))
+    }
+
+    @Test func aMealSavedAfterThePromptPreventsSilentLogOut() async throws {
+        let g = LogOutGraph(online: false)
+        let account = try #require(g.env.auth.accountID)
+        let prompts = ProfilePrompts()
+        prompts.confirmLogOut(g.profile)
+        try #require(prompts.lossAtLogOut.isEmpty)
+        g.env.persistence.saveDocument(meal(g.env), key: "nutrition.pending." + account, at: g.clock.now())
+        prompts.showLogOutConfirm = false
+        await prompts.logOutAsConfirmed(g.profile, isCurrent: { true })
+        #expect(g.auth.isSignedIn && g.client.signOutCount == 0)
+        #expect(prompts.showLogOutConfirm && prompts.unsentAtLogOut == 1)
+        prompts.showLogOutConfirm = false
+        await prompts.logOutAsConfirmed(g.profile, isCurrent: { true })
+        #expect(!g.auth.isSignedIn && g.client.signOutCount == 1)
+    }
+
+    @Test func unreadableMealIsNotAnEmptyQueue() throws {
+        let g = LogOutGraph()
+        let account = try #require(g.env.auth.accountID)
+        let key = "nutrition.pending." + account
+        g.env.persistence.saveDocumentData(Data([0xff]), key: key, at: g.clock.now())
+        let loss = g.profile.logOutLoss
+        #expect(loss.unreadable == [.meals] && loss.verifiedTotal == nil)
+        #expect(!loss.isEmpty && g.profile.sendFirst == .unavailable)
+        g.env.persistence.removeDocument(key: key)
+        #expect(g.profile.logOutLoss.isEmpty)
+    }
+
+    @Test func sendingAnotherQueueLeavesARefusedMealForReview() async throws {
+        let g = LogOutGraph()
+        let account = try #require(g.env.auth.accountID)
+        let draft = meal(g.env)
+        struct Held: Encodable {
+            let meal: NutritionMealWrite
+            let withdrawalGeneration: Int
+        }
+        g.env.persistence.saveDocument(Held(meal: draft, withdrawalGeneration: 1),
+                                       key: "nutrition.pending." + account, at: g.clock.now())
+        try #require(g.env.mealOutbox.needsResubmission(account, in: g.env))
+        let queue = FakeQueue()
+        queue.items[account] = 1
+        queue.onSend = { [weak queue] in queue?.items[account] = 0 }
+        g.profile.logOutGuard.add(queue.source(.edits))
+        #expect(g.profile.logOutLoss == LogOutLoss([.meals: 1, .edits: 1]))
+        #expect(await g.profile.sendFirstThenLogOut() == .unsent(1))
+        #expect(queue.sends == 1 && g.auth.isSignedIn && g.profile.sendFirst == .unavailable)
+        #expect(g.env.mealOutbox.pending(account, in: g.env) == draft)
+        g.env.mealOutbox.discard(draft, account: account, in: g.env)
+        #expect(g.profile.logOutLoss.isEmpty)
+    }
+}
+
 @Suite("Log out: the edits kept for later (D1)")
 @MainActor
 struct LogOutEditsTests {
@@ -494,7 +572,7 @@ struct LogOutSendFirstTests {
         defer { g.auth.beforeSignOut = nil }
         let result = await g.profile.logOut(discarding: shown, confirmedFor: g.profile.logOutOwner)
         let warning = try #require(result)
-        #expect(warning.unreadable == [.activities])
+        #expect(warning.unreadable == [.activities, .meals])
         #expect(g.auth.isSignedIn && !g.auth.isLeaving && g.auth.owedWipe == nil)
         #expect(g.client.signOutCount == 0)
     }

@@ -16,6 +16,8 @@ struct LogOutLoss: Equatable, Sendable {
         case checkins
         /// Drink and tag changes. Pending deletions survive a sign-out separately.
         case hydration
+        /// A local meal awaiting confirmation, including a draft held for explicit review.
+        case meals
         /// The edits kept for later: journal days and drafts, profile changes, how hard a workout felt.
         case edits
     }
@@ -107,6 +109,9 @@ extension LogOutLoss {
         case .hydration:
             String(localized: "logOut.loss.hydration", defaultValue: "\(count) changes to drinks or stickers",
                    comment: "Unsent drink or hydration tag changes that signing out would delete.")
+        case .meals:
+            String(localized: "logOut.loss.meals", defaultValue: "\(count) pending meal drafts",
+                   comment: "Local meal drafts that signing out would delete.")
         case .edits:
             String(localized: "logOut.loss.edits", defaultValue: "\(count) changes to your journal, profile or workout ratings",
                    comment: "Log out, the list of unsent data: journal days, profile changes and how hard a workout felt, kept here for later. 1: how many.")
@@ -195,6 +200,15 @@ extension LogOutSource {
     private static func readable(_ env: AppEnvironment) -> Bool {
         env.auth.owedWipe == nil && env.consent.isProtectedDataAvailable()
             && (env.persistence.isDurable || !env.consent.requiresDurableStore)
+    }
+
+    /// A meal can require a new grant and explicit resubmission. Logout never submits it.
+    static func meals(_ env: AppEnvironment) -> LogOutSource {
+        LogOutSource(kind: .meals, count: { account in
+            guard env.auth.accountID == account else { return 0 }
+            guard readable(env) else { return nil }
+            return try? NutritionMealOutbox.logOutCount(in: env.persistence, account: account)
+        })
     }
 
     /// Activities and nights (`ActivityStore`, `ActivityUploader`): "Send first" as it always was, behind the
