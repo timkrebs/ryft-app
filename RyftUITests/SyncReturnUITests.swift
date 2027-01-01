@@ -6,7 +6,7 @@ import XCTest
 final class SyncReturnUITests: XCTestCase {
     func testTodayPullForegroundAndManualSync() throws {
         continueAfterFailure = false
-        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFrameLog", "YES",
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftHoldDemoSync",
                                      "-RyftFlags", "app.structure_v2,nutrition.diary_enabled,train.enabled,devices.setup"])
         let avatar = app.buttons["direction.profile.avatar"].firstMatch
         XCTAssertTrue(avatar.waitForExistence(timeout: 20))
@@ -35,8 +35,12 @@ final class SyncReturnUITests: XCTestCase {
         let sync = app.buttons["direction.devices.syncNow"].firstMatch
         XCTAssertTrue(sync.waitForExistence(timeout: 10))
         XCTAssertTrue(sync.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        let ready = sync.label
         sync.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(sync.wait(for: \.isEnabled, toEqual: false, timeout: 8))
+        XCTAssertNotEqual(sync.label, ready)
         XCTAssertTrue(sync.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        XCTAssertEqual(sync.label, ready)
         XCTAssertTrue(app.buttons["direction.devices.advanced"].firstMatch.waitForExistence(timeout: 6))
     }
 }
