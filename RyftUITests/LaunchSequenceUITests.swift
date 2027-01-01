@@ -13,10 +13,12 @@ final class LaunchSequenceUITests: XCTestCase {
 
     @MainActor
     func testD3TapSkipsWithoutOpeningUnderlyingTile() throws {
-        let app = launchDemo(extra: ["-RyftResetTrain", "YES", "-RyftDirection", "1", "-RyftLaunchSequence", "play"])
+        let app = launchDemo(extra: ["-RyftResetTrain", "YES", "-RyftDirection", "1", "-RyftLaunchSequence", "play",
+                                     "-RyftHoldLaunchForTap"])
         let cover = overlay(in: app).firstMatch
         XCTAssertTrue(cover.waitForExistence(timeout: 8))
         XCTAssertEqual(cover.label, "Loading RYFT")
+        XCTAssertTrue(cover.isHittable)
         cover.tap()
         XCTAssertTrue(cover.waitForNonExistence(timeout: 2))
         XCTAssertTrue(app.buttons["direction.today.strain"].firstMatch.waitForExistence(timeout: 5))

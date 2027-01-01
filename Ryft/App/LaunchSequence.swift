@@ -413,6 +413,10 @@ struct LaunchSequence: Equatable, Sendable {
         if let handOffAt { return handOffAt }
         if isReveal {
             guard let firstFrameAt else { return frameDeadline }
+            #if DEBUG && targetEnvironment(simulator)
+            // Give XCUITest time to locate and tap the formed mark even on a busy runner.
+            if variant == .reveal, let tapTestWindow { return firstFrameAt.addingTimeInterval(tapTestWindow) }
+            #endif
             let start = firstFrameAt.addingTimeInterval(timing.duration)
             // Readiness is still measured underneath. Only the reduced lockup waits for it.
             if variant == .reveal { return start }
@@ -523,7 +527,14 @@ struct LaunchSequence: Equatable, Sendable {
     func d3Elapsed(at date: Date) -> TimeInterval {
         guard let firstFrameAt else { return 0 }
         let stop = landingLostAt ?? (movesMark ? nil : handOffStart)
-        return min(D3Timeline.durationMS / 1000, max(0, min(stop ?? date, date).timeIntervalSince(firstFrameAt)))
+        let elapsed = max(0, min(stop ?? date, date).timeIntervalSince(firstFrameAt))
+        #if DEBUG && targetEnvironment(simulator)
+        if variant == .reveal, let tapTestWindow {
+            // Hold the final centred frame. If the test never taps, allow the normal flight after the timeout.
+            return min(elapsed, timing.duration) + min(timing.handOff, max(0, elapsed - tapTestWindow))
+        }
+        #endif
+        return min(D3Timeline.durationMS / 1000, elapsed)
     }
 
     /// During a matched landing only D3's background fades, leaving one opaque mark until the overlay is removed.
