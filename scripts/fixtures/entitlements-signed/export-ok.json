@@ -22,5 +22,13 @@
     "com.apple.security.application-groups": ["group.dev.timkrebs.ryft"],
     "get-task-allow": false,
     "keychain-access-groups": ["M77SKHKG63.dev.timkrebs.ryft.RyftWidgets"]
+  },
+  "dev.timkrebs.ryft.NotificationService": {
+    "application-identifier": "M77SKHKG63.dev.timkrebs.ryft.NotificationService",
+    "beta-reports-active": true,
+    "com.apple.developer.team-identifier": "M77SKHKG63",
+    "com.apple.security.application-groups": ["group.dev.timkrebs.ryft"],
+    "get-task-allow": false,
+    "keychain-access-groups": ["M77SKHKG63.dev.timkrebs.ryft.NotificationService"]
   }
 }

@@ -421,7 +421,10 @@ made Xcode create an Apple Development certificate on each runner without one, u
    keeping the archived entitlements. The archive names no team, so `scripts/ExportOptions.plist` sets `teamID`.
    It exports to a file (`destination: export`), in real runs and dry runs alike.
 4. "Check the signed IPA" unpacks that IPA and runs `check-entitlements-signed.py export`. The app
-   (`dev.timkrebs.ryft`) and the widget (`dev.timkrebs.ryft.RyftWidgets`) must both be there, found by bundle ID.
+   (`dev.timkrebs.ryft`), the widget (`dev.timkrebs.ryft.RyftWidgets`) and the notification service
+   (`dev.timkrebs.ryft.NotificationService`) must all be there, found by bundle ID. `make lint` also fails when either
+   extension is missing from the app's Embed Foundation Extensions phase, or when the notification service's bundle ID
+   or entitlements file changes (`scripts/check-embedded-extensions.py`).
    Each must carry exactly the expected distribution values: its entitlements file with `aps-environment` production
    (App Group, HealthKit, and Associated Domains or NFC formats only if the file has them), `application-identifier` =
    team + bundle ID, the team from `teamID`, no `get-task-allow`. Each needs an embedded profile for the same

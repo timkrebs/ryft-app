@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Prints and checks the entitlements in the code signatures of Ryft.app and its widget extension.
+"""Prints and checks the entitlements in the code signatures of Ryft.app, its widget and its notification service.
 
   python3 scripts/check-entitlements-signed.py archive <path to Ryft.app>   # after scripts/adhoc-sign-archive.sh
   python3 scripts/check-entitlements-signed.py export  <path to Ryft.app>   # the app unpacked from the exported IPA
   python3 scripts/check-entitlements-signed.py --self-test                  # make lint
 
-Both bundles must be there, found by bundle ID (CFBundleIdentifier), not by file name: the app and the widget
-(BUNDLES). Any other bundle in PlugIns/ fails too.
+All three bundles must be there, found by bundle ID (CFBundleIdentifier), not by file name: the app, the widget and
+the notification service (BUNDLES). Any other bundle in PlugIns/ fails too.
 
 `archive`: every key of the target's entitlements file (CODE_SIGN_ENTITLEMENTS) is signed with the same value.
 
@@ -21,7 +21,8 @@ Both bundles must be there, found by bundle ID (CFBundleIdentifier), not by file
 - the embedded provisioning profile names the same application-identifier and team.
 
 Exit 1 on any gap, so a TestFlight run stops before the upload instead of sending an IPA whose widget can't read
-the App Group or that App Store Connect rejects. Used by .github/workflows/_testflight.yml for the dry run and for the
+the App Group (the widget's data, the notification service's recipient and Demo state) or that App Store Connect
+rejects. Used by .github/workflows/_testflight.yml for the dry run and for the
 IPA it uploads. Tests: scripts/test_check_entitlements_signed.py (fixtures in scripts/fixtures/entitlements-signed/).
 """
 import os
@@ -32,10 +33,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_ID = "dev.timkrebs.ryft"
 WIDGET_ID = "dev.timkrebs.ryft.RyftWidgets"
+NOTIFICATION_SERVICE_ID = "dev.timkrebs.ryft.NotificationService"
 # Bundle ID → its target's entitlements file (relative to the repo root).
 BUNDLES = {
     APP_ID: "Ryft/Ryft.entitlements",
     WIDGET_ID: "RyftWidgetsExtension.entitlements",
+    # The App Group lets PushRecipient.sharedDefaults read the account and Demo state the app writes.
+    NOTIFICATION_SERVICE_ID: "RyftNotificationService/RyftNotificationService.entitlements",
 }
 EXPORT_OPTIONS = "scripts/ExportOptions.plist"
 # Keys an App Store distribution profile adds by itself; checked for their value, not required.
@@ -103,7 +107,7 @@ def gaps(stage, bundle_id, wanted, got, team=None, profile=None):
 
 
 def check_bundles(stage, found, team=None, profiles=None):
-    """`found`: bundle ID → signed entitlements, for every bundle in the app. All errors, both bundles required."""
+    """`found`: bundle ID → signed entitlements, for every bundle in the app. All errors, every bundle in BUNDLES required."""
     errors = [f"missing bundle {bid}" for bid in BUNDLES if bid not in found]
     errors += [f"{bid}: unknown bundle; add it to BUNDLES in scripts/check-entitlements-signed.py"
                for bid in sorted(found) if bid not in BUNDLES]

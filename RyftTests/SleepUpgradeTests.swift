@@ -474,12 +474,17 @@ struct BedtimeAndWakeTests {
         s.windDownMin = 30
         s.goal = .perform
         // The planner schedules what `reminders` builds (PR 6 C: its `scheduleReminders` is private).
-        let requests = BedtimePlanner.reminders(schedule: s, plan: plan(wake: at(2026, 10, 25, 8, calendar: cal)),
-                                                now: clock.now(), calendar: cal)
-        let content = try #require(requests.first?.content)
-        let german = Bundle.main.preferredLocalizations.first == "de"
-        #expect(content.title == (german ? "Zeit zum Abschalten" : "Time to wind down"))
-        #expect(content.body.contains(german ? "85\u{00A0}% deines Schlafbedarfs." : "85\u{00A0}% of the sleep you need."), "\(content.body)")
+        for language in ["de", "en"] {
+            let url = try #require(Bundle.main.url(forResource: language, withExtension: "lproj"))
+            let bundle = try #require(Bundle(url: url))
+            let locale = Locale(identifier: language == "de" ? "de_DE" : "en_GB")
+            let requests = BedtimePlanner.reminders(schedule: s, plan: plan(wake: at(2026, 10, 25, 8, calendar: cal)),
+                                                    now: clock.now(), account: "acct-a", calendar: cal, bundle: bundle,
+                                                    locale: locale, timeZone: cal.timeZone)
+            let content = try #require(requests.first?.content)
+            #expect(content.title == (language == "de" ? "Dein Schlafplan für heute" : "Tonight’s sleep plan"))
+            #expect(content.body.contains(language == "de" ? "85\u{00A0}% deines Schlafbedarfs" : "85\u{00A0}% of the sleep you need"))
+        }
     }
 
     @Test func remindersWindDownBeforeEachNightLocalTimeAcrossTheClockChange() async throws {
@@ -495,7 +500,7 @@ struct BedtimeAndWakeTests {
 
         let ids = requests.map(\.identifier)
         #expect(ids.count == BedtimePlanner.nightsAhead && ids.allSatisfy { $0.hasPrefix(BedtimePlanner.reminderPrefix) })
-        let tonight = try #require(requests.first { $0.identifier == "bedtime." + DayFormat.string(from: wake) })
+        let tonight = try #require(requests.first { $0.identifier == "bedtime." + DayFormat.string(from: wake, calendar: cal) })
         // Wall-clock components in the planning calendar's zone (`nextTriggerDate` would read them
         // in the device's zone).
         let fire = try #require((tonight.trigger as? UNCalendarNotificationTrigger)?.dateComponents)
