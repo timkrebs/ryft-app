@@ -47,14 +47,18 @@ struct D3HeaderInk: ViewModifier {
 private struct D3Group: ViewModifier {
     let index: Int
     @Environment(\.d3Entrance) private var entrance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        // Only these four groups need the time-dependent offset. Retain the content's identity
-        // across the landing and keep its descendants out of the frame update.
-        TimelineView(.animation(paused: entrance == nil || entrance?.pinned != nil || entrance?.stop != nil)) { tick in
-            let stage = entrance?.frame(at: tick.date).group(index)
-            content.opacity(stage?.opacity ?? 1)
-                .offset(y: (stage?.dy ?? 0) * (entrance?.scale ?? 1))
+        // Wrapping a Group in one timeline gives its children an implicit stack with
+        // default spacing. Keep each card in Today's stack, including optional cards.
+        let paused = entrance == nil || entrance?.pinned != nil || entrance?.stop != nil
+        ForEach(subviews: content) { card in
+            TimelineView(.animation(paused: reduceMotion || paused)) { tick in
+                let stage = reduceMotion ? nil : entrance?.frame(at: tick.date).group(index)
+                card.opacity(stage?.opacity ?? 1)
+                    .offset(y: (stage?.dy ?? 0) * (entrance?.scale ?? 1))
+            }
         }
     }
 }

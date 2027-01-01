@@ -20,6 +20,12 @@ Branch `fix/beta-motion-performance` · Basis `235fdfcc`
 
 - Der UI-Test wartet nach dem Antippen von „Jetzt synchronisieren“ auf die deaktivierte Taste mit geändertem Titel und danach auf die wieder aktive Taste mit dem ursprünglichen Titel. Ausschließlich der explizite Debug-Schalter `-RyftHoldDemoSync` verlängert die simulierte Wartezeit für diese Prüfung. Nach dem Review bestanden alle 50 gezielten Tests und drei weitere Durchläufe. Die Messwerte oben stammen aus der unverzögerten Demo vor der Teständerung.
 
+### Nach dem CI-Lauf 53173818199
+
+- Alle vier Fehler auf demselben Stand lokal nachgestellt. Eine gemeinsame Timeline erzeugte um die oberen Karten von Heute einen eigenen Stapel mit 8 statt 10 pt Abstand. Die einzelnen Karten bleiben jetzt im ursprünglichen Stapel. Den Abstand, das Schließen der Ankündigung und die Landung der Wortmarke auf dem iPhone 17 mit iOS 27.3 erneut geprüft.
+- Der Test für den Profilaufruf greift auf genau einen für VoiceOver sichtbaren Avatar zu. Die Sync-Ansage wird sowohl beim ersten Aufruf als auch mit einem bereits besuchten Gesundheitstab geprüft. Nur der besuchte Tab behält eine unsichtbare Statuszeile. Die statische Prüfung für reduzierte Bewegung kontrolliert die drei Uhren des Starts einzeln. Ring und Karten berücksichtigen reduzierte Bewegung direkt.
+- 101 Prüfungen für Start, Navigation, Profil, Karten und Sync bestanden, ohne eigene Compilerwarnungen. Die frühere Messreihe oben entstand vor der Korrektur des Kartenabstands.
+
 ## Open
 
 - Die ältere lokale Full-Prüfung mit #403, #404 und #405 zeigte 15 Layoutabweichungen in 12 älteren Tests, die auch auf unveränderter Basis auftraten. Die Prüfungen bleiben aktiv. Separater Test für das Überspringen des Startbildschirms unter hoher Last in #405.

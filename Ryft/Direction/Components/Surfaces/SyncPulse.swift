@@ -84,7 +84,7 @@ struct SyncPulse: View {
                 let arc = Circle().trim(from: 0, to: coverage ?? 0.24)
                     .stroke(style: StrokeStyle(lineWidth: 1.875, lineCap: .round))
                 // Only the indeterminate arc rotates. Keep the two arrows out of the frame update.
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !spinning)) { tick in
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || !spinning)) { tick in
                     let time = sample ?? (spinning ? tick.date.timeIntervalSinceReferenceDate : 0)
                     let angle = coverage == nil ? (time * 0.87).truncatingRemainder(dividingBy: 1) * 360 : 0
                     arc.rotationEffect(.degrees(angle - 90))
