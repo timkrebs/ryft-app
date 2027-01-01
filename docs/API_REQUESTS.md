@@ -3,6 +3,17 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Shared activities with friends · G0 through G4 (open, 2027-01-01)
+
+See the [platform work order](work/2027-01-01-activity-friends/Plattformauftrag.md) for the approved behaviour and acceptance cases.
+[Platform main](https://github.com/timkrebs/ryft-platform/blob/bfbb209c/docs/API.md)
+and [P1](https://github.com/timkrebs/ryft-platform/pull/526) lack the group contract.
+Keep personal activity writes closed. Define a separate gated contract with Swift mirrors and fixtures for
+friendship, addressed invitations, host-approved link requests, confirmed membership, private live status,
+host closure, offline reconciliation, participant-only cards, friendship credits, erasure and export.
+Specify the invitation domain and path before any router or entitlement change. A successful account-bound
+response is required to join. The Debug demo does not perform requests or grant access.
+
 ## Companion journey · first week and Pli at the lake (open, 2026-12-30)
 
 These decisions replace conflicting W1–W3, C1–C3 and focus-v1 examples below.
