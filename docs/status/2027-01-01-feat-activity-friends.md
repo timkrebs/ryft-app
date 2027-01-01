@@ -1,6 +1,6 @@
 # Gemeinsame Aktivitäten · Einladung und Vorbereitung
 
-Branch `feat/activity-friends` · 01.01.2027 · Basis [#405](https://github.com/timkrebs/ryft-app/pull/405)
+PR [#407](https://github.com/timkrebs/ryft-app/pull/407) · Branch `feat/activity-friends` · 01.01.2027 · Basis [#405](https://github.com/timkrebs/ryft-app/pull/405)
 
 ## Done
 
@@ -8,7 +8,7 @@ Branch `feat/activity-friends` · 01.01.2027 · Basis [#405](https://github.com/
 - Die lokalen Regeln begrenzen die Live-Runde auf 24 Stunden. Sie prüfen das nachgereichte Ende innerhalb der folgenden sieben Tage getrennt von der siebentägigen Beitragsfrist ab tatsächlichem Ende. Gültige Mitgliedschaften brauchen eine Online-Bestätigung. Die verbindliche Entscheidung bleibt Aufgabe der Plattform.
 - [Plattformauftrag G0–G4](../work/2027-01-01-activity-friends/Plattformauftrag.md) und [API-Anforderung](../API_REQUESTS.md) hinterlegt.
 - iPhone-17-Simulator mit iOS 27.3. Trainingsansicht, Einladungen und Aufzeichnung geprüft. Kein eigener Figma-Frame für gemeinsame Aktivitäten. Gegen Direction-Palette, Schrift, Abstände und Schaltflächen geprüft. Deutsch mit Standardschrift und Englisch mit vergrößerter Schrift. Ohne Demo-Schalter blieb der Einstieg verborgen. Die Sportwahl „Wandern“ und eine Linkanfrage während der laufenden Aufzeichnung wurden im finalen Build geprüft. Keine Geräteabnahme.
-- Fünf Testsuiten für Training, Aufzeichnung, Recorder und Einladungen. 100 bestanden, der optionale Echtzeit-Yogatest übersprungen. Swift-Tests der neuen Regeln zusätzlich isoliert ausgeführt. Xcode meldet bei der Navigation in den Trainingstests mehrfache Aktualisierungen pro Frame. Keine Compilerwarnungen im abschließenden Build. `make lint` einschließlich Plattformvergleich sowie SwiftFormat und SwiftLint für die neuen Quellen bestanden.
+- Nach dem ersten CI-Lauf die Präsentationswurzeln und Namensanzeige korrigiert, die 25 neuen Schlüssel im Katalogtest berücksichtigt und die Isolation der Debug-Demo geprüft. Lokal 128 Prüfungen zu Training, Aufzeichnung, Einladungen, Architektur und Sprachkatalog bestanden, der optionale Echtzeit-Yogatest übersprungen. Zusätzlich alle 12 Tests zu Präsentationen bestanden. Swift-Tests der neuen Regeln zusätzlich isoliert ausgeführt. Xcode meldet bei der Navigation in den Trainingstests mehrfache Aktualisierungen pro Frame. Keine Compilerwarnungen im abschließenden Build. `make lint` einschließlich Plattformvergleich sowie SwiftFormat und SwiftLint für die neuen Quellen bestanden.
 
 ## Nachstellen
 

@@ -130,7 +130,7 @@ struct DirectionFriendsSheet: View {
         let layout = size >= .xLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return layout {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: person.name).directionText(.bodyMStrong)
+                Text(String(person.name)).directionText(.bodyMStrong)
                 Text(person.detail, tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -139,7 +139,7 @@ struct DirectionFriendsSheet: View {
             HStack(spacing: DirectionSpacing.cardGap) {
                 if let decline = person.decline {
                     DirectionCircleButton(.x, label: "friends_decline", backdrop: DirectionColor.cloud, action: decline)
-                        .accessibilityHint(Text(verbatim: person.name))
+                        .accessibilityHint(Text(String(person.name)))
                         .accessibilityIdentifier("friends.decline." + person.id)
                 }
                 if let action = person.action {
@@ -152,7 +152,7 @@ struct DirectionFriendsSheet: View {
                     }
                     .buttonStyle(DirectionPressStyle())
                     .opacity(input.online.wrappedValue && !input.closed ? 1 : 0.6)
-                    .accessibilityHint(Text(verbatim: person.name))
+                    .accessibilityHint(Text(String(person.name)))
                     .accessibilityIdentifier("friends.action." + person.id)
                 } else if person.status == .joined {
                     DirectionIconView(.check).accessibilityHidden(true)

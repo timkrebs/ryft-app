@@ -12,7 +12,7 @@ struct ActivityFriendsDemo: ViewModifier {
         content
             .environment(\.activityFriendsSheet, enabled ? $showing : nil)
             .sheet(isPresented: $showing) {
-                if enabled { ActivityFriendsPreview().directionPresented() }
+                if enabled { ActivityFriendsPreview().directionPresented().presentedRoot() }
             }
     }
 }
@@ -38,9 +38,9 @@ private struct ActivityFriendsPreview: View {
             .fullScreenCover(item: $cover) { destination in
                 switch destination {
                 case .sport:
-                    DirectionSportPicker(selection: selection).directionPresented()
+                    DirectionSportPicker(selection: selection).directionPresented().presentedRoot()
                 case .recording:
-                    recording.directionPresented()
+                    recording.directionPresented().presentedRoot()
                 }
             }
     }
@@ -66,7 +66,7 @@ private struct ActivityFriendsPreview: View {
             Text("friends_timer_demo", tableName: "Direction").directionText(.labelMedium)
                 .padding(.horizontal, DirectionSpacing.controlPadding)
         }
-        .sheet(isPresented: $manage) { friends(preparing: false).directionPresented() }
+        .sheet(isPresented: $manage) { friends(preparing: false).directionPresented().presentedRoot() }
     }
 
     private func friends(preparing: Bool) -> some View {

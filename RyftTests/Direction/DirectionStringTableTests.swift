@@ -304,8 +304,10 @@ struct DirectionStringTableTests {
         #expect(!keys.contains("live_partial_day"))
         #expect(keys.isSuperset(of: ["live_sleep_changed", "live_sleep_deleting"]))
         #expect(keys.contains("workout_finish_failed"))
-        #expect(keys.subtracting(guide).count == 3552)
-        #expect(keys.count == 3568, "the catalog holds \(keys.count) keys")
+        let friends = keys.filter { $0.hasPrefix("friends_") }
+        #expect(friends.count == 25)
+        #expect(keys.subtracting(guide).subtracting(friends).count == 3552)
+        #expect(keys.count == 3593, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }
