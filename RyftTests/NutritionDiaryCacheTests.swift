@@ -146,6 +146,8 @@ struct NutritionDiaryCacheTests {
         #expect(diary.offlineDiaryFoods().isEmpty)
         let newDiary = try model(environment(reopening: env))
         #expect(newDiary.pending == write)
+        let account = try #require(env.auth.accountID)
+        #expect(try NutritionMealOutbox.logOutCount(in: env.persistence, account: account) == 1)
     }
 
     @Test func todaySummaryRechecksScopeAfterReadingSavedDay() async throws {
