@@ -90,21 +90,37 @@ struct RitualBookTests {
         #expect(snapshot(book, day: 7).weekCount == 0)
     }
 
-    @MainActor @Test func localArchiveRoundTripAndWipe() throws {
+    @MainActor @Test func localArchiveRoundTripAndWipe() async throws {
         let store = TrainStore(inMemory: true)
         let a = RitualArchive(store: store, key: "ritual.test.a")
         let b = RitualArchive(store: store, key: "ritual.test.b")
-        var book = try a.read(now: monday)
-        try book.apply(.choose(.moa), now: monday)
-        try book.apply(.complete(.stars, second: false), now: monday)
-        try book.apply(.complete(.run, second: false), now: monday)
-        try a.write(book, now: monday)
-        #expect(try a.read(now: monday) == book)
-        #expect(try b.read(now: monday).album.isEmpty)
+        var book = try await a.read(now: monday)
+        for action in [RitualAction.choose(.moa), .complete(.stars, second: false), .complete(.run, second: false)] {
+            book = try await a.applying(action, to: book, now: monday) { true }
+        }
+        let restored = try await a.read(now: monday)
+        let other = try await b.read(now: monday)
+        #expect(restored == book)
+        #expect(other.album.isEmpty)
         store.saveDocumentData(Data([0]), key: b.key, at: monday)
-        #expect(throws: DecodingError.self) { try b.read(now: monday) }
+        await #expect(throws: DecodingError.self) { try await b.read(now: monday) }
         #expect(store.wipe())
-        #expect(try a.read(now: monday).album.isEmpty)
+        let afterWipe = try await a.read(now: monday)
+        #expect(afterWipe.album.isEmpty)
+    }
+
+    @MainActor @Test func losingOwnershipWhilePreparingCannotRecreateAWipedDocument() async throws {
+        let store = TrainStore(inMemory: true)
+        let archive = RitualArchive(store: store, key: "ritual.test.owner")
+        let original = try await archive.read(now: monday)
+        let saved = try await archive.applying(.choose(.moa), to: original, now: monday) { true }
+        await #expect(throws: CancellationError.self) {
+            try await archive.applying(.complete(.stars, second: false), to: saved, now: monday) {
+                #expect(store.wipe())
+                return false
+            }
+        }
+        #expect(try store.committedDocumentData(key: archive.key) == nil)
     }
 
     @MainActor @Test(arguments: CompanionKind.allCases)

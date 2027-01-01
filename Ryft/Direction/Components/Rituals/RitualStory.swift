@@ -5,7 +5,7 @@ struct RitualStory: View {
     let input: RitualInput
     let part: RitualPart
     let moonlight: Bool
-    let send: (RitualAction) -> Bool
+    let send: @MainActor (RitualAction) async -> Bool
     let open: (RitualPage) -> Void
     let close: () -> Void
     @Environment(\.locale) private var locale
@@ -140,7 +140,7 @@ struct RitualStory: View {
 
     private func complete(second: Bool = false) {
         let level = input.level
-        if send(.complete(part, second: second)) { previousLevel = level }
+        Task { if await send(.complete(part, second: second)) { previousLevel = level } }
     }
 
     @ViewBuilder private var controls: some View {
@@ -161,7 +161,7 @@ struct RitualStory: View {
                     secondary("rit_album") { open(.album) }
                 } else { primary("rit_view", .book) { open(.album) } }
             }
-            if part == .water, let memory { secondary("rit_undo") { _ = send(.undoWater(memory.id)) } }
+            if part == .water, let memory { secondary("rit_undo") { Task { _ = await send(.undoWater(memory.id)) } } }
             if part == .stars || ascent != nil { secondary("rit_replay") { replay += 1 } }
             secondary("rit_done", close)
         } else {

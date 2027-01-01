@@ -8,6 +8,7 @@ struct RitualJourney: View {
     @Environment(\.locale) private var locale
     @State private var path: [RitualPage] = []
     @State private var failed = false
+    @State private var saving = false
     private var motion = DirectionLoadingMotion()
     private var reduceMotion: Bool { motion.paused || input.paused }
     private var page: RitualPage { path.last ?? start }
@@ -30,6 +31,8 @@ struct RitualJourney: View {
             toolbar
         }
         .buttonStyle(DirectionPressStyle())
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
         .foregroundStyle(DirectionColor.carbon)
         .alert(Text("rit_error", tableName: "Direction"), isPresented: $failed) {
             Button(action: {}) { Text("rit_close", tableName: "Direction") }
@@ -41,8 +44,11 @@ struct RitualJourney: View {
         if destination != page { path.append(destination) }
     }
 
-    @discardableResult private func send(_ action: RitualAction) -> Bool {
-        guard input.send(action) else { failed = true; return false }
+    @discardableResult private func send(_ action: RitualAction) async -> Bool {
+        guard !saving else { return false }
+        saving = true
+        defer { saving = false }
+        guard await input.send(action) else { failed = true; return false }
         return true
     }
 
@@ -87,9 +93,7 @@ struct RitualJourney: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 140 : 88))]) {
                     ForEach(CompanionKind.allCases) { kind in
                         Button {
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
-                                _ = send(.choose(kind))
-                            }
+                            Task { await send(.choose(kind)) }
                         } label: {
                             VStack(spacing: 0) {
                                 CompanionPanoramaFigure(kind: kind, level: input.level, pose: .idle, seconds: 1)
@@ -100,6 +104,7 @@ struct RitualJourney: View {
                             .background(kind == input.kind ? DirectionColor.volt : DirectionColor.pure,
                                         in: RoundedRectangle(cornerRadius: DirectionRadius.field))
                         }
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: input.kind)
                         .accessibilityIdentifier("ritual.pick." + kind.id)
                         .accessibilityAddTraits(input.kind == kind ? .isSelected : [])
                     }
@@ -134,7 +139,7 @@ struct RitualJourney: View {
                     }
                     .accessibilityIdentifier("ritual.play." + part.rawValue)
                 }
-                Button { send(.toggleMotion) } label: {
+                Button { Task { await send(.toggleMotion) } } label: {
                     Text(input.paused ? "rit_resume" : "rit_pause", tableName: "Direction")
                         .directionText(.labelStrong).frame(minHeight: 44)
                 }
@@ -143,7 +148,7 @@ struct RitualJourney: View {
                         .directionText(.labelStrong).frame(minHeight: 44)
                 }
                 .alert(Text("rit_reset_title", tableName: "Direction"), isPresented: $reset) {
-                    Button(role: .destructive, action: { send(.forget) }) { Text("rit_reset", tableName: "Direction") }
+                    Button(role: .destructive, action: { Task { await send(.forget) } }) { Text("rit_reset", tableName: "Direction") }
                     Button(role: .cancel, action: {}) { Text("rit_cancel", tableName: "Direction") }
                 }
             }

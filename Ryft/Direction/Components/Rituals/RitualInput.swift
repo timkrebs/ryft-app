@@ -93,7 +93,7 @@ struct RitualInput {
     let paused: Bool
     let covered: Bool
     let present: (RitualPage) -> Void
-    let send: (RitualAction) -> Bool
+    let send: @MainActor (RitualAction) async -> Bool
 
     static var example: Self {
         .init(kind: .pli, level: 12, xp: 790, period: .morning, album: [

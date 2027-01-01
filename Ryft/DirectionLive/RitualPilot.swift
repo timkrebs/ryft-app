@@ -2,36 +2,72 @@
 import SwiftData
 import SwiftUI
 
-/// A separate context makes a failed save disposable. A damaged document must never
-/// be treated as a first visit. The normal account wipe also removes these rows.
+/// No cached account state. The worker owns the expensive work, including
+/// the temporary read context. Only values cross the actor boundary.
+private actor RitualArchiveWorker {
+    func read(key: String, container: ModelContainer?, now: Date) throws -> RitualBook {
+        let data: Data?
+        if let container {
+            var query = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == key })
+            query.fetchLimit = 1
+            data = try ModelContext(container).fetch(query).first?.data
+        } else {
+            do {
+                data = try Data(contentsOf: demoURL(key))
+            } catch CocoaError.fileReadNoSuchFile {
+                data = nil
+            }
+        }
+        try Task.checkCancellation()
+        if let data { return try JSONDecoder().decode(RitualBook.self, from: data) }
+        return try RitualBook(now: now, zone: .current)
+    }
+
+    func prepare(_ action: RitualAction, book: RitualBook, now: Date) throws -> (RitualBook, Data?) {
+        var next = book
+        try next.apply(action, now: now)
+        guard next != book else { return (book, nil) }
+        return (next, try JSONEncoder().encode(next))
+    }
+
+    func saveDemo(_ data: Data, key: String) throws {
+        let url = demoURL(key)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    private func demoURL(_ key: String) -> URL {
+        URL.applicationSupportDirectory.appending(path: key + ".json")
+    }
+}
+
 @MainActor
 struct RitualArchive {
     let store: Persistence?
     let key: String
+    private static let worker = RitualArchiveWorker()
 
-    // Like the Journey demo, a synthetic visit never touches account documents.
-    private var demoURL: URL { URL.applicationSupportDirectory.appending(path: key + ".json") }
-
-    func read(now: Date) throws -> RitualBook {
-        let data: Data?
-        if let store {
-            data = try store.committedDocumentData(key: key)
-        } else {
-            do { data = try Data(contentsOf: demoURL) } catch CocoaError.fileReadNoSuchFile { data = nil }
-        }
-        if let data {
-            return try JSONDecoder().decode(RitualBook.self, from: data)
-        }
-        return try RitualBook(now: now, zone: .current)
+    func read(now: Date) async throws -> RitualBook {
+        try await Self.worker.read(key: key, container: store?.container, now: now)
     }
 
-    func write(_ value: RitualBook, now: Date) throws {
-        let data = try JSONEncoder().encode(value)
-        guard let store else {
-            try FileManager.default.createDirectory(at: demoURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: demoURL, options: [.atomic, .completeFileProtection])
-            return
+    func applying(_ action: RitualAction, to book: RitualBook, now: Date,
+                  isCurrent: () -> Bool) async throws -> RitualBook {
+        let (next, data) = try await Self.worker.prepare(action, book: book, now: now)
+        try Task.checkCancellation()
+        guard isCurrent() else { throw CancellationError() }
+        guard let data else { return next }
+        if let store {
+            // The final commit and the account wipe share the main actor.
+            // Never suspend between checking ownership and saving an account row.
+            try commit(data, to: store, now: now)
+        } else {
+            try await Self.worker.saveDemo(data, key: key)
         }
+        return next
+    }
+
+    private func commit(_ data: Data, to store: Persistence, now: Date) throws {
         let context = ModelContext(store.container)
         context.autosaveEnabled = false
         let identifier = key
@@ -69,25 +105,25 @@ struct RitualPilot: ViewModifier {
         return RitualArchive(store: store, key: "ritual.local.v1." + account)
     }
 
-    private func load() {
-        guard let archive else { return }
+    private func load() async {
+        guard let target = archive else { return }
         now = env.clock.now()
         do {
-            book = try archive.read(now: now)
+            let loaded = try await target.read(now: now)
+            guard !Task.isCancelled, archive?.key == target.key else { return }
+            book = loaded
         } catch {
-            failed = true
+            if !Task.isCancelled, archive?.key == target.key { failed = true }
         }
     }
 
-    private func send(_ action: RitualAction) -> Bool {
-        guard let archive, var next = book else { return false }
+    private func send(_ action: RitualAction) async -> Bool {
+        guard let target = archive, let current = book else { return false }
         now = env.clock.now()
         do {
-            try next.apply(action, now: now)
-            if next != book {
-                try archive.write(next, now: now)
-                book = next
-            }
+            let saved = try await target.applying(action, to: current, now: now) { archive?.key == target.key }
+            guard !Task.isCancelled, archive?.key == target.key else { return false }
+            book = saved
             return true
         } catch {
             return false
@@ -103,7 +139,7 @@ struct RitualPilot: ViewModifier {
         content.environment(\.ritualInput, input)
             .environment(\.ritualSwitch, byArgument ? nil : $optedIn)
             .task(id: archive?.key) {
-                if archive != nil, book == nil { load() }
+                if archive != nil, book == nil { await load() }
             }
             .task(id: phase == .active && archive != nil) {
                 guard phase == .active, archive != nil else { return }
@@ -113,7 +149,7 @@ struct RitualPilot: ViewModifier {
                 }
             }
             .alert(Text("rit_error", tableName: "Direction"), isPresented: $failed) {
-                Button(action: load) { Text("rit_retry", tableName: "Direction") }
+                Button { Task { await load() } } label: { Text("rit_retry", tableName: "Direction") }
                 Button(role: .cancel, action: {}) { Text("rit_close", tableName: "Direction") }
             }
             .fullScreenCover(item: $page) { start in

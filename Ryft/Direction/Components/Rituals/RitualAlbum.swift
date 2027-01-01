@@ -3,7 +3,7 @@ import SwiftUI
 
 struct RitualAlbum: View {
     let input: RitualInput
-    let send: (RitualAction) -> Bool
+    let send: @MainActor (RitualAction) async -> Bool
     @State private var selection: UUID?
     @State private var deletion: UUID?
     @Environment(\.locale) private var locale
@@ -49,13 +49,13 @@ struct RitualAlbum: View {
             }
         }
         .padding(.top, size.isAccessibilitySize ? 100 : 60)
-        .onAppear { if input.unread { _ = send(.read) } }
+        .task { if input.unread { _ = await send(.read) } }
         .alert(Text("rit_delete_title", tableName: "Direction"), isPresented: Binding(
             get: { deletion != nil }, set: { if !$0 { deletion = nil } }
         ), presenting: deletion) { id in
             Button(role: .destructive) {
                 let next = input.album.indices.contains(index + 1) ? input.album[index + 1].id : input.album.dropLast().last?.id
-                if send(.delete(id)) { selection = next }
+                Task { if await send(.delete(id)) { selection = next } }
             } label: { Text("rit_delete", tableName: "Direction") }
             Button(role: .cancel, action: {}) { Text("rit_cancel", tableName: "Direction") }
         }
@@ -89,7 +89,7 @@ struct RitualAlbum: View {
                 .accessibilityLabel(Text("rit_next", tableName: "Direction")).disabled(index + 1 >= input.album.count)
                 .opacity(index + 1 >= input.album.count ? 0.35 : 1)
             Spacer(minLength: 0)
-            Button { _ = send(.favorite(item.id)) } label: {
+            Button { Task { _ = await send(.favorite(item.id)) } } label: {
                 DirectionIconView(.heart).frame(width: 44, height: 44)
                     .background(item.favorite ? DirectionColor.volt : DirectionColor.cloud, in: Circle())
             }

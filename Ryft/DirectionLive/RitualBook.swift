@@ -27,7 +27,7 @@ struct RitualBook: Codable, Equatable {
     }
 
     func input(now: Date, covered: Bool, open: @escaping (RitualPage) -> Void,
-               send: @escaping (RitualAction) -> Bool) -> RitualInput {
+               send: @escaping @MainActor (RitualAction) async -> Bool) -> RitualInput {
         var current = progress
         current.advance(to: now)
         let week = current.week
