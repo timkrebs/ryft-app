@@ -284,10 +284,10 @@ struct TodayViewModelTests {
         #expect(vm.status == nil)
     }
 
-    @Test func calibratingCountsTheBaselineNights() {
-        let (env, state, _) = makeState()
+    @Test func calibratingCountsTheBaselineNights() throws {
         var detail = MockData.todayDetail
         detail.score = MockData.calibratingScore
+        let (env, state, _) = makeState(now: try #require(DayFormat.date(from: detail.score.day)))
         state.today = detail
         let vm = {
             let sync = SyncService.ungated(env: env)
