@@ -114,7 +114,7 @@ struct DirectionComponentCatalogTests {
 private struct DirectionTestTabBar: View {
     @State private var active = DirectionTab.today
     let quickAdd: () -> Void
-    var body: some View { DirectionTabBar(active: $active, backdrop: DirectionColor.cloud, quickAdd: quickAdd) }
+    var body: some View { DirectionTabBar(active: $active, quickAdd: quickAdd) }
 }
 
 private struct DirectionTestToggle: View {

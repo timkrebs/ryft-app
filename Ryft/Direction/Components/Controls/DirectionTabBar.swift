@@ -24,21 +24,20 @@ enum DirectionTab: String, CaseIterable {
     var label: Text { Text(LocalizedStringKey(rawValue), tableName: "Direction") }
 }
 
-struct DirectionTabBar<Backdrop: View>: View {
+struct DirectionTabBar: View {
     @Binding private var active: DirectionTab
     @Environment(\.locale) private var locale
-    private let backdrop: Backdrop
     private let comingSoon: Set<DirectionTab>
     private let quickAdd: () -> Void
 
-    init(active: Binding<DirectionTab>, backdrop: Backdrop, comingSoon: Set<DirectionTab> = [], quickAdd: @escaping () -> Void) {
+    init(active: Binding<DirectionTab>, comingSoon: Set<DirectionTab> = [], quickAdd: @escaping () -> Void) {
         _active = active
-        self.backdrop = backdrop
         self.comingSoon = comingSoon
         self.quickAdd = quickAdd
     }
 
     var body: some View {
+        let shadow = DirectionEffect.notificationFloat.shadow
         HStack(spacing: DirectionControlMetrics.quickAddGap) {
             ViewThatFits(in: .horizontal) {
                 tabRow(DirectionTab.allCases)
@@ -51,13 +50,17 @@ struct DirectionTabBar<Backdrop: View>: View {
             .padding(.vertical, DirectionControlMetrics.tabInsetY)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isTabBar)
-            .directionGlass(backdrop: backdrop, in: RoundedRectangle(cornerRadius: DirectionHeight.tabBar / 2, style: .circular), shadowUnderFill: true)
+            .background {
+                // A fixed light surface keeps the navigation readable as dark charts scroll underneath.
+                RoundedRectangle(cornerRadius: DirectionHeight.tabBar / 2, style: .circular)
+                    .fill(DirectionColor.pure)
+                    .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+            }
 
             Button(action: quickAdd) {
                 DirectionIconView(.plus, size: DirectionControlMetrics.quickAddIcon)
                     .frame(width: DirectionHeight.quickAdd, height: DirectionHeight.quickAdd)
                     .background {
-                        let shadow = DirectionEffect.glass.shadow
                         Circle().fill(DirectionColor.volt)
                             .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
                     }
