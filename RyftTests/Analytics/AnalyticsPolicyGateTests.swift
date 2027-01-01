@@ -12,6 +12,7 @@ struct AnalyticsPolicyGateTests {
     nonisolated private static let december8 = "2026-12-08"
     nonisolated private static let december17 = "2026-12-17"
     nonisolated private static let december22 = "2026-12-22"
+    nonisolated private static let december23 = "2026-12-23"
 
     private let earlier: [AnalyticsEvent] = [
         .syncTriggered(.homescreenTopRight, previousState: .stale),
@@ -50,8 +51,8 @@ struct AnalyticsPolicyGateTests {
 
     @Test func eachEventHasItsOwnNamingVersions() {
         #expect(AnalyticsCatalog.namingPolicyVersions == [
-            "sync_triggered": [Self.named, Self.current, Self.december8, Self.december17],
-            "sync_completed": [Self.named, Self.current, Self.december8, Self.december17],
+            "sync_triggered": [Self.named, Self.current, Self.december8, Self.december17, Self.december23],
+            "sync_completed": [Self.named, Self.current, Self.december8, Self.december17, Self.december23],
             "quick_log_action": [Self.named, Self.current, Self.december8, Self.december17],
             "nutrition_search_completed": [Self.older, Self.named, Self.current, Self.december8],
             "nutrition_food_opened": [Self.older, Self.named, Self.current, Self.december8],
@@ -79,6 +80,41 @@ struct AnalyticsPolicyGateTests {
 
     @Test func december17KeepsSyncQuickLogAndTheFourBetaEvents() {
         expectDelivery(under: .init(consented: Self.december17, inForce: Self.december17), only: earlier + beta)
+    }
+
+    @Test(arguments: [
+        Analytics.PolicyStanding(consented: december17, inForce: december23),
+        Analytics.PolicyStanding(consented: december23, inForce: december17),
+        Analytics.PolicyStanding(consented: december23, inForce: december23),
+    ])
+    func december23KeepsSyncAcrossCutoverAndReconsent(standing: Analytics.PolicyStanding) {
+        expectDelivery(under: standing, only: Array(earlier.prefix(2)))
+    }
+
+    @Test(arguments: [
+        Analytics.PolicyStanding(consented: nil, inForce: december23),
+        Analytics.PolicyStanding(consented: december23, inForce: nil),
+        Analytics.PolicyStanding(consented: "2027-01-01", inForce: december23),
+        Analytics.PolicyStanding(consented: december23, inForce: "2027-01-01"),
+        Analytics.PolicyStanding(consented: december22, inForce: december23),
+        Analytics.PolicyStanding(consented: december23, inForce: december22),
+    ])
+    func december23StillDropsSyncForMissingOrUnnamedPolicy(standing: Analytics.PolicyStanding) {
+        expectDelivery(under: standing, only: [])
+    }
+
+    @Test func december23DoesNotReplaceAnalyticsOptIn() {
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: Self.december23, inForce: Self.december23)
+        for event in earlier.prefix(2) { rig.analytics.track(event) }
+        #expect(rig.sink.captures.isEmpty)
+        rig.optIn()
+        for event in earlier.prefix(2) { rig.analytics.track(event) }
+        #expect(rig.sink.captures.map(\.name) == ["sync_triggered", "sync_completed"])
+        rig.analytics.setOptIn(false)
+        for event in earlier.prefix(2) { rig.analytics.track(event) }
+        #expect(rig.sink.captures.map(\.name) == ["sync_triggered", "sync_completed"])
+        #expect(rig.sink.queued.isEmpty)
     }
 
     @Test func december22AllowsOnlyDrinksAmongGatedEvents() {
