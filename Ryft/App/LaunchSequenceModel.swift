@@ -138,7 +138,8 @@ final class LaunchSequenceModel {
         if case .play(let variant) = decision, variant.isReveal, context.override == .play,
            zip(args, args.dropFirst()).contains(where: { $0 == "-\(LaunchContext.overrideKey)" && $1 == "play" }) {
             let playback: LaunchSequence.Variant = args.contains("-RyftPreviewReducedLaunch") ? .revealReduced : variant
-            self.init(decision: .play(playback), clock: clock, signposts: false, processStart: playback == .reveal ? processStart : nil)
+            self.init(decision: .play(playback), clock: clock, signposts: false,
+                      holdForTapTest: playback == .reveal && holdForTapTest, processStart: playback == .reveal ? processStart : nil)
             if playback == .revealReduced {
                 sequence.previewsFromFirstFrame = true
                 refresh(at: clock.now())

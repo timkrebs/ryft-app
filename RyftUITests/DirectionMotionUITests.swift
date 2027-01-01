@@ -201,8 +201,14 @@ final class DirectionMotionUITests: XCTestCase {
                 XCTAssertTrue(load.waitForExistence(timeout: 10))
                 let start = load.frame.minY
                 app.swipeUp(velocity: .fast)
-                XCTAssertLessThan(load.frame.minY, start - 100)
+                let scrolled = load.frame.minY
+                XCTAssertLessThan(scrolled, start - 100)
                 app.swipeDown(velocity: .fast)
+                // Equal fling velocities do not guarantee equal distances on the tall XXXL layout.
+                // Require the first return gesture to move the content before finishing any shortfall.
+                let afterReturn = load.frame.minY
+                XCTAssertGreaterThan(afterReturn, scrolled + 100)
+                if afterReturn < start - 3 { app.swipeDown(velocity: .slow) }
                 let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                     abs(load.frame.minY - start) <= 3
                 }, object: load)
