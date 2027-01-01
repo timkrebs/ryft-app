@@ -180,6 +180,43 @@ struct DataExportAccountTests {
         #expect(s.api.count("nutritionMealExport") == 2)
     }
 
+    @Test(arguments: [false, true])
+    func exportKeepsFirstPageFavoritesInSharedJSON(_ emptyRows: Bool) async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        // D284's API.md example, plus a no-longer-readable food with full timestamp precision.
+        let first = """
+        {"meals":[],"next_after":null,"favorites":[
+          {"food_id":"a7e40c6e-bfb4-47eb-ad64-aea61136db01","food_name":"Apple","favorited_at":"2026-11-26T08:15:00Z"},
+          {"food_id":"0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01","food_name":"","favorited_at":"2026-11-26T08:16:00.123456Z"}
+        ]}
+        """
+        var payload = try #require(JSONSerialization.jsonObject(with: Data(first.utf8)) as? [String: Any])
+        let favorites = try #require(payload["favorites"] as? [[String: Any]])
+        let expected = (emptyRows ? [] : favorites) as NSArray
+        payload["favorites"] = expected
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let meal = Self.meal()
+        let cursor = UUID()
+        s.api.mealExportPage = { after in
+            if after == cursor {
+                // A later page has no authority to replace first-page metadata.
+                let later = try APIClient.jsonDecoder.decode(NutritionMealExportPage.self, from: Data(first.utf8))
+                return NutritionMealExportPage(meals: [Self.meal()], nextAfter: nil, favorites: later.favorites)
+            }
+            let page = try APIClient.jsonDecoder.decode(NutritionMealExportPage.self, from: body)
+            return NutritionMealExportPage(meals: [meal], nextAfter: cursor, favorites: page.favorites)
+        }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let diary = try #require(raw?["nutrition_diary"] as? [String: Any])
+        #expect(diary["favorites"] as? NSArray == expected)
+        #expect((diary["meals"] as? [[String: Any]])?.count == 2)
+        #expect(file.nutritionDiaryStatus == .included)
+        #expect(s.api.count("nutritionMealExport") == 2)
+    }
+
     @Test func exportWithoutRecognitionFieldsKeepsTheOldDiaryShape() async throws {
         let s = try setup()
         defer { try? FileManager.default.removeItem(at: s.folder) }
