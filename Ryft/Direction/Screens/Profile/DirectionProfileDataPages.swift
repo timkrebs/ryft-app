@@ -216,6 +216,12 @@ extension DirectionProfilePage {
         }
         #if DEBUG
         group("debug_builds_only") {
+            if let ritualSwitch {
+                DirectionSettingsRow("rit_menu", subtitle: DirectionDetailFormat.text("rit_local", locale: locale),
+                                     accessory: .toggle(ritualSwitch))
+                    .accessibilityIdentifier("direction.profile.rituals")
+                    .directionProfileDivider()
+            }
             if resources == nil {
                 toggle("demo_data", \.demoData).directionProfileDivider()
             } else {

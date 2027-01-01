@@ -73,6 +73,8 @@ struct DirectionLiveSourceTests {
             "DirectionLiveFuelHost.swift": ["model"],
             // Debug-only, signed-out synthetic session and its sheet. No account data or credentials.
             "JourneyPilot.swift": ["model", "presented"],
+            // Opt-in internal album, owned by the account-bound tabs. No network state.
+            "RitualPilot.swift": ["book", "page", "now", "failed"],
             "DirectionLiveRoot.swift": ["demoCompanion", "showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
                                         // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
@@ -112,6 +114,19 @@ struct DirectionLiveSourceTests {
             let allowed = allowedLiveState[URL(fileURLWithPath: file.path).lastPathComponent] ?? []
             #expect(properties.isSubset(of: allowed), "\(file.path) stores \(properties.subtracting(allowed))")
             #expect(try !DirectionSources.contains(#"\b\w*Fixtures\b|\bDirectionRoot\b|\bDirectionAppData\b"#, in: file.bare), "\(file.path)")
+        }
+    }
+
+    @Test func companionRitualsStayLocalAndExplicitlyEnabled() throws {
+        let root = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveRoot.swift")
+        #expect(root.bare.contains("RitualPilot { owner.isCurrent(in: env) }"))
+        for name in ["RitualPilot", "RitualBook"] {
+            let file = try DirectionSources.file("Ryft/DirectionLive/\(name).swift")
+            #expect(DirectionDebugOnlyRules.problems(path: file.path, text: file.text).isEmpty)
+            #expect(try !DirectionSources.contains(#"\b(HealthKit|Analytics|UserDefaults|URLSession|AppState)\b"#, in: file.bare))
+            if name == "RitualPilot" {
+                #expect(file.text.contains("arguments.contains(\"-RyftCompanionRituals\")"))
+            }
         }
     }
 

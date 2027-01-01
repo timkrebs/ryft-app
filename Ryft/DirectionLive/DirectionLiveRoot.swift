@@ -33,6 +33,7 @@ struct DirectionLiveTabs: View {
             .modifier(DirectionLiveAthlete(owner: owner))
             #if DEBUG
             .modifier(JourneyPilot { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
+            .modifier(RitualPilot { owner.isCurrent(in: env) })
             #endif
             .id(owner)
             // Outside the identity boundary so the outgoing Profile stack leaves immediately, even in an animated update.
