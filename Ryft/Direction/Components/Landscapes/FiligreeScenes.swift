@@ -154,3 +154,16 @@ extension FiligreePainter {
         p.closeSubpath()
     }
 }
+
+#if DEBUG
+#Preview("Filigree · narrow cards") {
+    VStack(spacing: DirectionSpacing.cardGap) {
+        ForEach(FiligreeScene.allCases, id: \.self) { scene in
+            FiligreeLandscape(scene: scene, seconds: 3.75)
+                .frame(width: 280, height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
+        }
+    }
+    .preferredColorScheme(.light)
+}
+#endif

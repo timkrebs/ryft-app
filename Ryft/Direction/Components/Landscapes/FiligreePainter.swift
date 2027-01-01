@@ -136,3 +136,11 @@ struct FiligreePainter {
         }
     }
 }
+
+#if DEBUG
+#Preview("Filigree · birds and reflections") {
+    FiligreeLandscape(scene: .today, seconds: 2.4)
+        .aspectRatio(1010 / FiligreeScene.today.height, contentMode: .fit)
+        .preferredColorScheme(.light)
+}
+#endif

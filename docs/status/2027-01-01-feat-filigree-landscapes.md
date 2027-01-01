@@ -1,6 +1,6 @@
 ## 2027-01-01 · Four animated tab landscapes
 
-Branch `feat/filigree-landscapes`
+PR #398 · `feat/filigree-landscapes`
 
 ### Done
 
@@ -8,7 +8,8 @@ Branch `feat/filigree-landscapes`
 - Added birds, moving highlights and lake reflections to Today, a light along the lime running lane to Training, a falling leaf and pollen to Nutrition, and breathing arcs and concentric ripples to Health. Preserved the existing companion and diary gates. The Nutrition preview remains read-only. Reused the local breathing exercise on Health without a tracker.
 - Kept the clock scoped to the illustration. Offscreen tabs, covered screens, inactive scenes, Reduce Motion, VoiceOver and the shell's Low Power Mode policy pause playback. Large text gets separate space above the illustration.
 - Reviewed the German tab captures against the approved artwork and the surrounding Direction frames 148:1649, 148:1774, 148:1864 and 148:1958. The older frames predate the new landscapes.
-- Passed 134 targeted tests in 14 suites on an iPhone 17 simulator, including the no-tracker breathing sheet, diary gating, accessibility layouts and the exact loop endpoint. Debug and Release simulator builds and project lint passed. The narrower crop was verified in the final Debug run.
+- Passed 141 targeted tests in 15 suites on an iPhone 17 simulator, including the no-tracker breathing sheet, diary gating, accessibility layouts and the exact loop endpoint. Debug and Release simulator builds and project lint passed. The narrower crop was verified in the final Debug run.
+- The first CI run flagged missing previews in the painter and scene helpers. Added previews for birds and water reflections and for all four narrow cards, then reran the component catalog with the landscape tests.
 - Each landscape's first frame differed from the corresponding 0.02-second prototype reference by less than one 8-bit value per RGB channel on average. Checked all four animated drawings together in a 360-frame local preview.
 
 ### Open
