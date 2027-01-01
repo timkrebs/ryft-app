@@ -393,6 +393,7 @@ final class TrainCoordinator {
         let sessionID = controller.id
         let binding = sync.binding
         let result = await controller.finish(bodyweightKg: bodyweightKg)
+        guard controller.phase == .completed else { return }
         guard sync.binding == binding, ifCurrent(), let s = sync.store.session(id: sessionID) else { return }
         refreshActive()
         // Shown over the session; Done closes both (`summaryDone`).

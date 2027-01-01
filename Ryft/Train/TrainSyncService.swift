@@ -292,12 +292,32 @@ final class TrainSyncService {
         scheduleFlush()
     }
 
-    /// Finish: upload the last state and complete. Returns the server's answer, or `nil` while completion is queued.
+    /// A direct caller only needs the confirmed result. The UI distinguishes a failed enqueue from an offline finish.
     /// `bodyweightKg` goes on the session too, as the platform's completion stores it: Retry queues a `complete` with
     /// it when the first one is in flight or gone (`requeue`).
     @discardableResult
     func finish(_ s: LocalSession, bodyweightKg: Double? = nil) async -> TrainSession? {
-        let id = s.id
+        guard queueFinish(s, bodyweightKg: bodyweightKg) else { return nil }
+        return await replayFinish(id: s.id)
+    }
+
+    /// Keep the local commit synchronous. Only a durable finish may stop the workout or start an export.
+    func queueFinish(_ s: LocalSession, bodyweightKg: Double?, removingEmptySets: Bool = false) -> Bool {
+        // The last set edit and both ops must reach disk in one save. A rollback of a dirty
+        // context would also lose that edit and any unrelated pending writes.
+        let wasDirty = store.context.hasChanges
+        let previous = (s.statusRaw, s.endedAt, s.updatedAt, s.bodyweightKg, s.pendingCompletion, s.restEndsAt, s.lastAttemptData, s.deletedSetIDs)
+        var removed: [(LocalSessionExercise, LocalSet)] = []
+        if removingEmptySets {
+            for exercise in s.exercises {
+                for set in exercise.sets where !set.isCompleted && set.reps == nil && set.weightKg == nil {
+                    removed.append((exercise, set))
+                    s.deletedSetIDs.append(set.id)
+                    exercise.sets.removeAll { $0.id == set.id }
+                    store.context.delete(set)
+                }
+            }
+        }
         let now = clock.now()
         s.status = .completed
         s.endedAt = now
@@ -306,7 +326,23 @@ final class TrainSyncService {
         s.pendingCompletion = true
         s.restEndsAt = nil
         // A kill between two saves could leave a finished session with a PUT but no completion.
-        enqueuePut(for: s, finishing: true, bodyweightKg: bodyweightKg)
+        guard enqueuePut(for: s, finishing: true, bodyweightKg: bodyweightKg) else {
+            guard wasDirty else {
+                store.rollBack()
+                return false
+            }
+            (s.statusRaw, s.endedAt, s.updatedAt, s.bodyweightKg, s.pendingCompletion, s.restEndsAt, s.lastAttemptData, s.deletedSetIDs) = previous
+            for (exercise, set) in removed {
+                store.context.insert(set)
+                set.exercise = exercise
+            }
+            return false
+        }
+        return true
+    }
+
+    /// The finish is already in the outbox. A missing reply now means "will sync".
+    func replayFinish(id: UUID) async -> TrainSession? {
         debounceTask?.cancel()
         let generation = generation
         guard let replay = startReplay() else { return nil }      // offline: "will sync"
@@ -1037,9 +1073,16 @@ final class TrainSyncService {
     /// recovery's hold for a custom exercise while one it uses is still unconfirmed (that's not about the document). An
     /// edit that ends that hold (it took the unconfirmed exercise out) queues, ahead, the `POST`s of the ones the list
     /// read showed missing, as `exercisesListed` does: else the `PUT` would name an exercise the platform lacks.
-    private func enqueuePut(for s: LocalSession, finishing: Bool = false, bodyweightKg: Double? = nil) {
+    @discardableResult
+    private func enqueuePut(for s: LocalSession, finishing: Bool = false, bodyweightKg: Double? = nil) -> Bool {
         let id = s.id
-        let ops = store.pendingOps()
+        let ops: [PendingTrainOp]
+        if finishing {
+            guard let queue = try? store.fetchPendingOps() else { return false }
+            ops = queue
+        } else {
+            ops = store.pendingOps()
+        }
         var posts: [TrainStore.QueuedOp] = []
         let owner = owner(of: s)
         let needs = s.lastAttempt?.isExerciseUnconfirmed == true
@@ -1054,10 +1097,6 @@ final class TrainSyncService {
                 posts = post.map { TrainStore.QueuedOp(kind: .exercise, subject: $0, account: owner) }
             }
         }
-        putEdits[id, default: 0] += 1
-        for op in ops where op.sessionId == id {
-            if backoffs.removeValue(forKey: op.seq) != nil { cleared = true }
-        }
         // One queued PUT per session and binding is enough: it sends the document as it is then.
         let last = ops.last { $0.sessionId == id && $0.account == owner }
         var writes: [TrainStore.QueuedOp] = []
@@ -1067,12 +1106,19 @@ final class TrainSyncService {
         if finishing {
             writes.append(.init(kind: .complete, subject: id, bodyweightKg: bodyweightKg, account: owner))
         }
-        if posts.isEmpty && writes.isEmpty {
-            store.save()
-        } else {
-            store.rewriteQueue(dropping: [], ahead: posts, behind: writes)
+        let added = store.insertOps(around: ops, ahead: posts, behind: writes)
+        let saved = store.save()
+        // A refused finish must not ride a later save or disturb an active PUT's backoff.
+        if finishing && !saved {
+            for op in added { store.context.delete(op) }
+            return false
+        }
+        putEdits[id, default: 0] += 1
+        for op in ops where op.sessionId == id {
+            if backoffs.removeValue(forKey: op.seq) != nil { cleared = true }
         }
         if cleared || !posts.isEmpty || !writes.isEmpty { refreshCount() }
+        return saved
     }
 
     private func scheduleFlush() {

@@ -250,6 +250,7 @@ struct DirectionWorkoutAdapter {
         checked: session.completedSetCount, allDone: controller.isAllDone,
         finishing: controller.isFinishing, rest: controller.rest.endsAt.map { .init(end: $0, total: controller.rest.total) },
         sync: syncState, undo: controller.undo?.message ?? controller.notice?.message)
+        result.finishFailures = controller.finishFailures
         result.restsEnded = controller.restsEnded
         return result
     }

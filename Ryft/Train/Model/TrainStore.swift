@@ -378,17 +378,24 @@ final class TrainStore {
     @discardableResult
     func rewriteQueue(dropping old: [PendingTrainOp], ahead: [QueuedOp] = [], behind: [QueuedOp] = []) -> Bool {
         let queue = pendingOps()
-        var first = queue.first?.seq ?? 1, last = queue.last?.seq ?? 0
         for op in old { context.delete(op) }
+        _ = insertOps(around: queue, ahead: ahead, behind: behind)
+        return save()
+    }
+
+    /// Stage a single queue edit. The caller owns the save and can cancel just these inserts on failure.
+    func insertOps(around queue: [PendingTrainOp], ahead: [QueuedOp], behind: [QueuedOp]) -> [PendingTrainOp] {
+        var first = queue.first?.seq ?? 1, last = queue.last?.seq ?? 0
+        var added: [PendingTrainOp] = []
         for op in ahead.reversed() {
             first -= 1
-            insertOp(op.kind, seq: first, subject: op.subject, bodyweightKg: op.bodyweightKg, account: op.account)
+            added.append(insertOp(op.kind, seq: first, subject: op.subject, bodyweightKg: op.bodyweightKg, account: op.account))
         }
         for op in behind {
             last += 1
-            insertOp(op.kind, seq: last, subject: op.subject, bodyweightKg: op.bodyweightKg, account: op.account)
+            added.append(insertOp(op.kind, seq: last, subject: op.subject, bodyweightKg: op.bodyweightKg, account: op.account))
         }
-        return save()
+        return added
     }
 
     func dequeue(_ op: PendingTrainOp) {

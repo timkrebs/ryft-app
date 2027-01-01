@@ -63783,6 +63783,23 @@
         }
       }
     },
+    "workout_finish_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschluss nicht gespeichert. Dein Training läuft weiter. Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t finish saving your workout. It’s still active. Please try again."
+          }
+        }
+      }
+    },
     "workout_finish_question" : {
       "extractionState" : "manual",
       "localizations" : {

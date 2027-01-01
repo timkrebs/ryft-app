@@ -637,24 +637,25 @@ final class SessionController: Identifiable {
 
     // MARK: finish
 
-    /// The server's numbers, or `nil` when offline ("will sync").
+    private(set) var finishFailures = 0
+
+    /// A rejected local save returns to the workout. A queued finish can still wait for the server.
     func finish(bodyweightKg: Double? = nil) async -> TrainSession? {
+        let previous = phase
         guard machine.enter(.finishing) else { return nil }
+        guard sync.queueFinish(session, bodyweightKg: bodyweightKg, removingEmptySets: true) else {
+            machine.enter(.active)
+            if previous == .paused { machine.enter(.paused) } else { followRest() }
+            finishFailures += 1
+            return nil
+        }
         defer { machine.enter(.completed) }
         stop()
         endUndo()
         rest.skip()
         liveActivity?.end()
         focus = nil
-        // Empty rows aren't sets.
-        for ex in session.exercises {
-            for set in ex.sets where !set.isCompleted && set.reps == nil && set.weightKg == nil {
-                session.deletedSetIDs.append(set.id)
-                ex.sets.removeAll { $0.id == set.id }
-                store.context.delete(set)
-            }
-        }
-        return await sync.finish(session, bodyweightKg: bodyweightKg)
+        return await sync.replayFinish(id: id)
     }
 
     /// Anything but `discarded` (`TrainSyncService.discard`: blocked, or not saved): the workout stays, as it was.

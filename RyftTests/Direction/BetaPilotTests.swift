@@ -80,6 +80,30 @@ struct BetaPilotTests {
         }
     }
 
+    @Test(arguments: ["de_DE", "en_US"], [DynamicTypeSize.large, .accessibility2, .accessibility5])
+    func refusedWorkoutFinish(language: String, size: DynamicTypeSize) async throws {
+        let locale = Locale(identifier: language)
+        let view = DirectionWorkoutFixtures.screen(finishFailed: true, sheet: .finish, locale: locale)
+            .environment(\.locale, locale)
+            .environment(\.dynamicTypeSize, size)
+            .environment(\.directionQuietMotion, true)
+        let height: CGFloat = size == .accessibility5 ? 667 : 812
+        try await HostedWindow.run(width: 375, height: height, view) { host in
+            try await host.wait("finish error") { host.nodes().contains { $0.identifier == "direction.workout.finishError" } }
+            let nodes = host.nodes()
+            let error = try #require(nodes.first { $0.identifier == "direction.workout.finishError" })
+            let retry = try #require(nodes.first { $0.identifier == "direction.workout.confirmFinish" })
+            #expect(error.label == DirectionWorkoutFormat.text("workout_finish_failed", locale: locale))
+            let keepGoing = try #require(nodes.first { $0.identifier == "direction.workout.keepGoing" })
+            #expect(error.frame.maxY <= keepGoing.frame.minY)
+            #expect(keepGoing.frame.maxY <= retry.frame.minY)
+            #expect(keepGoing.frame.height >= 44)
+            #expect(error.frame.minY >= 0)
+            #expect(retry.frame.maxY <= height)
+            try await capture(host, name: "workout-finish-\(language)-\(size)")
+        }
+    }
+
     private func capture(_ host: HostedWindow, name: String) async throws {
         let folder = DirectionSources.repo.appendingPathComponent("build/FuelReview")
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
