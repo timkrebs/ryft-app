@@ -51,7 +51,7 @@ struct DirectionTrendInspection: View {
     @Environment(\.directionQuietMotion) private var quiet
     @Environment(\.directionPageVisible) private var visible
     @Environment(\.scenePhase) private var scene
-    @State private var selected: Int?
+    @Binding var selected: Int?
     @State private var tick = 0
     @State private var dismissal: UUID?
     let series: DirectionTrendSeries
@@ -78,16 +78,6 @@ struct DirectionTrendInspection: View {
                 let pitch = (size.width - 2 * inset) / CGFloat(max(1, series.values.count - 1))
                 Rectangle().fill(metric.healthTint).frame(width: 1, height: size.height)
                     .offset(x: inset + CGFloat(selected) * pitch - size.width / 2)
-                    .allowsHitTesting(false)
-                Text(String(series.label(selected, unit: unit, locale: locale)))
-                    .directionText(.captionStrong)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                    .foregroundStyle(DirectionColor.pure)
-                    .padding(.horizontal, 5).padding(.vertical, 3)
-                    .background(DirectionColor.carbon, in: Capsule())
-                    .dynamicTypeSize(...DynamicTypeSize.large)
-                    .accessibilityHidden(true)
-                    .offset(y: -29)
                     .allowsHitTesting(false)
             }
         }
@@ -132,46 +122,34 @@ struct DirectionTrendInspection: View {
     }
 }
 
-/// Observe the scroll view's touches without installing a competing drag on the chart.
-/// The marker supplies coordinates only. The scroll view keeps every vertical gesture.
+/// The plot owns its hit area so inspecting a point cannot also press the tile
+/// underneath it. Its recognizer never prevents a vertical scroll.
 private struct DirectionTrendTouch: UIViewRepresentable {
     enum Event { case track(CGFloat), release(CGFloat), cancel }
     let handle: (Event) -> Void
 
-    func makeUIView(context: Context) -> Marker { Marker() }
+    func makeCoordinator() -> Observer { Observer() }
 
-    func updateUIView(_ uiView: Marker, context: Context) {
-        uiView.observer.handle = handle
+    func makeUIView(context: Context) -> UIView {
+        let plot = UIView()
+        let observer = context.coordinator
+        observer.cancelsTouchesInView = false
+        observer.delaysTouchesBegan = false
+        observer.delaysTouchesEnded = false
+        plot.addGestureRecognizer(observer)
+        return plot
     }
 
-    static func dismantleUIView(_ uiView: Marker, coordinator: ()) {
-        uiView.detach()
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.handle = handle
     }
 
-    final class Marker: UIView {
-        let observer = Observer()
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            detach()
-            guard window != nil else { return }
-            isUserInteractionEnabled = false
-            var ancestor = superview
-            while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
-            observer.marker = self
-            observer.cancelsTouchesInView = false
-            observer.delaysTouchesBegan = false
-            observer.delaysTouchesEnded = false
-            ancestor?.addGestureRecognizer(observer)
-        }
-
-        func detach() {
-            observer.view?.removeGestureRecognizer(observer)
-        }
+    static func dismantleUIView(_ uiView: UIView, coordinator: Observer) {
+        coordinator.handle = nil
+        uiView.removeGestureRecognizer(coordinator)
     }
 
     final class Observer: UIGestureRecognizer {
-        weak var marker: Marker?
         var handle: ((Event) -> Void)?
         private var start: CGPoint = .zero
 
@@ -179,7 +157,7 @@ private struct DirectionTrendTouch: UIViewRepresentable {
         override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let marker, let touch = touches.first, touches.count == 1, numberOfTouches <= 1,
+            guard let marker = view, let touch = touches.first, touches.count == 1, numberOfTouches <= 1,
                   marker.bounds.contains(touch.location(in: marker)) else {
                 if state != .possible { handle?(.cancel) }
                 state = state == .possible ? .failed : .cancelled
@@ -189,7 +167,7 @@ private struct DirectionTrendTouch: UIViewRepresentable {
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let touch = touches.first, let marker else { return }
+            guard let touch = touches.first, let marker = view else { return }
             let point = touch.location(in: nil)
             let dx = abs(point.x - start.x), dy = abs(point.y - start.y)
             guard max(dx, dy) >= 8 else { return }
@@ -204,7 +182,7 @@ private struct DirectionTrendTouch: UIViewRepresentable {
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let marker, let touch = touches.first else { return }
+            guard let marker = view, let touch = touches.first else { return }
             handle?(.release(touch.location(in: marker).x))
             state = .ended
         }
