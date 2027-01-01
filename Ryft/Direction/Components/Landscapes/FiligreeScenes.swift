@@ -164,6 +164,6 @@ extension FiligreePainter {
                 .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
         }
     }
-    .preferredColorScheme(.light)
+    .directionPresented()
 }
 #endif
