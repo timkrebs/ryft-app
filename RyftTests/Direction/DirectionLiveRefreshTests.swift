@@ -293,6 +293,7 @@ private final class RefreshRig {
         let store = TrainStore(inMemory: true)
         env = .test(api: api, health: health, clock: clock, flags: [.designDirection: true], online: online, persistence: store)
         env.settings.devAPIURLOverride = "https://api.example.test"
+        env.settings.healthIntroDone = true
         state = AppState(env: env)
         let sync = SyncService(env: env)
         let pipeline = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync, apiStatus: APIStatus()), clock: clock)

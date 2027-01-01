@@ -210,15 +210,19 @@ final class SyncService {
         await engine.requestStop()
     }
 
+    // Account consent and the local Apple Health choice are independent.
+    // Deliveries and background refresh can run before the first-run UI.
+    private var healthPaused: Bool { !settings.healthIntroDone || settings.healthIntroDeclined }
+
     var awaitsFirstHealthData: Bool {
-        !env.isDemo && !settings.healthIntroDeclined && engineState.awaitsSleepOrVitals(in: health.streams)
+        !env.isDemo && !healthPaused && engineState.awaitsSleepOrVitals(in: health.streams)
     }
 
     /// What's left of the backfill, estimated (`BGProcessingTask` wants power above 10 MB);
     /// `nil` when nothing is left, signed out or in demo mode.
     var backlogBytes: Int? {
         // Declined Apple Health: no backfill to schedule (`run()` would skip it).
-        guard auth.isSignedIn, !env.isDemo, !settings.healthIntroDeclined else { return nil }
+        guard auth.isSignedIn, !env.isDemo, !healthPaused else { return nil }
         // Cancellation can leave a late import checkpointed without a backlog estimate.
         let remaining = health.streams.map(\.anchorID).filter { engineState.streams[$0]?.backfilled != true }
         guard hasBacklog || !engineState.backfillDone || !remaining.isEmpty else { return nil }
@@ -274,8 +278,8 @@ final class SyncService {
         // triggered (pull, reconnect, BGTasks, a delivery, a push's sync). Not an error and not "access denied": the
         // anchors stay and the rest of the coordinator's run (status read, refreshes) goes on. Every HealthKit upload
         // passes here; Today's or Profile's request clears the flag and the next run reads.
-        if settings.healthIntroDeclined {
-            Signposts.sync.emitEvent("health declined")
+        if healthPaused {
+            Signposts.sync.emitEvent("health paused")
             return []
         }
         // Behind a gate nothing goes out; the anchors stay, so the pages follow once it's passed. A policy this
@@ -297,7 +301,7 @@ final class SyncService {
                     throw CancellationError()
                 }
                 // Not now tapped while the policy was read: as declined at the start, nothing to hold or show.
-                if settings.healthIntroDeclined { return declinedMidRun() }
+                if healthPaused { return declinedMidRun() }
                 lastError = error.localizedDescription
                 lastErrorDetails = error.diagnosticDetails
                 // Held as well as failed: when the policy arrives another way (the flags' refresh, a check), the
@@ -311,7 +315,7 @@ final class SyncService {
                 throw CancellationError()
             }
             // Not now tapped while the policy was read: as declined at the start, before any HealthKit read.
-            if settings.healthIntroDeclined { return declinedMidRun() }
+            if healthPaused { return declinedMidRun() }
             hold = gate()
             if hold != nil { advance(to: .idle) }
         }
@@ -353,7 +357,7 @@ final class SyncService {
             let grant = env.confirmedConsent()
             let declined: @Sendable (HealthStream?) async throws -> Bool = { @MainActor [weak self] stream in
                 guard let self, owner.isCurrent(in: self.env) else { throw CancellationError() }
-                if self.settings.healthIntroDeclined { return true }
+                if self.healthPaused { return true }
                 // A nil stream checks a HealthKit read, including the read ahead and the start of backfill.
                 if stream != nil, let hold = self.gate() { throw SyncEngine.HeldAtGate(gate: hold) }
                 let isBodyMass = stream == .quantity(.bodyMass)
@@ -491,7 +495,7 @@ final class SyncService {
     func fullResync() async {
         // Demo data: the account's anchors and engine state stay as they are, and nothing is sent (`run()`).
         // Declined Apple Health: the anchors stay too (`run()` reads nothing).
-        guard !env.isDemo, !settings.healthIntroDeclined else { return }
+        guard !env.isDemo, !healthPaused else { return }
         resetForFullResync()
         await syncNow()
     }

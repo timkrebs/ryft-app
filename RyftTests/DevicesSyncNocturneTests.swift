@@ -434,6 +434,7 @@ struct DevicesSyncNocturneTests {
         let account = try #require(env.auth.accountID)
         MockDevicesStates.engine(now: clock.now()).save(account: account, defaults: env.defaults)
         env.settings.lastSync = clock.now().addingTimeInterval(-3_600)
+        env.settings.healthIntroDone = true
         let state = AppState(env: env)
         let sync = SyncService(env: env)
         sync.gate = { gate }

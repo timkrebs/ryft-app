@@ -743,11 +743,11 @@
   "ryft_reads_your_data_to_build_your_scores_on": {
     "de": {
       "before": "RYFT liest deine Daten für deine Scores. Wähle gleich „Alle aktivieren“.",
-      "after": "Du entscheidest gleich, welche Daten RYFT für deine Werte aus Apple Health lesen darf."
+      "after": "Mit „Weiter“ nutzt RYFT die freigegebenen Apple-Health-Daten für dieses Konto. iOS fragt bei Bedarf nach."
     },
     "en": {
       "before": "RYFT reads your data to build your scores. On the next screen, choose Turn On All.",
-      "after": "Next, choose which Apple Health data RYFT can read to calculate your scores."
+      "after": "Tap Continue to use the Apple Health data you share with RYFT for this account. iOS asks for access if needed."
     }
   },
   "ryft_shapes_your_daily_recommendation_around": {

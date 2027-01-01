@@ -137,6 +137,41 @@ struct FirstRunHealthTests {
         #expect(env.settings.healthIntroDone && env.settings.healthIntroDeclined == (answer == .skipped))
     }
 
+    @Test(arguments: [WipeHarness.a, WipeHarness.b])
+    func aLateReconnectCannotUndoTheNextSessionsDeferral(_ next: UUID) async throws {
+        let rig = WipeHarness()
+        let health = try #require(rig.env.health as? MockHealthStore)
+        rig.env.settings.healthIntroDone = true
+        rig.env.settings.healthIntroDeclined = true
+        let hold = RequestHold()
+        defer { hold.release() }
+        health.beforeAuthorization = { await hold.wait() }
+        let reconnect = Task { await HealthBootstrap.requestAccess(in: rig.env, using: health) }
+        try #require(await eventually { hold.waiting == 1 })
+        await rig.auth.signOut()
+        await rig.signIn(next)
+        rig.env.settings.healthIntroDone = true
+        rig.env.settings.healthIntroDeclined = true
+        hold.release()
+        await reconnect.value
+        #expect(rig.env.settings.healthIntroDeclined)
+        #expect(!HealthBootstrap.isEligible(in: rig.env))
+        #expect(health.accessStatusReads == 0)
+    }
+
+    @Test(arguments: [HealthAccess.unknown, .notAsked, .unavailable, .asked])
+    func reconnectOnlyResumesAfterAnAnsweredRequest(_ result: HealthAccess) async {
+        let health = MockHealthStore()
+        let env = AppEnvironment.test(health: health)
+        env.settings.healthIntroDone = true
+        env.settings.healthIntroDeclined = true
+        health.authorizationResult = .success(result)
+        await HealthBootstrap.requestAccess(in: env, using: health)
+        #expect(health.authorizationRequests == 1)
+        #expect(env.settings.healthIntroDeclined == (result != .asked))
+        #expect(HealthBootstrap.isEligible(in: env) == (result == .asked))
+    }
+
     @Test func bootstrapNeedsAnAnsweredIntroAndAvailableHealthKit() {
         #expect(!HealthBootstrap.shouldRequest(introDone: false, declined: false, available: true))
         #expect(!HealthBootstrap.shouldRequest(introDone: true, declined: true, available: true))
