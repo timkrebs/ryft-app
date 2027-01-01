@@ -8,7 +8,7 @@ struct TrainingActor: View {
     @State private var timing = TrainingPlayback()
 
     var body: some View {
-        TrainingSceneClock(stopped: !companion.motion, duration: pose == .review ? 6 : nil) { seconds, still in
+        DirectionSceneClock(stopped: !companion.motion, duration: pose == .review ? 6 : nil) { seconds, still in
             let frozen = still || !companion.motion
             let active = frozen ? (paused ? 0.0 : 1.0) : timing.energy(at: seconds)
             let time = frozen ? (pose == .review ? 6.0 : 0.5) : timing.elapsed(at: seconds)

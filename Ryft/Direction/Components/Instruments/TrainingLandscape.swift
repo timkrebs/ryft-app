@@ -7,7 +7,7 @@ struct TrainingLandscape: View {
     @Environment(\.directionPageVisible) private var pageVisible
 
     var body: some View {
-        TrainingSceneClock(stopped: paused) { elapsed, still in
+        DirectionSceneClock(stopped: paused) { elapsed, still in
             TrainingLandscapeFrame(seconds: still ? 3 : elapsed, settled: entered)
                 .onChange(of: still, initial: true) { _, stop in
                     if stop { entered = true }

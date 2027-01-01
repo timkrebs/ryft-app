@@ -208,9 +208,7 @@ struct DirectionFuelHome: View {
                         .padding(DirectionSpacing.cardPadding)
                         Spacer(minLength: 0)
                     }
-                    .frame(minHeight: 132, alignment: .top)
-                    .background { if size <= .large { FuelOrchard(paused: sheet != nil, sunUp: entered) } }
-                    .background(DirectionColor.fuelSky[0])
+                    .orchardHeader(stacked: size > .large, paused: sheet != nil)
                     progress
                 }
             }
@@ -274,7 +272,7 @@ struct DirectionFuelHome: View {
                 }
                 Color.clear.frame(maxWidth: .infinity).frame(height: stacked ? 150 : 1)
             }
-            .background { FuelOrchard(paused: sheet != nil, sunUp: entered) }
+            .background { FuelOrchard(paused: sheet != nil) }
         }
         .background(DirectionColor.fuelSky[0])
         .clipShape(RoundedRectangle(cornerRadius: 23))

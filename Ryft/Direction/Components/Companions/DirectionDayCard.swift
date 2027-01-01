@@ -155,7 +155,11 @@ struct DirectionDayCard: View {
             TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: !running)) { tick in
                 let seconds: Double = running ? CompanionDayTime.seconds : 0
                 ZStack(alignment: .topLeading) {
-                    DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running)
+                    FiligreeLandscape(scene: .today, seconds: seconds)
+                        .overlay {
+                            LinearGradient(gradient: palette.dark ? FiligreePalette.dusk : FiligreePalette.wash,
+                                           startPoint: .leading, endPoint: .trailing)
+                        }
                     CrewMotionView(kind: kind, level: level, pose: pose, visible: running, quiet: !running, panorama: true)
                         .frame(width: box.width, height: box.height)
                         .offset(y: reactionOffset(tick.date))
@@ -167,7 +171,7 @@ struct DirectionDayCard: View {
         .allowsHitTesting(false)
     }
 
-    /// The terrain stretches with the card. Only the ground anchor moves when text adds rows.
+    /// Keep the sync reaction independent of the landscape loop.
     private func reactionOffset(_ date: Date) -> CGFloat {
         guard let reaction else { return 0 }
         let t = date.timeIntervalSince(reaction) / 1.44
@@ -202,7 +206,7 @@ struct DirectionDayCard: View {
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
             let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 350
             let copy = subviews[0].sizeThatFits(textProposal(width: width))
-            return CGSize(width: width, height: max(112, copy.height + (accessibilitySize ? DirectionSpacing.cardPadding : 0)))
+            return CGSize(width: width, height: max(172, copy.height + (accessibilitySize ? DirectionSpacing.cardPadding : 0)))
         }
 
         func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {

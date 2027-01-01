@@ -88,10 +88,12 @@ struct FuelHomeTests {
         #expect(entry.request(id: id, locale: locale) == nil)
     }
 
-    @Test func cloudReversesWithoutDrift() {
-        #expect(DirectionMotion.Nutrition.cloud(0) == 0)
-        #expect(DirectionMotion.Nutrition.cloud(9) == -22)
-        #expect(DirectionMotion.Nutrition.cloud(18) == 0)
+    @Test func orchardLeafLandsBeforeItFades() {
+        let travel = DirectionMotion.Nutrition.leafProgress
+        #expect(travel(0) == 0)
+        #expect(travel(0.322) == 0.5)
+        #expect(travel(0.644) == 1)
+        #expect(travel(0.9) == 1)
     }
 
     @Test(arguments: [false, true])

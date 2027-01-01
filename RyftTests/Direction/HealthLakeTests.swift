@@ -106,6 +106,22 @@ struct HealthLakeTests {
         try #require(image.pngData()).write(to: folder.appendingPathComponent("lake-actors-\(Int(seconds * 1000)).png"))
     }
 
+    @Test func lakeOpensTheLocalBreathingExerciseWithoutATracker() async throws {
+        let content = ScrollView {
+            DirectionNoDeviceHealth(data: DirectionNoDeviceFixtures.data)
+        }
+        .environment(\.directionPageVisible, true)
+        .environment(\.directionQuietMotion, true)
+        .directionPresented()
+        try await HostedWindow.run(width: 378, height: 812, content) { host in
+            try await host.wait("lake") { host.nodes().contains { $0.identifier == "direction.health.breathe" } }
+            try #require(host.nodes().first { $0.identifier == "direction.health.breathe" }?.activate() == true)
+            try await host.wait("breathing exercise") {
+                host.presentedNodes()?.contains { $0.identifier == "direction.health.breath.action" } == true
+            }
+        }
+    }
+
     @Test(arguments: [false, true])
     func oneBreathingActionAcrossTheEntireCard(large: Bool) async throws {
         let sample = CompanionSample(kind: .pli, mode: .illustrated, motion: false)

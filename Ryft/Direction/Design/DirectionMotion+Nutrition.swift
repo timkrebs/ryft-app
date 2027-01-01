@@ -5,11 +5,17 @@ extension DirectionMotion {
         static func rise(_ index: Int) -> Animation { curve(0.41).delay(0.058 * Double(index)) }
         static func fill(_ index: Int) -> Animation { curve(1.05).delay(0.18 + Double(index) * 0.08) }
         static let update = curve(0.64)
-        static let sun = curve(1.6)
         static let ring = curve(1.25)
         static let detail = curve(0.85)
 
-        static func cloud(_ seconds: Double) -> Double { 11 * (cos(seconds * .pi / 9) - 1) }
+        /// The leaf slows over its last 12 percent of travel, then rests while it fades.
+        static func leafProgress(_ phase: Double) -> Double {
+            let raw = min(1, max(0, phase / 0.644))
+            guard raw > 0.88 else { return raw }
+            let ease = (raw - 0.88) / 0.12
+            return 0.88 + 0.12 * (1 - pow(1 - ease, 2) * (1 + ease))
+        }
+
         private static func curve(_ duration: Double) -> Animation {
             .timingCurve(0.2, 0.8, 0.2, 1, duration: duration)
         }

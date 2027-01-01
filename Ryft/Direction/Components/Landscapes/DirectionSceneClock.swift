@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Elapsed time excludes interruptions. Review illustrations stop after one pass.
-struct TrainingSceneClock<Content: View>: View {
+struct DirectionSceneClock<Content: View>: View {
     private let stopped: Bool
     private let duration: Double?
     private let content: (Double, Bool) -> Content
@@ -60,7 +60,7 @@ struct TrainingSceneClock<Content: View>: View {
 
 #if DEBUG
 #Preview("Training · six seconds") {
-    TrainingSceneClock(duration: 6) { seconds, still in
+    DirectionSceneClock(duration: 6) { seconds, still in
         TrainingLandscapeFrame(seconds: still ? 6 : seconds, settled: still)
     }
     .frame(height: 180)

@@ -15,8 +15,7 @@ struct DirectionFuel: View {
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             if isComingSoon {
-                DirectionEmptyState(title: Text("coming_soon", tableName: "Direction"),
-                    message: Text("log_meals_and_follow_your_targets", tableName: "Direction"), icon: .bowl, layout: .error)
+                previewCard
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("direction.fuel.comingSoon")
             } else {
@@ -27,13 +26,34 @@ struct DirectionFuel: View {
         }
     }
 
+    // Keep the landscape when the diary is unavailable, without implying a calorie target or a way to log.
+    private var previewCard: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: DirectionSurfaceMetrics.iconGap) {
+                    DirectionIconView(.bowl, size: 22).accessibilityHidden(true)
+                    Text("coming_soon", tableName: "Direction").directionText(.titleSection)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(DirectionColor.carbon)
+                .padding(DirectionSpacing.cardPadding)
+                .orchardHeader(stacked: typeSize > .large)
+                Text("log_meals_and_follow_your_targets", tableName: "Direction")
+                    .directionText(.bodyM)
+                    .foregroundStyle(DirectionColor.carbon)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(DirectionSpacing.cardPadding)
+            }
+        }
+    }
+
     private var balance: some View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text("daily_balance", tableName: "Direction").directionText(.cardTitle)
-                    .padding(.leading, DirectionTodayMetrics.cardInset)
-                    .padding(.bottom, typeSize.isAccessibilitySize ? DirectionSurfaceMetrics.tileGap : 0)
-                    .frame(minHeight: DirectionFuelMetrics.titleSlot, alignment: .topLeading)
+                    .padding(DirectionSpacing.cardPadding)
+                    .orchardHeader(stacked: typeSize > .large)
+                    .padding(.bottom, DirectionSpacing.cardPadding)
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
                 layout {
@@ -52,7 +72,6 @@ struct DirectionFuel: View {
                 }
                 .padding(.horizontal, DirectionTodayMetrics.cardInset)
             }
-            .padding(.top, DirectionSpacing.cardPadding)
             .frame(minHeight: DirectionFuelMetrics.balanceHeight, alignment: .topLeading)
         }
         .contentShape(Rectangle())

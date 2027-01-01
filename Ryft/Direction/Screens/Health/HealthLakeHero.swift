@@ -150,7 +150,7 @@ struct HealthLakeFrame: View {
     let seconds: Double
 
     var body: some View {
-        HealthLakeScene(seconds: seconds)
+        FiligreeLandscape(scene: .health, seconds: seconds)
             .overlay {
                 #if DEBUG
                 if let actor {

@@ -6,6 +6,8 @@ struct DirectionNoDeviceHealth: View {
     @Environment(\.directionOpen) private var open
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.directionPageVisible) private var visible
+    @State private var breathing = false
     private let prototype: DirectionNoDeviceData?
     private let live: DirectionNoDeviceReadings?
 
@@ -21,6 +23,16 @@ struct DirectionNoDeviceHealth: View {
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
+            HealthLakeHero { breathing = true }
+                .environment(\.directionPageVisible, visible && !breathing)
+                .onChange(of: visible) { _, active in
+                    if !active { breathing = false }
+                }
+                .sheet(isPresented: $breathing) {
+                    HealthBreathSheet { breathing = false }
+                        .environment(\.directionPageVisible, true)
+                        .directionPresented()
+                }
             if let live {
                 DirectionHealthAge()
                 liveEntries(live)

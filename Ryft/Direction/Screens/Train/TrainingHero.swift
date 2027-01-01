@@ -32,7 +32,8 @@ struct TrainingHero: View {
     let running: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let stacked = size >= .xLarge
+        VStack(alignment: .leading, spacing: stacked ? 0 : 6) {
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 5) {
                     if let companion {
@@ -50,17 +51,26 @@ struct TrainingHero: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !size.isAccessibilitySize { Color.clear.frame(width: companion == nil ? 66 : 134, height: 1) }
+                if !stacked { Color.clear.frame(width: companion == nil ? 66 : 134, height: 1) }
             }
             .padding(14)
-            .background(size >= .xLarge ? DirectionColor.nightDuration.opacity(0.94) : .clear)
-            Spacer(minLength: size.isAccessibilitySize && companion != nil ? 128 : 0)
-            if running || !comingSoon.contains(.workoutStart) { start.padding([.leading, .bottom], 12) }
+            if stacked {
+                FiligreeLandscape(scene: .training)
+                    .frame(height: 178)
+                    .overlay(alignment: .bottomTrailing) { character }
+            } else {
+                Spacer(minLength: 0)
+            }
+            if running || !comingSoon.contains(.workoutStart) {
+                start.padding(stacked ? .all : [.leading, .bottom], 12)
+            }
         }
         .frame(minHeight: 178, alignment: .leading)
         .foregroundStyle(DirectionColor.carbon)
-        .background { TrainingLandscape().accessibilityHidden(true) }
-        .overlay(alignment: .bottomTrailing) { character }
+        .background {
+            if stacked { DirectionColor.nightDuration } else { FiligreeLandscape(scene: .training) }
+        }
+        .overlay(alignment: .bottomTrailing) { if !stacked { character } }
         .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
     }
 
@@ -98,7 +108,7 @@ struct TrainingHero: View {
                 .accessibilityLabel(Text(String(companion.name)))
                 .accessibilityIdentifier("direction.train.companion")
             }
-            .padding(.bottom, size.isAccessibilitySize ? 100 : 6)
+            .padding(.bottom, 6)
         }
         #endif
     }
