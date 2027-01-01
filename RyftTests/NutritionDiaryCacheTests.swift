@@ -58,8 +58,31 @@ struct NutritionDiaryCacheTests {
         #expect(diary.offlineBarcodeSummary(code: code, locale: market)?.name == "Example")
         env.confirmedConsent = { nil }
         #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
+        #expect(diary.offlineBarcodeSummary(code: "0012345678905", locale: market) == nil)
         env.confirmedConsent = { Consent(policyVersion: grant.policyVersion, grantedAt: self.now.addingTimeInterval(1)) }
         #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
+        #expect(diary.offlineBarcodeSummary(code: "00012345678905", locale: market) == nil)
+    }
+
+    @Test(arguments: ["012345678905", "0012345678905", "00012345678905"])
+    func equivalentBarcodeDigitsShareOnlyAnAuthorizedOfflineLabel(_ scanned: String) async throws {
+        let env = environment()
+        let diary = try model(env)
+        let market = NutritionCatalogLocale(locale: Locale(identifier: "de_DE"), appLanguage: "de")
+        let other = NutritionCatalogLocale(locale: Locale(identifier: "de_AT"), appLanguage: "de")
+        _ = try await diary.barcode(.init(barcode: scanned, market: market.market))
+        try #require(env.connectivity as? ConnectivityMonitor).update(false)
+        for typed in ["012345678905", "0012345678905", "00012345678905"] {
+            #expect(diary.offlineBarcodeSummary(code: typed, locale: market)?.name == "Example")
+            #expect(diary.offlineCatalogFoods(code: typed, locale: market).isEmpty)
+            #expect(diary.offlineBarcodeSummary(code: typed, locale: other) == nil)
+        }
+        for otherCode in ["12345678905", "012345678906", "4006381333931"] {
+            #expect(diary.offlineBarcodeSummary(code: otherCode, locale: market) == nil)
+        }
+        await env.auth.signOut()
+        #expect(diary.offlineBarcodeSummary(code: scanned, locale: market) == nil)
+        #expect(diary.offlineBarcodeSummary(code: "00012345678905", locale: market) == nil)
     }
 
     @Test func recentBarcodeWithoutPortionsIsOnlyALabelAndExpires() async throws {
@@ -78,8 +101,11 @@ struct NutritionDiaryCacheTests {
         #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
         env.nutritionDiaryGate = { nil }
         let clock = try #require(env.clock as? TestClock)
-        clock.advance(by: .seconds(121))
+        clock.advance(by: .seconds(119))
+        #expect(diary.offlineBarcodeSummary(code: "0012345678905", locale: market) == match)
+        clock.advance(by: .seconds(2))
         #expect(diary.offlineBarcodeSummary(code: code, locale: market) == nil)
+        #expect(diary.offlineBarcodeSummary(code: "0012345678905", locale: market) == nil)
     }
 
     @Test func offlineReuseIsBoundToConsentAccountAndAge() async throws {
