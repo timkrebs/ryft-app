@@ -36,7 +36,7 @@ Der Plan vergleicht den deutschen, interaktiven Trainingsprototyp mit den Hauptz
 | Nachtrag oder iPhone-Aufnahme | App bis zur Bestätigung, danach Plattform mit lokaler Warteschlange | Der geprüfte P1-Entwurf beschreibt `/v1/activities` als Zusammenfassung mit Revision, Änderungen und Löschmarken. Speicherung und Verknüpfung folgen in P2 und P3. Kein künstliches HealthKit-Workout zur Umgehung dieses Vertrags. |
 | Heute, Training und Wochenring | Plattform für bestätigte Auswertung, App für lokale Ergänzungen | Vorhandene Tagesabfragen weiterverwenden. Den lokalen Eintrag bei Bestätigung anhand der stabilen Identität ersetzen. Keine eigene Lastformel, keine Addition lokaler Minuten auf den Serverwert. |
 
-**[A2 · Vertragsabgleich, Pilotrisiken und nächste Implementierungsschritte](A2.md)** · Stand 31.12.2026. Plattform-PR #526 ist offen. Die lokale Vorbereitung von Zusammenfassungen und Wiederholungen ist in A2 beschrieben. Die Modelle sind in [#384](https://github.com/timkrebs/ryft-app/pull/384) integriert. Die App speichert jetzt auch die Startzeitzone und die Pausen und verwaltet Serverrevisionen separat. Die Aktivitäts- und Schlafübertragung bleiben aus.
+**[A2 · Vertragsabgleich, Pilotrisiken und nächste Implementierungsschritte](A2.md)** · Stand 01.01.2027. [#387](https://github.com/timkrebs/ryft-app/pull/387) speichert ausstehende Zusammenfassungen und Serverrevisionen. Der neue Transport erprobt Schreiben, Löschen, Konflikte und seitenweise Änderungen mit synthetischen Antworten. Plattform-PR #526 ist offen. Die Aktivitäts- und Schlafübertragung bleiben aus.
 
 **[Aktualisierter Arbeitsauftrag für die Plattform · P1 abschließen und P2 umsetzen](Plattformauftrag.md)** · [Geräteabnahme B4 und C1](B4-C1.md) · [C2 und Feldprotokoll](C2.md)
 
