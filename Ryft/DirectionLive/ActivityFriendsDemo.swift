@@ -26,6 +26,7 @@ private struct ActivityFriendsPreview: View {
     private static let names = ["lisa": "Lisa", "noa": "Noa", "max": "Max"]
     private static let sports = DirectionRecordingAccess.sports(log: false, manual: false, strength: false, recording: true)
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scene
     @State private var round = ActivityInvitations(host: "tim", friends: ["lisa"], friendRequests: ["noa"])
     @State private var sport = Sport.running
     @State private var online = true
@@ -46,9 +47,11 @@ private struct ActivityFriendsPreview: View {
     }
 
     private var recording: some View {
-        DirectionRecordingPage(recorder: recorder, sport: sport, preview: true, save: { _, _, _, _ in true }) {
+        DirectionRecordingPage(recorder: recorder, sport: sport, preview: true, save: { end, _, _, _ in
+            _ = round.confirmEnd(end, by: round.host, receivedAt: .now)
+            return true
+        }) {
             if recorder.startedAt != nil {
-                apply(.end)
                 round = ActivityInvitations(host: "tim", friends: round.friends, friendRequests: round.friendRequests)
             }
             manage = false
@@ -66,7 +69,22 @@ private struct ActivityFriendsPreview: View {
             Text("friends_timer_demo", tableName: "Direction").directionText(.labelMedium)
                 .padding(.horizontal, DirectionSpacing.controlPadding)
         }
-        .sheet(isPresented: $manage) { friends(preparing: false).directionPresented().presentedRoot() }
+        .sheet(isPresented: $manage) {
+            friends(preparing: false)
+                .task(id: scene == .active ? round.liveDeadline : nil) {
+                    // Recompute on presentation and every foreground transition. Never touch the personal recorder.
+                    guard scene == .active, let deadline = round.liveDeadline else { return }
+                    while !Task.isCancelled {
+                        let remaining = deadline.timeIntervalSinceNow
+                        if remaining <= 0 {
+                            round.refresh(at: .now)
+                            return
+                        }
+                        do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+                    }
+                }
+                .directionPresented().presentedRoot()
+        }
     }
 
     private func friends(preparing: Bool) -> some View {

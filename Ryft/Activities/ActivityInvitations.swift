@@ -40,6 +40,11 @@ struct ActivityInvitations {
     private static let liveLimit: TimeInterval = 86_400
     private static let grace: TimeInterval = 7 * liveLimit
 
+    var liveDeadline: Date? {
+        guard case .live(let start) = phase else { return nil }
+        return start.addingTimeInterval(Self.liveLimit)
+    }
+
     var accepting: Bool {
         switch phase {
         case .preparing, .live: true
@@ -78,20 +83,17 @@ struct ActivityInvitations {
     /// The caller resolves the actor from the current session, never from link contents.
     @discardableResult
     mutating func apply(_ event: Event, by actor: String, online: Bool, at now: Date) -> Bool {
+        // At the live deadline new admissions are closed, but the host may still report that exact end.
+        if case .end = event { return confirmEnd(now, by: actor, receivedAt: now) }
         refresh(at: now)
         guard accepting else { return false }
-        let ownsRound = actor == host
-        switch event {
-        case .start:
-            guard ownsRound, phase == .preparing else { return false }
+        if case .start = event {
+            guard actor == host, phase == .preparing else { return false }
             phase = .live(now)
-        case .end:
-            return confirmEnd(now, by: actor, receivedAt: now)
-        default:
-            guard online else { return false }
-            return applyOnline(event, by: actor, at: now)
+            return true
         }
-        return true
+        guard online else { return false }
+        return applyOnline(event, by: actor, at: now)
     }
 
     private mutating func applyOnline(_ event: Event, by actor: String, at now: Date) -> Bool {

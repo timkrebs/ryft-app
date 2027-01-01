@@ -69,6 +69,34 @@ struct ActivityInvitationsTests {
         #expect(group.phase == .ended(start + 30))
     }
 
+    @Test(arguments: [false, true])
+    func hostCanEndExactlyWhenAdmissionsClose(refreshFirst: Bool) {
+        var group = round()
+        #expect(group.apply(.start, by: "tim", online: true, at: start) == true)
+        let deadline = start + day
+        #expect(group.liveDeadline == deadline)
+        if refreshFirst {
+            group.refresh(at: deadline)
+            #expect(group.liveDeadline == nil)
+            #expect(!group.accepting)
+        }
+        #expect(group.apply(.end, by: "tim", online: false, at: deadline) == true)
+        #expect(group.phase == .ended(deadline))
+        #expect(group.liveDeadline == nil)
+        #expect(group.apply(.invite("lisa"), by: "tim", online: true, at: deadline) == false)
+    }
+
+    @Test func foregroundRefreshClosesAForgottenGroupWithoutInventingAnEnd() {
+        var group = round()
+        #expect(group.apply(.start, by: "tim", online: true, at: start) == true)
+        group.refresh(at: start + day + 1)
+        #expect(!group.accepting)
+        #expect(group.liveDeadline == nil)
+        #expect(group.phase == .waitingForEnd(start))
+        #expect(group.apply(.end, by: "tim", online: false, at: start + day + 1) == false)
+        #expect(group.confirmEnd(start + 1800, by: "tim", receivedAt: start + day + 2) == true)
+    }
+
     @Test func lateConfirmationDoesNotMoveTheContributionDeadline() {
         var group = round()
         let end = start + 1800
