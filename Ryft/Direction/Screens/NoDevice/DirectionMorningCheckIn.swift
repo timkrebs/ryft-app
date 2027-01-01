@@ -23,6 +23,7 @@ struct DirectionMorningCheckIn: View {
     @State private var initial: DirectionNoDeviceEntry
     @State private var discardPrompt = false
     @State private var skipRequested = false
+    @State private var edit: DirectionSleepTimeEdit?
     private let saving: Bool
     private let canSave: Bool
     private let issue: Text?
@@ -67,14 +68,16 @@ struct DirectionMorningCheckIn: View {
             footer
         }
         .directionCoverSurface()
-        .interactiveDismissDisabled(saving || initial != entry)
+        .interactiveDismissDisabled(saving || hasChanges)
         .directionDiscardChanges($discardPrompt) { completeExit(skip: skipRequested) }
         .directionEscape { leave() }
     }
 
+    private var hasChanges: Bool { initial != entry || edit?.hasChanges == true }
+
     private func leave(skip: Bool = false) {
         guard !saving else { return }
-        if initial == entry { completeExit(skip: skip) } else {
+        if !hasChanges { completeExit(skip: skip) } else {
             skipRequested = skip
             discardPrompt = true
         }
@@ -88,10 +91,8 @@ struct DirectionMorningCheckIn: View {
     private func sleepTimes(_ times: DirectionCheckInTimes) -> some View {
         VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
             question("bedtime_and_wake")
-            DirectionCard {
-                DirectionSleepDial(bedtime: $entry.bedtime, wake: $entry.wake, elapsedMinutes: times.elapsedMinutes, diameter: Metrics.dialDiameter)
-                    .frame(maxWidth: .infinity).padding(.vertical, DirectionProfileMetrics.dialInset)
-            }.padding(.horizontal, DirectionSpacing.cardPadding)
+            DirectionSleepEntryDial(bedtime: $entry.bedtime, wake: $entry.wake, edit: $edit, elapsedMinutes: times.elapsedMinutes)
+                .padding(.horizontal, DirectionSpacing.cardPadding)
             if let zone = times.zone {
                 Text(String(DirectionDetailFormat.text("times_in_zone", locale: locale, zone))).directionText(.caption)
                     .foregroundStyle(DirectionColor.muted)
@@ -118,7 +119,7 @@ struct DirectionMorningCheckIn: View {
             DirectionActionButton(text: Text(saving ? "live_saving" : "save_check_in", tableName: "Direction"),
                                   fill: DirectionColor.volt, ink: DirectionColor.carbon, busy: saving) {
                 if let actions { actions.save() } else { finish(true) }
-            }.disabled(!canSave).accessibilityIdentifier("direction.checkIn.save")
+            }.disabled(!canSave || edit != nil).accessibilityIdentifier("direction.checkIn.save")
             DirectionQuietButton("skip_today") {
                 leave(skip: true)
             }.accessibilityIdentifier("direction.checkIn.skip")

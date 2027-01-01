@@ -920,6 +920,84 @@ extension DirectionLiveNoDeviceTests {
         #expect(clamped.wakeTime == now)
     }
 
+    @Test func entryValidationFollowsTheLanguageOfTheDial() {
+        let de = Locale(identifier: "de_DE")
+        let en = Locale(identifier: "en_GB")
+        #expect(SleepDialMath.Validation.tooShort.message(locale: de).contains("mindestens eine Stunde"))
+        #expect(SleepDialMath.Validation.tooShort.message(locale: en).contains("at least 1 hour"))
+        #expect(SleepDialMath.Validation.skippedTime.message(locale: de).contains("Zeitumstellung"))
+        #expect(SleepDialMath.Validation.skippedTime.message(locale: en).contains("clocks skipped"))
+        #expect(AddSleepModel.message(.length, locale: de).contains("Stunden"))
+        #expect(AddSleepModel.message(.length, locale: en).contains("hours"))
+    }
+
+    @Test func manualEntryKeepsASkippedTimeVisibleUntilCorrected() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let rig = try morning(now: berlin(9, month: 3, day: 29))
+        let model = rig.adapter.makeSleep(day: rig.clock.now())
+        let before = try berlin(1, 55, month: 3, day: 29)
+        model.bed = before
+        model.wake = try berlin(7, month: 3, day: 29)
+        let page = DirectionLiveAddSleep(model: model, calendar: calendar, isCurrent: { true }).directionPresented()
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            @MainActor func node(_ id: String) -> HostedWindow.Node? {
+                window.nodes().first { $0.identifier == "direction.sleep." + id }
+            }
+            try await window.wait("Bedtime ready") { node("bedHandle") != nil }
+            try #require(node("bedHandle")).increment()
+            try await window.wait("The clocks skipped 02:00") {
+                node("skippedTime") != nil && node("bedtime")?.label.contains("02:00") == true
+            }
+            #expect(node("save")?.isEnabled == false)
+            #expect(node("duration") == nil)
+            #expect(!model.save())
+            #expect(model.bed == before)
+            try #require(node("bedHandle")).decrement()
+            try await window.wait("Valid time restored") { node("skippedTime") == nil && node("duration") != nil }
+            #expect(model.bed == before)
+        }
+    }
+
+    @Test func manualEntryKeepsTheSecondOccurrenceOfAnUntouchedBedtime() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let rig = try morning(now: berlin(9, month: 10, day: 25))
+        let model = rig.adapter.makeSleep(day: rig.clock.now())
+        let second = try #require(ISO8601DateFormatter().date(from: "2026-10-25T01:30:00Z"))
+        let wake = try berlin(7, month: 10, day: 25)
+        model.bed = second
+        model.wake = wake
+        let page = DirectionLiveAddSleep(model: model, calendar: calendar, isCurrent: { true }).directionPresented()
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await window.wait("Wake handle") { window.nodes().contains { $0.identifier == "direction.sleep.wakeHandle" } }
+            try #require(window.nodes().first { $0.identifier == "direction.sleep.wakeHandle" }).increment()
+            try await window.wait("Five minutes later") { model.wake == wake.addingTimeInterval(300) }
+            #expect(model.bed == second)
+        }
+    }
+
+    @Test func manualEntryShowsElapsedTimeAcrossBothClockChanges() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let locale = Locale(identifier: "en_GB")
+        for (month, day, hours) in [(10, 25, 9), (3, 29, 7)] {
+            let rig = try morning(now: berlin(9, month: month, day: day))
+            let model = rig.adapter.makeSleep(day: rig.clock.now())
+            model.bed = try berlin(23, month: month, day: day - 1)
+            model.wake = try berlin(7, month: month, day: day)
+            let page = DirectionLiveAddSleep(model: model, calendar: calendar, isCurrent: { true })
+                .directionPresented().environment(\.locale, locale)
+            try await HostedWindow.run(width: 393, height: 852, page) { window in
+                try await window.wait("Time in bed matches the saved instants") {
+                    window.node("Time in bed")?.value == DirectionDetailFormat.duration(minutes: hours * 60, locale: locale)
+                }
+                #expect(window.nodes().contains { $0.identifier == "direction.sleep.bedtime" && $0.label.contains("23:00") })
+                #expect(window.nodes().contains { $0.identifier == "direction.sleep.wake" && $0.label.contains("07:00") })
+            }
+        }
+    }
+
     @Test func enteredNightDialMatchesSavedDurationAcrossClockChanges() async throws {
         let locale = Locale(identifier: "en_GB")
         for (month, day, hours) in [(10, 25, 9), (3, 29, 7)] {
@@ -932,7 +1010,7 @@ extension DirectionLiveNoDeviceTests {
             try #require(draft.timesSource == .entered)
             try await HostedWindow.run(width: 393, height: 852, checkInPage(draft)) { window in
                 try await waitForDial(in: window, expectsSource: true)
-                let summary = try #require(window.node("Time asleep")?.value)
+                let summary = try #require(window.node("Time in bed")?.value)
                 try #require(await rig.save(draft))
                 let sent = try await rig.api.recoveryCheckin(date: draft.wakeDay)
                 let minutes = Int(sent.wakeTime.timeIntervalSince(sent.bedtime) / 60)

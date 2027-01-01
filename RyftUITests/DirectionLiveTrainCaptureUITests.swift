@@ -265,6 +265,34 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         try run.capture("178-2064", at: run.element("direction.journal.effects"))
     }
 
+    func testSleepEntryHandles() throws {
+        let run = try Run(language: "de", tab: "today", extra: ["-RyftTrackers", "iphone", "-RyftDemoWithoutWearable", "YES"], test: self)
+        try run.quickAdd("sleep")
+        let duration = run.element("direction.sleep.duration")
+        try run.capture("sleep-entry", at: duration)
+        let bed = run.button("direction.sleep.bedtime")
+        let wake = run.button("direction.sleep.wake")
+        func drag(_ id: String, by offset: CGVector, moving: XCUIElement, fixed: XCUIElement) throws {
+            let handle = run.element(id)
+            let previous = moving.label
+            let unchanged = fixed.label
+            let before = try XCTUnwrap(duration.value as? String)
+            let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.15, thenDragTo: start.withOffset(offset))
+            try run.wait(moving, for: "label != %@", previous)
+            XCTAssertEqual(fixed.label, unchanged)
+            XCTAssertNotEqual(duration.value as? String, before)
+        }
+        try drag("direction.sleep.bedHandle", by: CGVector(dx: -38, dy: 16), moving: bed, fixed: wake)
+        try drag("direction.sleep.wakeHandle", by: CGVector(dx: 4, dy: -36), moving: wake, fixed: bed)
+        try run.capture("sleep-dragged", at: duration)
+        try run.tap(wake)
+        try run.capture("sleep-typing", at: run.button("direction.sleep.cancelTime"))
+        XCTAssertFalse(run.button("direction.sleep.save").isEnabled)
+        try run.tap("direction.sleep.cancelTime")
+        XCTAssertTrue(duration.waitForExistence(timeout: 10))
+    }
+
     private func noDevice(language: String) throws {
         let run = try Run(language: language, tab: "today", extra: ["-RyftTrackers", "iphone", "-RyftDemoWithoutWearable", "YES"], test: self)
         let banner = run.button("direction.noDevice.banner")

@@ -209,6 +209,7 @@ struct DirectionLiveCheckIn: View {
     @State private var model: CheckinSheetModel?
     @State private var soreness: DirectionSoreness?
     @State private var dismissed = false
+    @Environment(\.locale) private var locale
     @Environment(\.directionFinishEntry) private var finish
     let isCurrent: @MainActor @Sendable () -> Bool
 
@@ -235,7 +236,7 @@ struct DirectionLiveCheckIn: View {
             DirectionMorningCheckIn(ratings: 1...5, entry: entry(model),
                                     times: DirectionCheckInTimes(zone: model.timeZoneName, source: source, elapsedMinutes: model.duration),
                                     canSave: model.canSave, saving: model.saving,
-                                    issue: (model.error?.message ?? model.validation?.message).map { Text(verbatim: $0) },
+                                    issue: (model.error?.message ?? model.validation?.message(locale: locale)).map { Text(verbatim: $0) },
                                     actions: (save: {
                                         Task {
                                             if await Self.save(model, isCurrent: { !dismissed && isCurrent() }) { finish(true) }
@@ -298,6 +299,8 @@ struct DirectionLiveAddSleep: View {
     var body: some View {
         if isCurrent() {
             DirectionAddSleep(entry: entry, days: (weekday(model.bed), weekday(model.wake)),
+                              elapsedMinutes: Int(model.duration / 60),
+                              timeError: model.skippedTimes == nil ? nil : SleepDialMath.Validation.skippedTime.message(locale: locale),
                               issue: message, onDevice: model.staysOnDevice, canSave: model.canSave) {
                 guard isCurrent() else { return }
                 if Self.save(model, quality: quality, isCurrent: isCurrent) {
@@ -313,7 +316,7 @@ struct DirectionLiveAddSleep: View {
         switch model.conflict {
         case .deleting: DirectionUnwiredNotice.localized("live_sleep_deleting", locale: locale)
         case .changed: DirectionUnwiredNotice.localized("live_sleep_changed", locale: locale)
-        case nil: issue ?? model.issues.first.map(AddSleepModel.message)
+        case nil: model.skippedTimes == nil ? (issue ?? model.issues.first.map { AddSleepModel.message($0, locale: locale) }) : nil
         }
     }
 
@@ -324,23 +327,17 @@ struct DirectionLiveAddSleep: View {
     private var entry: Binding<DirectionNoDeviceEntry> {
         Binding {
             DirectionNoDeviceEntry(sleep: 0, rested: 0, soreness: .none, quality: quality,
-                                   bedtime: SleepDialMath.minutes(of: model.bed, timeZone: calendar.timeZone),
-                                   wake: SleepDialMath.minutes(of: model.wake, timeZone: calendar.timeZone))
+                                   bedtime: model.skippedTimes?.bedtime ?? SleepDialMath.minutes(of: model.bed, timeZone: calendar.timeZone),
+                                   wake: model.skippedTimes?.wake ?? SleepDialMath.minutes(of: model.wake, timeZone: calendar.timeZone))
         } set: { draft in
             guard isCurrent() else { return }
             issue = nil
             quality = draft.quality
-            let bed = SleepDialMath.minutes(of: model.bed, timeZone: calendar.timeZone)
-            let wake = SleepDialMath.minutes(of: model.wake, timeZone: calendar.timeZone)
-            guard draft.bedtime != bed || draft.wake != wake,
-                  let edited = SleepDialMath.compose(wakeDay: model.targetDay, bed: draft.bedtime, wake: draft.wake,
-                                                     timeZone: calendar.timeZone) else { return }
-            model.bed = edited.bedtime
-            model.wake = edited.wakeTime
+            model.setClockTimes(bedtime: draft.bedtime, wake: draft.wake, calendar: calendar)
         }
     }
 
     private func weekday(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated))
+        date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
     }
 }

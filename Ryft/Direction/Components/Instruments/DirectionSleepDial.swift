@@ -31,11 +31,12 @@ enum DirectionSleepClock {
     }
 
     /// Keep the full square accessibility frames inside the dial and apart, even for coincident times.
-    static func hitOffset(time: Int, other: Int, isBedtime: Bool, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) -> CGSize {
-        let side = DirectionHeight.hitArea
+    static func hitOffset(time: Int, other: Int, isBedtime: Bool, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter,
+                          track: CGFloat = DirectionInstrumentMetrics.sleepTrack) -> CGSize {
+        let side = max(DirectionHeight.hitArea, track)
         let limit = (diameter - side) / 2
         func target(_ minutes: Int) -> CGSize {
-            let position = offset(radians(minutes), radius: (diameter - DirectionInstrumentMetrics.sleepTrack) / 2)
+            let position = offset(radians(minutes), radius: (diameter - track) / 2)
             return CGSize(width: min(limit, max(-limit, position.width)), height: min(limit, max(-limit, position.height)))
         }
         let here = target(time)
@@ -223,6 +224,7 @@ struct DirectionSleepHandle: View {
     @Binding var time: Int
     let label: LocalizedStringKey
     let diameter: CGFloat
+    let hitArea: CGFloat
     let space: Namespace.ID
     let onDragChanged: () -> Void
     let onEditEnded: () -> Void
@@ -233,8 +235,10 @@ struct DirectionSleepHandle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(time: Binding<Int>, label: LocalizedStringKey, space: Namespace.ID, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter,
-         onDragChanged: @escaping () -> Void, onEditEnded: @escaping () -> Void, onAdjustment: @escaping () -> Void) {
+         track: CGFloat = DirectionInstrumentMetrics.sleepTrack,
+         onDragChanged: @escaping () -> Void = {}, onEditEnded: @escaping () -> Void = {}, onAdjustment: @escaping () -> Void = {}) {
         self.diameter = diameter
+        self.hitArea = max(DirectionHeight.hitArea, track)
         _time = time
         self.label = label
         self.space = space
@@ -245,7 +249,7 @@ struct DirectionSleepHandle: View {
 
     var body: some View {
         Color.clear
-            .frame(width: DirectionHeight.hitArea, height: DirectionHeight.hitArea)
+            .frame(width: hitArea, height: hitArea)
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
                 .updating($initialTime) { _, start, _ in
@@ -291,7 +295,8 @@ struct DirectionSleepHandle: View {
             let center = diameter / 2
             return atan2(point.x - center, center - point.y)
         }
-        time.wrappedValue = DirectionSleepClock.draggedMinutes(initial, from: angle(at: start), to: angle(at: location))
+        // Tapping a handle must not round a time typed to the minute.
+        time.wrappedValue = start == location ? initial : DirectionSleepClock.draggedMinutes(initial, from: angle(at: start), to: angle(at: location))
     }
 }
 
