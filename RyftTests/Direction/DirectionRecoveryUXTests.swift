@@ -17,10 +17,10 @@ struct DirectionRecoveryUXTests {
     }
 
     @Test func manualTimeUsesAnUnambiguousClock() {
-        #expect(DirectionAddSleep.minutes("0:00") == 0)
-        #expect(DirectionAddSleep.minutes(" 23:59 ") == 1439)
+        #expect(DirectionSleepTimeEdit.minutes("0:00") == 0)
+        #expect(DirectionSleepTimeEdit.minutes(" 23:59 ") == 1439)
         for value in ["", "24:00", "12:60", "12:", "-1:15", "22:3", "+1:00", "22:15:00"] {
-            #expect(DirectionAddSleep.minutes(value) == nil)
+            #expect(DirectionSleepTimeEdit.minutes(value) == nil)
         }
     }
 
@@ -38,6 +38,61 @@ struct DirectionRecoveryUXTests {
             #expect(prompt.actions.contains { $0.style == .cancel })
             #expect(!skipped)
             try await capture(host, "check-in")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func nightEntryShowsBothTimesBeforeTheDial(large: Bool) async throws {
+        var entry = DirectionNoDeviceFixtures.entry
+        entry.bedtime = 22 * 60 + 30
+        entry.wake = 7 * 60
+        let view = DirectionAddSleep(entry: .constant(entry), onDevice: true, save: {})
+        try await review(view, width: large ? 320 : 402, height: large ? 1250 : 874, large: large) { host in
+            try await host.wait("Both times and the interval") { node("direction.sleep.duration", host) != nil }
+            let bed = try #require(node("direction.sleep.bedtime", host))
+            let wake = try #require(node("direction.sleep.wake", host))
+            let duration = try #require(node("direction.sleep.duration", host))
+            #expect(bed.label.contains("22:30") && wake.label.contains("07:00"))
+            #expect(!bed.frame.intersects(wake.frame))
+            #expect(bed.frame.height >= 44 && wake.frame.height >= 44)
+            #expect(duration.value == DirectionDetailFormat.duration(minutes: 510, locale: Locale(identifier: "de_DE")))
+            for id in ["direction.sleep.bedHandle", "direction.sleep.wakeHandle"] {
+                let handle = try #require(node(id, host))
+                #expect(handle.isAdjustable && handle.frame.width >= 44 && handle.frame.height >= 44)
+                #expect(handle.frame.minY >= max(bed.frame.maxY, wake.frame.maxY))
+                #expect(handle.frame.maxY <= duration.frame.minY)
+            }
+            try await capture(host, large ? "night-large" : "night")
+        }
+    }
+
+    @Test func doneAppliesOnlyTheTypedEndpointWithMinutePrecision() async throws {
+        @Bindable var store = DirectionScenarioStore(options: .init(scenario: .noDevice))
+        let initialWake = store.noDeviceEntry.wake
+        let draft = DirectionSleepTimeEdit(endpoint: .bedtime, original: store.noDeviceEntry.bedtime, text: "22:31")
+        let view = DirectionSleepEntryDial(bedtime: $store.noDeviceEntry.bedtime, wake: $store.noDeviceEntry.wake,
+                                           edit: .constant(draft), elapsedMinutes: nil)
+        try await review(view) { host in
+            try await tap("direction.sleep.applyTime", in: host)
+            #expect(store.noDeviceEntry.bedtime == 22 * 60 + 31)
+            #expect(store.noDeviceEntry.wake == initialWake)
+        }
+    }
+
+    @Test func checkInCanCancelTypedWakeWithoutChangingTheNight() async throws {
+        @Bindable var store = DirectionScenarioStore(options: .init(scenario: .noDevice))
+        let initial = store.noDeviceEntry
+        let times = DirectionCheckInTimes(zone: nil, source: .entered, elapsedMinutes: nil)
+        let view = DirectionMorningCheckIn(ratings: 1...5, entry: $store.noDeviceEntry, times: times)
+        try await review(view, width: 393, height: 852) { host in
+            try await host.wait("Editable check-in") { node("direction.sleep.wake", host) != nil }
+            try await capture(host, "night-checkin")
+            try await tap("direction.sleep.wake", in: host)
+            try await host.wait("Pending time") { node("direction.sleep.cancelTime", host) != nil }
+            #expect(node("direction.checkIn.save", host)?.isEnabled == false)
+            try await tap("direction.sleep.cancelTime", in: host)
+            try await host.wait("Cancel time") { node("direction.checkIn.save", host)?.isEnabled == true }
+            #expect(store.noDeviceEntry == initial)
         }
     }
 

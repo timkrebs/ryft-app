@@ -17,22 +17,28 @@ enum SleepDialMath {
         /// never its future), e.g. a phone in Tokyo whose morning Berlin hasn't reached.
         case tooShort, tooLong, futureWake, skippedTime, outsideWindow
 
-        var message: String {
+        var message: String { message(locale: .current) }
+
+        func message(locale: Locale) -> String {
+            let resource: LocalizedStringResource
             switch self {
             case .outsideWindow:
-                return String(localized: "Check-ins are open for the last 14 days in your account's time zone.",
-                              comment: "Morning check-in validation: the phone's wake day is outside the account's check-in window (future or older than 14 days).")
+                resource = LocalizedStringResource("Check-ins are open for the last 14 days in your account's time zone.", locale: locale,
+                    comment: "Morning check-in validation: the phone's wake day is outside the account's check-in window (future or older than 14 days).")
             case .skippedTime:
-                return String(localized: "The clocks skipped that time on this night. Choose another time.",
-                              comment: "Morning check-in validation: the chosen time does not exist because of a daylight saving change.")
+                resource = LocalizedStringResource("The clocks skipped that time on this night. Choose another time.", locale: locale,
+                    comment: "Morning check-in validation: the chosen time does not exist because of a daylight saving change.")
             case .tooShort:
-                return String(localized: "Bedtime and wake time need to be at least 1 hour apart.",
-                              comment: "Morning check-in validation for a short sleep interval.")
+                resource = LocalizedStringResource("Bedtime and wake time need to be at least 1 hour apart.", locale: locale,
+                    comment: "Morning check-in validation for a short sleep interval.")
             case .tooLong:
-                return String(localized: "That's more than 16 hours.", comment: "Morning check-in validation for a long sleep interval.")
+                resource = LocalizedStringResource("That's more than 16 hours.", locale: locale,
+                    comment: "Morning check-in validation for a long sleep interval.")
             case .futureWake:
-                return String(localized: "Wake time can't be in the future.", comment: "Morning check-in validation for a future wake time.")
+                resource = LocalizedStringResource("Wake time can't be in the future.", locale: locale,
+                    comment: "Morning check-in validation for a future wake time.")
             }
+            return String(localized: resource)
         }
     }
 

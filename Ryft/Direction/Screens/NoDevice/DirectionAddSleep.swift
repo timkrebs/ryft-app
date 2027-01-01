@@ -8,22 +8,23 @@ struct DirectionAddSleep: View {
     @Environment(\.locale) private var locale
 
     private let days: (String, String)?
+    private let elapsedMinutes: Int?
+    private let timeError: String?
     private let issue: String?
     private let onDevice: Bool
     private let canSave: Bool
     private let save: (() -> Void)?
     @State private var initial: DirectionNoDeviceEntry
     @State private var discardPrompt = false
-    @State private var editedTime: EditedTime?
-    @State private var typedTime = ""
+    @State private var edit: DirectionSleepTimeEdit?
 
-    private enum EditedTime { case bed, wake }
-
-    init(entry: Binding<DirectionNoDeviceEntry>, days: (String, String)? = nil, issue: String? = nil,
-         onDevice: Bool = false, canSave: Bool = true, save: (() -> Void)? = nil) {
+    init(entry: Binding<DirectionNoDeviceEntry>, days: (String, String)? = nil, elapsedMinutes: Int? = nil, timeError: String? = nil,
+         issue: String? = nil, onDevice: Bool = false, canSave: Bool = true, save: (() -> Void)? = nil) {
         _entry = entry
         _initial = State(initialValue: entry.wrappedValue)
         self.days = days
+        self.elapsedMinutes = elapsedMinutes
+        self.timeError = timeError
         self.issue = issue
         self.onDevice = onDevice
         self.canSave = canSave
@@ -35,29 +36,9 @@ struct DirectionAddSleep: View {
             DirectionCoverHeader("add_sleep") { close() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    VStack(spacing: DirectionSpacing.cardGap) {
-                        DirectionCard {
-                            DirectionSleepDial(bedtime: $entry.bedtime, wake: $entry.wake, diameter: Metrics.dialDiameter)
-                                .frame(maxWidth: .infinity).padding(.vertical, DirectionProfileMetrics.dialInset)
-                        }
-                        DirectionDetailPair {
-                            timeTile("bedtime", icon: .moon, minutes: entry.bedtime,
-                                     day: days?.0 ?? DirectionDetailFormat.text(entry.bedtime > entry.wake ? "fri" : "sat", locale: locale), editing: .bed)
-                            timeTile("wake", icon: .sun, minutes: entry.wake, day: days?.1 ?? DirectionDetailFormat.text("sat", locale: locale), editing: .wake)
-                        }
-                    }.padding(.horizontal, DirectionSpacing.cardPadding).padding(.top, DirectionDetailMetrics.sectionGap)
-                    if let editedTime {
-                        VStack(spacing: DirectionSpacing.cardGap) {
-                            DirectionLabeledField(editedTime == .bed ? "bedtime" : "wake", value: $typedTime)
-                            if parsedTime == nil {
-                                Text("sleep_time_format", tableName: "Direction").directionText(.bodyM)
-                                    .accessibilityIdentifier("direction.sleep.format")
-                            }
-                            DirectionSecondaryButton("workout_done") { applyTime(editedTime) }.disabled(parsedTime == nil)
-                            DirectionQuietButton("cancel") { self.editedTime = nil }
-                                .accessibilityIdentifier("direction.sleep.cancelTime")
-                        }.padding(.horizontal, DirectionSpacing.controlPadding).padding(.top, DirectionSpacing.cardGap)
-                    }
+                    DirectionSleepEntryDial(bedtime: $entry.bedtime, wake: $entry.wake, edit: $edit, elapsedMinutes: elapsedMinutes,
+                                            days: displayedDays, timeError: timeError)
+                        .padding(.horizontal, DirectionSpacing.cardPadding).padding(.top, DirectionDetailMetrics.sectionGap)
                     Text("how_was_it", tableName: "Direction").directionText(.cardTitle).offset(y: -1).accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, DirectionSpacing.titlePadding)
                         .frame(minHeight: Metrics.qualityHeadingSlot, alignment: .topLeading)
@@ -86,7 +67,7 @@ struct DirectionAddSleep: View {
             footer
         }
         .directionCoverSurface()
-        .directionRevealIssue(editedTime == nil ? issue : nil)
+        .directionRevealIssue(edit == nil ? issue : nil)
         .interactiveDismissDisabled(hasChanges)
         .directionDiscardChanges($discardPrompt) {
             if save == nil { entry = initial }
@@ -95,10 +76,14 @@ struct DirectionAddSleep: View {
         .directionEscape { close() }
     }
 
+    private var displayedDays: (String, String)? {
+        guard timeError == nil else { return nil }
+        return days ?? (DirectionDetailFormat.text(entry.bedtime > entry.wake ? "fri" : "sat", locale: locale),
+                        DirectionDetailFormat.text("sat", locale: locale))
+    }
+
     private var hasChanges: Bool {
-        guard initial == entry else { return true }
-        guard let editedTime else { return false }
-        return parsedTime != (editedTime == .bed ? entry.bedtime : entry.wake)
+        initial != entry || edit?.hasChanges == true
     }
 
     private func close() {
@@ -108,46 +93,8 @@ struct DirectionAddSleep: View {
     private var footer: some View {
         DirectionPrimaryButton("save_sleep") {
             if let save { save() } else { finish(true) }
-        }.disabled(!canSave || editedTime != nil).padding(.horizontal, DirectionSpacing.controlPadding)
+        }.disabled(!canSave || edit != nil).padding(.horizontal, DirectionSpacing.controlPadding)
             .accessibilityIdentifier("direction.sleep.save")
-    }
-
-    @ViewBuilder private func timeTile(_ title: LocalizedStringKey, icon: DirectionIcon, minutes: Int, day: String, editing: EditedTime) -> some View {
-        if onDevice || save != nil {
-            Button {
-                guard editedTime == nil else { return }
-                typedTime = DirectionDetailFormat.clock(minutes: minutes)
-                editedTime = editing
-            } label: { clockTile(title, icon: icon, minutes: minutes, day: day) }
-                .buttonStyle(.plain)
-                .disabled(editedTime != nil)
-                .accessibilityIdentifier(editing == .bed ? "direction.sleep.bedtime" : "direction.sleep.wake")
-        } else {
-            clockTile(title, icon: icon, minutes: minutes, day: day)
-        }
-    }
-
-    private var parsedTime: Int? {
-        Self.minutes(typedTime)
-    }
-
-    static func minutes(_ input: String) -> Int? {
-        let parts = input.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ":", omittingEmptySubsequences: false)
-        guard parts.count == 2, (1...2).contains(parts[0].count), parts[1].count == 2,
-              parts.allSatisfy({ $0.allSatisfy(\.isNumber) }), let hour = Int(parts[0]), let minute = Int(parts[1]),
-              (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
-        return hour * 60 + minute
-    }
-
-    private func applyTime(_ time: EditedTime) {
-        guard let minutes = parsedTime else { return }
-        if time == .bed { entry.bedtime = minutes } else { entry.wake = minutes }
-        editedTime = nil
-    }
-
-    private func clockTile(_ title: LocalizedStringKey, icon: DirectionIcon, minutes: Int, day: String) -> some View {
-        DirectionMetricTile(title, icon: icon, value: DirectionDetailFormat.clock(minutes: minutes), unit: "", delta: day,
-                            state: nil)
     }
 }
 

@@ -106,26 +106,32 @@ struct DirectionNoDeviceFlowTests {
         #expect(button.activate())
     }
 
-    @Test("Both 260 pt handle drags update the time tiles and the overnight duration")
+    @Test("Both handle drags update the times and the overnight duration")
     func dial() async throws {
         @Bindable var store = DirectionScenarioStore(options: .init(scenario: .noDevice))
         let page = DirectionAddSleep(entry: $store.noDeviceEntry).directionPresented()
         try await HostedWindow.run(width: 393, height: 852, page) { window in
+            let diameter = DirectionNoDeviceMetrics.dialDiameter
             func point(_ minutes: Int) -> CGPoint {
-                DirectionSleepClock.point(DirectionSleepClock.radians(minutes), radius: 115, diameter: 260)
+                let radius = (diameter - DirectionNoDeviceMetrics.dialTrack) / 2
+                return DirectionSleepClock.point(DirectionSleepClock.radians(minutes), radius: radius, diameter: diameter)
             }
             @MainActor func shows(_ duration: Int) -> Bool {
                 let nodes = window.nodes()
-                let label = String(localized: "time_asleep", table: "Direction")
+                let label = String(localized: "time_in_bed", table: "Direction")
                 let bed = DirectionDetailFormat.clock(minutes: store.noDeviceEntry.bedtime)
                 let wake = DirectionDetailFormat.clock(minutes: store.noDeviceEntry.wake)
                 return nodes.contains { $0.label == label && $0.value == DirectionDetailFormat.duration(minutes: duration, locale: .current) }
                     && [bed, wake].allSatisfy { time in nodes.contains { $0.label.contains(time) } }
             }
             try await window.wait("drawn 23:10–06:50") { shows(460) }
-            DirectionSleepHandle.dragChanged($store.noDeviceEntry.bedtime, initial: 1390, from: point(1390), to: point(1410), diameter: 260)
+            store.noDeviceEntry.bedtime = 1391
+            DirectionSleepHandle.dragChanged($store.noDeviceEntry.bedtime, initial: 1391, from: point(1391), to: point(1391), diameter: diameter)
+            try await window.wait("tapping without dragging keeps 23:11") { shows(459) }
+            store.noDeviceEntry.bedtime = 1390
+            DirectionSleepHandle.dragChanged($store.noDeviceEntry.bedtime, initial: 1390, from: point(1390), to: point(1410), diameter: diameter)
             try await window.wait("later bedtime shortens sleep") { store.noDeviceEntry.bedtime == 1410 && shows(440) }
-            DirectionSleepHandle.dragChanged($store.noDeviceEntry.wake, initial: 410, from: point(410), to: point(420), diameter: 260)
+            DirectionSleepHandle.dragChanged($store.noDeviceEntry.wake, initial: 410, from: point(410), to: point(420), diameter: diameter)
             try await window.wait("later wake extends sleep") { store.noDeviceEntry.wake == 420 && shows(450) }
             let bedtime = String(localized: "bedtime", table: "Direction")
             try #require(window.nodes().first { $0.label == bedtime && $0.isAdjustable }).increment()

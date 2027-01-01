@@ -52,6 +52,8 @@ final class AddSleepModel: Identifiable {
 
     var bed: Date
     var wake: Date
+    /// Invalid local times stay in the account's form draft, never in the saved instants.
+    private(set) var skippedTimes: (bedtime: Int, wake: Int)?
     private(set) var isSaving = false
     /// Saved once: Save stays off while the sheet closes, so a second tap can't write the night again.
     private var savedNight: ManualSleepSnapshot?
@@ -142,7 +144,29 @@ final class AddSleepModel: Identifiable {
         return nil
     }
 
-    var canSave: Bool { enabled && conflict == nil && issues.isEmpty && !isSaving && !didSave && !trackerHasNight }
+    var canSave: Bool { enabled && skippedTimes == nil && conflict == nil && issues.isEmpty && !isSaving && !didSave && !trackerHasNight }
+
+    func setClockTimes(bedtime: Int, wake wakeMinutes: Int, calendar: Calendar) {
+        let zone = calendar.timeZone
+        let oldBed = SleepDialMath.minutes(of: bed, timeZone: zone)
+        let oldWake = SleepDialMath.minutes(of: wake, timeZone: zone)
+        guard bedtime != oldBed || wakeMinutes != oldWake else {
+            skippedTimes = nil
+            return
+        }
+        // Never silently replace a typed 02:30 with 03:00 during the spring gap.
+        let wakeDay = DayFormat.string(from: wake, calendar: calendar)
+        guard let edited = SleepDialMath.compose(wakeDay: wakeDay, bed: bedtime, wake: wakeMinutes, timeZone: zone),
+              SleepDialMath.minutes(of: edited.bedtime, timeZone: zone) == bedtime,
+              SleepDialMath.minutes(of: edited.wakeTime, timeZone: zone) == wakeMinutes else {
+            skippedTimes = (bedtime, wakeMinutes)
+            return
+        }
+        skippedTimes = nil
+        // A handle left at the second occurrence of a repeated hour keeps its original instant.
+        if bedtime != oldBed || !calendar.isDate(bed, inSameDayAs: edited.bedtime) { bed = edited.bedtime }
+        if wakeMinutes != oldWake { wake = edited.wakeTime }
+    }
 
     /// Loads the wake day's detail when it isn't on this iPhone, so its night can be checked (the sheet runs this
     /// whenever the wake day changes). Offline it stays unchecked, and Save waits.
@@ -172,22 +196,33 @@ final class AddSleepModel: Identifiable {
         return out
     }
 
-    static func message(_ issue: Issue) -> String {
+    static func message(_ issue: Issue) -> String { message(issue, locale: .current) }
+
+    static func message(_ issue: Issue, locale: Locale) -> String {
+        let resource: LocalizedStringResource
         switch issue {
-        case .wakeInFuture: return String(localized: "Waking up can't be in the future.", comment: "Add sleep: the wake time is later than now.")
-        case .wakeBeforeBed: return String(localized: "Waking up must be after going to bed.", comment: "Add sleep: wake before bed.")
-        case .length: return String(localized: "Sleep can be 1 to 16\u{00A0}hours.")
-        case .tooFarBack: return String(localized: "You can add sleep for the last 14\u{00A0}days.", comment: "Add sleep: the night is too far back.")
+        case .wakeInFuture:
+            resource = LocalizedStringResource("Waking up can't be in the future.", locale: locale,
+                comment: "Add sleep: the wake time is later than now.")
+        case .wakeBeforeBed:
+            resource = LocalizedStringResource("Waking up must be after going to bed.", locale: locale,
+                comment: "Add sleep: wake before bed.")
+        case .length:
+            resource = LocalizedStringResource("Sleep can be 1 to 16\u{00A0}hours.", locale: locale)
+        case .tooFarBack:
+            resource = LocalizedStringResource("You can add sleep for the last 14\u{00A0}days.", locale: locale,
+                comment: "Add sleep: the night is too far back.")
         case .nightAdded:
-            return String(localized: "You already added a night for that day.",
-                          comment: "Add or edit sleep: the wake day already has a night the user added.")
+            resource = LocalizedStringResource("You already added a night for that day.", locale: locale,
+                comment: "Add or edit sleep: the wake day already has a night the user added.")
         case .nightRecorded:
-            return String(localized: "A night is already recorded for that day.",
-                          comment: "Add or edit sleep: the platform already has a night for the wake day (a tracker's or another device's).")
+            resource = LocalizedStringResource("A night is already recorded for that day.", locale: locale,
+                comment: "Add or edit sleep: the platform already has a night for the wake day (a tracker's or another device's).")
         case .nightUnchecked:
-            return String(localized: "Couldn't check that day's sleep yet.",
-                          comment: "Add or edit sleep: the wake day isn't loaded (offline), so Save waits.")
+            resource = LocalizedStringResource("Couldn't check that day's sleep yet.", locale: locale,
+                comment: "Add or edit sleep: the wake day isn't loaded (offline), so Save waits.")
         }
+        return String(localized: resource)
     }
 
     /// Writes the night on this iPhone (by its wake day), then the uploader takes it. An edit that moved the night

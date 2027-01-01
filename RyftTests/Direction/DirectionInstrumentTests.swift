@@ -68,10 +68,11 @@ struct DirectionInstrumentTests {
         }
     }
 
-    @Test func nearbyHandleFrames() {
-        let side = DirectionHeight.hitArea
+    @Test(arguments: [DirectionInstrumentMetrics.sleepTrack, DirectionNoDeviceMetrics.dialTrack])
+    func nearbyHandleFrames(track: CGFloat) {
+        let side = max(DirectionHeight.hitArea, track)
         func frame(_ time: Int, _ other: Int, isBedtime: Bool) -> CGRect {
-            let offset = DirectionSleepClock.hitOffset(time: time, other: other, isBedtime: isBedtime)
+            let offset = DirectionSleepClock.hitOffset(time: time, other: other, isBedtime: isBedtime, track: track)
             return CGRect(x: offset.width - side / 2, y: offset.height - side / 2, width: side, height: side)
         }
         for time in stride(from: 0, to: 1440, by: 5) {

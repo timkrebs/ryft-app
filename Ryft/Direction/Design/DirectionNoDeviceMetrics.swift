@@ -1,7 +1,10 @@
 import CoreGraphics
 
 enum DirectionNoDeviceMetrics {
-    static let dialDiameter: CGFloat = 260 // 139:1394
+    // Manual night entry. The full 46 pt track is interactive on both handles, including on compact screens.
+    static let dialDiameter: CGFloat = 280
+    static let dialTrack: CGFloat = 46
+    static let dialBand: CGFloat = 36
     static let qualityHeadingSlot: CGFloat = 54 // 139:1376
     static let qualityWidths: [CGFloat] = [60, 49, 65, 65] // 139:1455–1462
     static let introTitleSlot: CGFloat = 40 // 139:1318
