@@ -56,6 +56,8 @@ struct DirectionTabHeader: View {
     @State private var disclosure = SyncDisclosure()
     @State private var atTop = true
     @State private var settling: Date?
+    @State private var keepPanel = false
+    private static let foldSeconds = 0.48
     @AccessibilityFocusState private var chipFocused: Bool
     @Environment(\.directionPageVisible) private var visible
     @Environment(\.directionDetailBackdrop) private var backdrop
@@ -113,7 +115,8 @@ struct DirectionTabHeader: View {
         let shown = disclosure.expanded && line != nil
         let close = active && !voiceOver ? disclosure.completion : nil
         return SyncFold(fraction: shown ? 1 : 0) {
-            if let line {
+            // A folded chip needs no second copy of the labels, retry button or waveform.
+            if let line, shown || keepPanel {
                 SyncPulse(signal: signal(line), now: header.now(), expanded: shown, settling: settling, toggle: togglePulse,
                           retry: header.canRetry ? header.retry : nil)
                     .padding(.bottom, 12)
@@ -125,7 +128,18 @@ struct DirectionTabHeader: View {
         .clipped()
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
-        .animation(reduceMotion ? nil : .timingCurve(0.22, 0.85, 0.30, 1, duration: 0.48), value: shown)
+        .animation(reduceMotion ? nil : .timingCurve(0.22, 0.85, 0.30, 1, duration: Self.foldSeconds), value: shown)
+        .task(id: shown) {
+            // Keep the full panel in the layout until it has folded away. Reopening cancels removal.
+            if shown {
+                keepPanel = true
+            } else if keepPanel {
+                if !reduceMotion {
+                    do { try await Task.sleep(for: .seconds(Self.foldSeconds)) } catch { return }
+                }
+                if !Task.isCancelled { keepPanel = false }
+            }
+        }
         .onChange(of: PulseInput(kind: line?.kind, active: active && atTop), initial: true) { _, input in
             disclosure.receive(input.kind, visible: input.active, now: .now, claim: header.claimPulse)
             settling = motion.paused ? nil : disclosure.completion

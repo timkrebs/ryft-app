@@ -9,7 +9,8 @@ import UIKit
 /// out), so VoiceOver hears the refresh and, when it brought new numbers, that it finished, as before #256.
 @MainActor
 struct DirectionLivePullAnnouncementTests {
-    @Test func systemPullOnTodayIsAnnouncedAndItsEndToo() async throws {
+    @Test(arguments: [false, true])
+    func systemPullOnTodayIsAnnouncedAndItsEndToo(visitedHealth: Bool) async throws {
         let rig = DirectionLiveHostedTests.Rig()
         rig.env.settings.devAPIURLOverride = "https://api.example.test"
         _ = DirectionLiveMeasurementTests.seedDay(rig.state)
@@ -30,6 +31,17 @@ struct DirectionLivePullAnnouncementTests {
             try await window.wait("Today with its measurements") {
                 window.nodes().contains { $0.identifier == "direction.today.recovery" } && window.pageScrollView()?.refreshControl != nil
             }
+            // Visit a second tab before checking its retained banner. Unvisited tabs have no view yet.
+            if visitedHealth {
+                rig.state.selectedTab = .insights
+                try await window.wait("Health selected") {
+                    window.nodes().contains { $0.identifier == "direction.tab.health" && $0.isSelected }
+                }
+                rig.state.selectedTab = .today
+                try await window.wait("Today selected again") {
+                    window.nodes().contains { $0.identifier == "direction.tab.today" && $0.isSelected }
+                }
+            }
             try await window.settle()
             spoken.lines = []
             rig.api.beforeDayAnswer = { await hold.wait() }
@@ -43,7 +55,9 @@ struct DirectionLivePullAnnouncementTests {
             let page = try #require(window.pageScrollView())
             #expect(window.nodes(in: page).contains { $0.identifier == "direction.today.recovery" })
             #expect(!window.nodes(in: page).contains { $0.identifier == DirectionCatchUpBanner.identifier })
-            #expect(window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier && $0.label.hasPrefix("Updating") })
+            let retained = window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier && $0.label.hasPrefix("Updating") }
+            #expect(retained == visitedHealth)
+            #expect(!window.nodes(exposedOnly: true).contains { $0.identifier == DirectionCatchUpBanner.identifier })
             rig.api.beforeDayAnswer = nil
             hold.release()
             // The read lands, the line turns "Synced", and the presenter holds "Updating" for its minimum first.

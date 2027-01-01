@@ -5,7 +5,7 @@ extension FiligreePainter {
         let light = cycle(phase + 0.36)
         dawn(718.5, 199, 131.1, arc: 2.77...6.42, offset: 0.16, light: light)
         wind(530, 72, 76, 0.43)
-        glow(655, 422, 143, 42, Ink.sunrise, 0.09 + 0.26 * light)
+        glow(655, 422, 143, 42, .sunrise, 0.09 + 0.26 * light)
         ripples(in: CGRect(x: 473, y: 396, width: 316, height: 50), count: 21, seed: 34, tint: Ink.dawnWater)
         ripples(in: CGRect(x: 270, y: 405, width: 210, height: 30), count: 7, seed: 17, tint: Ink.pearl)
         for i in [0.0, 1.0] {
@@ -60,8 +60,8 @@ extension FiligreePainter {
         var flare = self
         flare.context.translateBy(x: x, y: Self.laneHeight(at: x))
         flare.context.rotate(by: .radians(angle))
-        flare.glow(-5, 0, 74, 20, Ink.track, 0.62 * fade)
-        flare.glow(0, 0, 21, 10, Ink.pearl, fade)
+        flare.glow(-5, 0, 74, 20, .track, 0.62 * fade)
+        flare.glow(0, 0, 21, 10, .pearl, fade)
         flare.thread(0, 0, 38, 2.6, 0.98 * fade)
         flare.dot(0, 0, 3.8, Ink.pearl, 0.98 * fade)
     }
@@ -70,7 +70,7 @@ extension FiligreePainter {
         let light = cycle(phase + 0.23)
         dawn(726, 131.6, 71.8, arc: 2.89...6.50, offset: 0.67, light: light)
         wind(453, 55, 61, 0.38)
-        glow(833, 141, 103, 63, Ink.orchard, 0.21 * light)
+        glow(833, 141, 103, 63, .orchard, 0.21 * light)
         for index in 0..<9 {
             let i = Double(index)
             let t = wrap(phase * Double(1 + index % 2) + i * 0.741)
@@ -78,7 +78,7 @@ extension FiligreePainter {
             let y = 243 + 56 * wrap(0.63 * i) - 63 * t + 4 * sin(11 * t + i)
             let opacity = pow(sin(.pi * t), 2) * 0.9
             dot(x, y, 1.15 + 0.44 * Double(index % 4), Ink.pollen, opacity)
-            glow(x, y, 8, 7, Ink.gold, 0.35 * opacity)
+            glow(x, y, 8, 7, .gold, 0.35 * opacity)
         }
         leaf(at: wrap(phase + 0.113))
         let t = wrap(phase + 0.021)
@@ -96,7 +96,7 @@ extension FiligreePainter {
         let angle = (0.82 * cos(swing) + 0.51) * (1 - landed) - 0.28 * landed
         let twist = cos(swing + 0.2)
         let scale = 0.8 + 0.15 * v
-        glow(x, 332, 20, 3.5, Ink.shadow, opacity * landed * 0.31)
+        glow(x, 332, 20, 3.5, .shadow, opacity * landed * 0.31)
         var layer = context
         layer.translateBy(x: x, y: y)
         layer.rotate(by: .radians(angle))
@@ -134,7 +134,7 @@ extension FiligreePainter {
             bird(at: CGPoint(x: 440 + t * 337 + i * 31, y: y), scale: 0.99 - 0.23 * i, beat: beat,
                  tilt: -0.17 + 0.18 * cos(t * 13), color: Ink.lakeBird, opacity: 0.89 * envelope(t, 0.22))
         }
-        glow(713, 346, 95 + 25 * breath, 30 + 17 * breath, Ink.reflection, 0.14 + 0.26 * breath)
+        glow(713, 346, 95 + 25 * breath, 30 + 17 * breath, .reflection, 0.14 + 0.26 * breath)
         ripples(in: CGRect(x: 576, y: 314, width: 234, height: 53), count: 16, seed: 19, tint: Ink.sunlitLake)
         ripples(in: CGRect(x: 315, y: 332, width: 192, height: 39), count: 7, seed: 6, tint: Ink.lake)
         for i in [0.0, 1.0, 2.0] {

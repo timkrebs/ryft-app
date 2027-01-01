@@ -6,6 +6,54 @@ import Testing
 @MainActor
 @Suite("Direction shell", .serialized)
 struct DirectionShellTests {
+    private struct FuelProbe: View {
+        let mounted: (UUID) -> Void
+        @State private var identity = UUID()
+        @Environment(\.directionDetailBackdrop) private var backdrop
+
+        var body: some View {
+            Text("Fuel").accessibilityIdentifier("test.mountedFuel")
+                .onAppear { if !backdrop { mounted(identity) } }
+        }
+    }
+
+    private struct TabProbe: View {
+        let mounted: (UUID) -> Void
+        @State private var selected = DirectionTab.today
+
+        var body: some View {
+            let read = DirectionUnwiredContent(day: .now, calendar: .current, staleSince: nil, requestID: nil)
+            let state = DirectionShellState(screen: .device, loading: .none, busySecondsRemaining: 0,
+                                            showsAnnouncement: false, showsWhatsNew: false, generation: 0, comingSoon: [])
+            let fuel = DirectionFuelAccess(meals: true, water: true) { _, _ in AnyView(FuelProbe(mounted: mounted)) }
+            DirectionAppShell(unwired: read, state: state, sheet: .constant(nil), selection: $selected,
+                              profile: .constant(false), actions: DirectionShellActions())
+                .environment(\.directionFuelAccess, fuel)
+                .directionPresented()
+        }
+    }
+
+    @Test("Fuel mounts on first selection and retains its state on return")
+    func retainVisitedTabs() async throws {
+        var identities = Set<UUID>()
+        let root = TabProbe { identities.insert($0) }
+        try await HostedWindow.run(width: 393, height: 852, root) { window in
+            @MainActor func tab(_ name: String) -> HostedWindow.Node? {
+                window.nodes().first { $0.identifier == "direction.tab." + name }
+            }
+            try await window.wait("Today") { tab("today")?.isSelected == true }
+            #expect(identities.isEmpty)
+            for name in ["fuel", "today", "fuel"] {
+                let button = try #require(tab(name))
+                #expect(button.activate())
+                try await window.wait(name) {
+                    tab(name)?.isSelected == true && (name != "fuel" || window.nodes().contains { $0.identifier == "test.mountedFuel" })
+                }
+                #expect(identities.count == 1)
+            }
+        }
+    }
+
     @Test("The default root opens Today, and Quick Add presents and dismisses over each of the four tabs")
     func quickAddOnEveryTab() async throws {
         let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])

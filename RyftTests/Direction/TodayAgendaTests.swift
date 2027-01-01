@@ -21,6 +21,44 @@ import SwiftUI
 
 @MainActor
 struct TodayAgendaInteractionTests {
+    @Test func eachWeekReadPreparesOnceAndDoesNotReadTomorrow() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let today = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+        let days = TodayAgenda.dates(today: today, calendar: calendar)
+        var reads: [Date] = []
+        var prepared = 0
+        let source = DirectionTrainBrowserSource(calendar: calendar, historyDays: days[0]...today, isCurrent: { true },
+                                                 access: { .offline }, includesActivities: { true },
+                                                 rows: { _ in Issue.record("Unexpected single-day lookup"); return [] },
+                                                 refresh: { _, _ in false }, history: Text(""), activities: Text(""), date: Text(""), empty: Text(""))
+        let agenda = TodayAgenda(source: source, canAdd: true, prepareWeek: {
+            prepared += 1
+            return { date in reads.append(date); return [] }
+        })
+        for count in 1...2 {
+            reads = []
+            let week = agenda.weekRows(on: days)
+            #expect(week.count == 7 && prepared == count)
+            #expect(reads == Array(days.prefix(5)))
+        }
+    }
+
+    @Test func dayAndCatalogKeepLocaleAcrossTabChanges() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let instant = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 21)))
+        for language in ["de", "en", "de"] {
+            let locale = Locale(identifier: language)
+            let date = DirectionDetailFormat.dayLabel(instant, locale: locale, calendar: calendar)
+            #expect(date == (language == "de" ? "Sa., 12. Dez." : "Sat, Dec 12"))
+            for key in ["agenda_week", "agenda_total", "live_busy_wait", "unknown_key"] {
+                let original = Bundle.main.localizedString(forKey: key, value: nil, table: "Direction", localizations: [locale.language])
+                #expect(DirectionUnwiredNotice.localized(key, locale: locale) == original)
+            }
+        }
+    }
+
     @Test func switchingDaysLeavesTheAddActionOnTodayAndSkipsFutureReads() async throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt

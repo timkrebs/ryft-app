@@ -147,13 +147,35 @@ struct SyncPulseTests {
         #expect(DirectionSyncLine.upToDate.text(locale: locale, timeZone: zone) == "Synchronisiert")
     }
 
+    @Test func waveKeepsTheReferenceHeightsAndOnlyFillsConfirmedDays() {
+        let working = SyncSignal(line: .updating(lastSynced: nil))
+        let confirmed = SyncSignal(line: .catchingUp(syncedTo: nil, fraction: 45.0 / 90))
+        let unknown = SyncSignal(line: .catchingUp(syncedTo: nil, fraction: 0.502))
+        for time in [0.0, 0.125, 1.5, 6.7] {
+            let wave = working.wave(elapsed: time, settling: 0)
+            let measured = confirmed.wave(elapsed: time, settling: 0)
+            let partial = unknown.wave(elapsed: time, settling: 0)
+            for index in 0..<45 {
+                let x = Double(index) / 44
+                let delta = x - (0.68 * time).truncatingRemainder(dividingBy: 1.48) + 0.24
+                let peak = exp(-56 * delta * delta)
+                let height = 10 + (0.5 + 0.5 * sin(1.76 * Double(index) + 5 * time)) * (24 + 79 * peak)
+                #expect(abs(wave.bar(index).0 - height) < 0.0001)
+                #expect(abs(measured.bar(index).0 - height) < 0.0001)
+                #expect(partial.bar(index).1 == wave.bar(index).1)
+                let flash = peak > 0.32 ? DirectionColor.pulsePeak : DirectionColor.pulseRest
+                #expect(measured.bar(index).1 == (index < 22 ? confirmed.accent : flash))
+            }
+        }
+    }
+
     @Test func signalStops() {
         for index in 0..<45 {
             let error = SyncSignal(line: .offline(lastSynced: nil))
-            #expect(error.bar(index, elapsed: 10, settling: 0).0 == 9)
+            #expect(error.wave(elapsed: 10, settling: 0).bar(index).0 == 9)
             let success = SyncSignal(line: .upToDate)
-            #expect(success.bar(index, elapsed: 0, settling: 0).0 == 24)
-            #expect(success.bar(index, elapsed: 0, settling: 0.7).0 == 8)
+            #expect(success.wave(elapsed: 0, settling: 0).bar(index).0 == 24)
+            #expect(success.wave(elapsed: 0, settling: 0.7).bar(index).0 == 8)
         }
     }
 }

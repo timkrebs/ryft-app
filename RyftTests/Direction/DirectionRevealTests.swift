@@ -3,6 +3,25 @@ import Testing
 @testable import Ryft
 
 struct DirectionRevealTests {
+    @Test func groupClockFollowsFlightAndFreezesOnLostLanding() {
+        let start = Date(timeIntervalSinceReferenceDate: 10)
+        let active = D3Entrance(start: start, stop: nil, pinned: nil, scale: 1)
+        let loss = start.addingTimeInterval(1.05)
+        let stopped = D3Entrance(start: start, stop: loss, pinned: nil, scale: 1)
+        let still = D3Entrance(start: start, stop: nil, pinned: loss, scale: 1)
+        for milliseconds in stride(from: 0, through: 1660, by: 10) {
+            let frame = active.frame(at: start.addingTimeInterval(Double(milliseconds) / 1000))
+            let reference = D3Timeline(ms: D3Timeline.flightStartMS + Double(milliseconds))
+            for group in 0...2 {
+                let draw = frame.group(group)
+                let expected = reference.group(group)
+                #expect(abs(draw.dy - expected.dy) < 0.0001 && abs(draw.opacity - expected.opacity) < 0.0001)
+            }
+        }
+        #expect(stopped.frame(at: start.addingTimeInterval(4)) == active.frame(at: loss))
+        #expect(still.frame(at: start) == active.frame(at: loss))
+    }
+
     private let size = CGSize(width: 390, height: 844)
     private let target = CGRect(x: 21, y: 79, width: 72, height: 16)
 
