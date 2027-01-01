@@ -34,6 +34,10 @@ private final class ActivityHTTP: URLProtocol {
             Self.requests.append(request)
             return Self.responses.isEmpty ? Reply(500) : Self.responses.removeFirst()
         }
+        if reply.status == 0 {
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil,
                                        headerFields: reply.status == 429 ? ["Retry-After": "45"] : nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -129,12 +133,12 @@ struct ActivityTransportTests {
             let days = try await sync.refresh()
             #expect(days == ["2026-12-28"])
             #expect(ActivityHTTP.seen.last?.url?.query == "since=a%2B%2F%3D%26%3F%23%25")
-            let mirror = try h.store.activityMirror(owner: "test")
+            let mirror = try await h.store.activityMirror(owner: "test")
             #expect(mirror.rows.count == 1 && mirror.cursor == "stored")
             let activity = try #require(mirror.rows.values.first)
             id = activity.id
             _ = try h.insert(activity)
-            #expect(throws: CancellationError.self) { _ = try h.store.activityMirror(owner: "someone-else") }
+            await #expect(throws: CancellationError.self) { _ = try await h.store.activityMirror(owner: "someone-else") }
         }
         let h = ActivityRig(disk: TrainStore(url: url))
         let sync = try h.transport()
@@ -142,12 +146,12 @@ struct ActivityTransportTests {
         ActivityHTTP.script([.init(200, empty), .init(409, reset), .init(200, Data("{}".utf8))])
         await #expect(throws: (any Error).self) { _ = try await sync.refresh() }
         #expect(ActivityHTTP.seen.map { $0.url?.query } == [nil, "since=stored", nil])
-        let old = try h.store.activityMirror(owner: "test")
+        let old = try await h.store.activityMirror(owner: "test")
         #expect(old.cursor == "stored" && old.rows[id] != nil)
         ActivityHTTP.script([.init(409, reset), .init(200, empty)])
         let touched = try await sync.refresh()
         #expect(touched == ["2026-12-28"])
-        let rebuilt = try h.store.activityMirror(owner: "test")
+        let rebuilt = try await h.store.activityMirror(owner: "test")
         #expect(rebuilt.cursor == "start" && rebuilt.rows.isEmpty)
         #expect(h.store.snapshot(id: id)?.localRevision == 3)
     }
@@ -168,14 +172,14 @@ struct ActivityTransportTests {
         let repeated: Object = ["activities": [row], "next_cursor": "moved", "has_more": true]
         ActivityHTTP.script([.init(200, try JSONSerialization.data(withJSONObject: repeated))])
         await #expect(throws: ActivityTransferError.malformed) { _ = try await sync.refresh() }
-        let saved = try h.store.activityMirror(owner: "test")
+        let saved = try await h.store.activityMirror(owner: "test")
         #expect(saved.cursor == "moved")
         let deleted: Object = ["id": try #require(row["id"]), "revision": 3, "deleted_at": "2026-12-29T14:00:00Z"]
         let page: Object = ["activities": [deleted], "has_more": false, "next_cursor": "last"]
         ActivityHTTP.script([.init(200, try JSONSerialization.data(withJSONObject: page))])
         let removed = try await sync.refresh()
         #expect(removed == ["2026-12-29"])
-        let final = try h.store.activityMirror(owner: "test")
+        let final = try await h.store.activityMirror(owner: "test")
         #expect(final.rows.isEmpty)
     }
 
@@ -382,13 +386,51 @@ extension ActivityTransportTests {
     @Test func lateRefreshCannotRewindAnotherReadersCursor() async throws {
         let h = ActivityRig()
         let sync = try h.transport()
-        let old = try h.store.activityMirror(owner: "test")
+        let old = try await h.store.activityMirror(owner: "test")
         ActivityHTTP.script([.init(200, try live())])
         _ = try await sync.refresh()
+        let data = try await ActivityMirrorCodec.shared.encode(old)
         #expect(throws: CancellationError.self) {
-            try h.store.saveMirror(old, replacing: old.version, owner: "test", session: h.store.summarySession)
+            try h.store.saveMirror(data, replacing: old.version, owner: "test", session: h.store.summarySession)
         }
-        let latest = try h.store.activityMirror(owner: "test")
+        let latest = try await h.store.activityMirror(owner: "test")
         #expect(latest.cursor != nil && latest.rows.count == 1)
+    }
+}
+
+extension ActivityTransportTests {
+    @Test func missingConflictCopyRetriesOnlyReadAfterTimeoutAndRelaunch() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("Train.store")
+        let id: UUID
+        do {
+            let h = ActivityRig(disk: TrainStore(url: url))
+            try #require(h.disk.isDurable)
+            let sync = try h.transport()
+            let (row, _) = try pending(h)
+            id = row.id
+            row.notes = "Pending edit"
+            let conflict = Data(#"{"error":"conflict","code":"activity_conflict","current":null}"#.utf8)
+            ActivityHTTP.script([.init(200, empty), .init(409, conflict), .init(0)])
+            await #expect(throws: (any Error).self) { _ = try await sync.send(id) }
+            #expect(h.store.needsConflictLookup(id) && row.summaryBody == nil)
+            #expect(ActivityHTTP.seen.map(\.httpMethod) == ["GET", "PUT", "GET"])
+        }
+        let h = ActivityRig(disk: TrainStore(url: url))
+        let sync = try h.transport()
+        h.mayWrite = false
+        h.flags.overrides = [:]
+        #expect(h.store.needsConflictLookup(id))
+        ActivityHTTP.script([.init(200, empty), .init(200, try JSONSerialization.data(withJSONObject: example()))])
+        guard case .conflict(let current?) = try await sync.send(id) else { Issue.record("Lost pending read"); return }
+        #expect(current.id == id && current.note == "Doppel")
+        #expect(!h.store.needsConflictLookup(id) && h.store.snapshot(id: id)?.notes == "Pending edit")
+        h.mayWrite = true
+        h.flags.overrides = [.activitiesManual: true]
+        _ = try await sync.send(id)
+        #expect(ActivityHTTP.seen.map(\.httpMethod) == ["GET", "GET"])
+        #expect(ActivityHTTP.seen.last?.url?.lastPathComponent == id.uuidString.lowercased())
     }
 }

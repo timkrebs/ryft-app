@@ -9,8 +9,10 @@ enum ActivityTransferError: Error, Equatable {
 }
 
 /// A server copy only. Local edits and tombstones remain in LocalActivity until independently acknowledged.
-struct ActivityMirror: Codable, ActivityContractPayload {
-    var version: UUID?
+struct ActivityMirror: Codable, Sendable, ActivityContractPayload {
+    private enum CodingKeys: String, CodingKey { case cursor, rows }
+    /// Exact persisted bytes for compare-and-swap. Never included in the replacement document.
+    var version: Data?
     private(set) var cursor: String?
     private(set) var rows: [UUID: ActivityContract.Activity] = [:]
 
@@ -35,6 +37,21 @@ struct ActivityMirror: Codable, ActivityContractPayload {
         }
         cursor = page.nextCursor
         return touched
+    }
+}
+
+/// Only immutable snapshots cross the actor boundary. Keep full-history JSON work away from SwiftData's main context.
+actor ActivityMirrorCodec {
+    static let shared = ActivityMirrorCodec()
+
+    func decode(_ data: Data) throws -> ActivityMirror {
+        var result = try JSONDecoder().decode(ActivityMirror.self, from: data)
+        result.version = data
+        return result
+    }
+
+    func encode(_ mirror: ActivityMirror) throws -> Data {
+        try JSONEncoder().encode(mirror)
     }
 }
 
@@ -112,6 +129,7 @@ final class ActivityTransport {
         try await probe()
         try check()
         guard let row = store.snapshot(id: id), row.needsUpload else { return .ignored }
+        if store.needsConflictLookup(id) { return try await resolveMissingCopy(id) }
         try check(row.isTombstone ? .erasure : .data)
         guard let request = store.prepareSummary(id, owner: owner, freshConfig: freshConfig, permits: permits) else {
             if row.isTombstone, row.serverRevision == nil, row.sentAt != nil {
@@ -136,7 +154,7 @@ final class ActivityTransport {
     private func resolveMissingCopy(_ id: UUID) async throws -> ActivitySummaryRequest.Result {
         let current = try await lookup(id)
         try check()
-        if let current { return .conflict(current) }
+        if let current { return store.finishConflictLookup(current, owner: owner, session: session) }
         return store.removeGoneSummary(id, owner: owner, session: session)
     }
 
@@ -229,8 +247,10 @@ final class ActivityTransport {
     /// Stage the entire feed before committing. A cancelled reset leaves the previous complete mirror in place.
     func refresh() async throws -> Set<String> {
         try check()
-        var mirror = try store.activityMirror(owner: owner)
+        var mirror = try await store.activityMirror(owner: owner)
+        try check()
         let version = mirror.version
+        let initialCursor = mirror.cursor
         if mirror.cursor != nil { try await probe() }
         var touched = Set<String>()
         var seen = Set<String>()
@@ -252,7 +272,10 @@ final class ActivityTransport {
             }
         }
         try check()
-        try store.saveMirror(mirror, replacing: version, owner: owner, session: session)
+        if !reset, mirror.cursor == initialCursor, touched.isEmpty { return [] }
+        let data = try await ActivityMirrorCodec.shared.encode(mirror)
+        try check()
+        try store.saveMirror(data, replacing: version, owner: owner, session: session)
         return touched
     }
 }
