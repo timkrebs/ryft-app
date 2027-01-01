@@ -118,7 +118,7 @@ struct DirectionTabHeader: View {
             // A folded chip needs no second copy of the labels, retry button or waveform.
             if let line, shown || keepPanel {
                 SyncPulse(signal: signal(line), now: header.now(), expanded: shown, settling: settling, toggle: togglePulse,
-                          retry: header.canRetry ? header.retry : nil)
+                          retry: header.canRetry ? header.retry : nil, scoreCheck: header.scoreCheck)
                     .padding(.bottom, 12)
                     .opacity(shown ? 1 : 0)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.30), value: shown)
