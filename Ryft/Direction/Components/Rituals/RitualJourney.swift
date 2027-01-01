@@ -9,6 +9,7 @@ struct RitualJourney: View {
     @State private var path: [RitualPage] = []
     @State private var failed = false
     private var motion = DirectionLoadingMotion()
+    private var reduceMotion: Bool { motion.paused || input.paused }
     private var page: RitualPage { path.last ?? start }
 
     var body: some View {
@@ -33,7 +34,7 @@ struct RitualJourney: View {
         .alert(Text("rit_error", tableName: "Direction"), isPresented: $failed) {
             Button(action: {}) { Text("rit_close", tableName: "Direction") }
         }
-        .animation(motion.paused || input.paused ? nil : .easeInOut(duration: 0.32), value: page)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: page)
     }
 
     private func open(_ destination: RitualPage) {
@@ -60,7 +61,7 @@ struct RitualJourney: View {
                 : DirectionDetailFormat.text("rit_badge", locale: locale, input.kind.name, input.level)))
                 .directionText(.labelStrong).padding(.horizontal, 12).padding(.vertical, 8)
                 .background(DirectionColor.pure, in: Capsule())
-                .contentTransition(.numericText())
+                .contentTransition(reduceMotion ? .identity : .numericText())
             Spacer()
             Button { open(page == .album ? .menu : .album) } label: {
                 DirectionIconView(page == .album ? .sliders : .book).frame(width: 44, height: 44)
@@ -86,7 +87,7 @@ struct RitualJourney: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 140 : 88))]) {
                     ForEach(CompanionKind.allCases) { kind in
                         Button {
-                            withAnimation(input.paused || motion.paused ? nil : .easeInOut(duration: 0.25)) {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
                                 _ = send(.choose(kind))
                             }
                         } label: {

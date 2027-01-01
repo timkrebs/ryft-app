@@ -13552,11 +13552,11 @@
       "en": "One sheet, six folds and a name from you. We have a boat!",
       "de": "Ein Blatt, sechs Falten und ein Name von dir. Jetzt haben wir ein Boot!"
     },
-    "rit_pli_tap0": {
+    "rit_pli_tap_again": {
       "en": "That’s my good side. So is the other one.",
       "de": "Das ist meine gute Seite. Die andere auch."
     },
-    "rit_pli_tap1": {
+    "rit_pli_tap_hello": {
       "en": "My curl says hi.",
       "de": "Meine Locke lässt grüßen."
     },
@@ -13636,11 +13636,11 @@
       "en": "Our plane caught the wind just as you named it.",
       "de": "Mit deinem Namen hat unser Flieger genau den richtigen Wind erwischt."
     },
-    "rit_zip_tap0": {
+    "rit_zip_tap_again": {
       "en": "I was just about to wave!",
       "de": "Ich wollte gerade winken!"
     },
-    "rit_zip_tap1": {
+    "rit_zip_tap_hello": {
       "en": "New record for saying hi.",
       "de": "Neuer Rekord im Grüßen."
     },
@@ -13720,11 +13720,11 @@
       "en": "Our ring skipped over the water and came right back.",
       "de": "Unser Ring ist übers Wasser gehüpft und gleich wiedergekommen."
     },
-    "rit_loop_tap0": {
+    "rit_loop_tap_again": {
       "en": "Hi again. And again.",
       "de": "Hallo noch mal. Und noch mal."
     },
-    "rit_loop_tap1": {
+    "rit_loop_tap_hello": {
       "en": "I could do this in a loop.",
       "de": "Das könnte ich in Dauerschleife machen."
     },
@@ -13804,11 +13804,11 @@
       "en": "We placed the last stone together. Still standing.",
       "de": "Den letzten Stein haben wir zusammen gesetzt. Steht noch."
     },
-    "rit_bloc_tap0": {
+    "rit_bloc_tap_again": {
       "en": "Yes, I’m rock solid.",
       "de": "Ja, ich bin felsenfest."
     },
-    "rit_bloc_tap1": {
+    "rit_bloc_tap_hello": {
       "en": "That tickled. A little.",
       "de": "Das hat gekitzelt. Ein bisschen."
     },
@@ -13888,11 +13888,11 @@
       "en": "Our flower waited for the evening to show us its light.",
       "de": "Unsere Blüte hat auf den Abend gewartet, um uns ihr Licht zu zeigen."
     },
-    "rit_moa_tap0": {
+    "rit_moa_tap_again": {
       "en": "I heard you coming.",
       "de": "Ich hab dich kommen hören."
     },
-    "rit_moa_tap1": {
+    "rit_moa_tap_hello": {
       "en": "Want to sit for a bit?",
       "de": "Bleiben wir noch ein bisschen?"
     },
@@ -13972,11 +13972,11 @@
       "en": "Our firefly brought friends. Now we have a string of lights.",
       "de": "Unser Glühwürmchen hat Freunde mitgebracht. Jetzt haben wir eine Lichterkette."
     },
-    "rit_pip_tap0": {
+    "rit_pip_tap_again": {
       "en": "You lit me up!",
       "de": "Du bringst mich zum Leuchten!"
     },
-    "rit_pip_tap1": {
+    "rit_pip_tap_hello": {
       "en": "One more spark?",
       "de": "Noch ein Funke?"
     }

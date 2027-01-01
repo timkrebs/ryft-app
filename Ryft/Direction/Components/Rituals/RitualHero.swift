@@ -11,6 +11,7 @@ struct RitualHero: View {
     @State private var reaction: Date?
     @State private var taps = 0
     private var motion = DirectionLoadingMotion()
+    private var reduceMotion: Bool { motion.paused || input.paused }
 
     private var part: RitualPart {
         switch scene {
@@ -31,7 +32,10 @@ struct RitualHero: View {
     private func text(_ key: String) -> String { DirectionDetailFormat.text(key, locale: locale) }
 
     private var line: String {
-        if reaction != nil { return text("rit_\(input.kind.id)_tap\(taps % 2)") }
+        if reaction != nil {
+            let response = taps.isMultiple(of: 2) ? "again" : "hello"
+            return text("rit_\(input.kind.id)_tap_\(response)")
+        }
         if let memory = input.today[part] { return text(memory.title) }
         if part == .morning, let stretch = input.preferences[.morning] {
             return text(stretch ? "rit_again_stretch" : "rit_again_coffee")
@@ -63,7 +67,7 @@ struct RitualHero: View {
                         Text(String(heading)).directionText(.titleSheet)
                     }
                     Text(String(line)).directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
-                        .contentTransition(.opacity).frame(minHeight: 42, alignment: .topLeading)
+                        .contentTransition(reduceMotion ? .identity : .opacity).frame(minHeight: 42, alignment: .topLeading)
                     Button { input.present(.play(part)) } label: {
                         HStack(spacing: 4) {
                             Text(String(text("rit_\(part.rawValue)_label"))).directionText(.labelStrong)
@@ -89,7 +93,7 @@ struct RitualHero: View {
         .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
         .multilineTextAlignment(.leading)
         .buttonStyle(DirectionPressStyle())
-        .animation(motion.paused || input.paused ? nil : .easeInOut(duration: 0.24), value: reaction)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: reaction)
         .task(id: reaction) {
             guard reaction != nil else { return }
             do { try await Task.sleep(for: .milliseconds(2600)) } catch { return }

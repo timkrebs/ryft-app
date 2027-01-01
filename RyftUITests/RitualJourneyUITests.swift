@@ -9,6 +9,7 @@ final class RitualJourneyUITests: XCTestCase {
     private func start(enabled: Bool = true) {
         continueAfterFailure = false
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today", "-coachMarks.today.done", "YES",
+                               "-ryft.debug.companionRituals", "NO",
                                "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         if enabled { app.launchArguments.append("-RyftCompanionRituals") }
         app.launchEnvironment["RYFT_RITUAL_TEST_ID"] = testID

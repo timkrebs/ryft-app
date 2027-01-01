@@ -9,6 +9,7 @@ struct RitualAlbum: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
     private var motion = DirectionLoadingMotion()
+    private var reduceMotion: Bool { motion.paused || input.paused }
 
     private var index: Int { input.album.firstIndex { $0.id == selection } ?? 0 }
 
@@ -43,7 +44,7 @@ struct RitualAlbum: View {
                 .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.card))
                 .id(item.id).transition(.opacity)
                 .padding(.horizontal, 16)
-                .animation(input.paused || motion.paused ? nil : .easeInOut(duration: 0.28), value: item.id)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: item.id)
                 strip(item.id)
             }
         }

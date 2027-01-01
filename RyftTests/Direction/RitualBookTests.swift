@@ -129,6 +129,8 @@ struct RitualBookTests {
     @MainActor @Test func allLocalizedVariants() throws {
         let keys = try DirectionStringTableTests.catalogStrings().keys
         for kind in CompanionKind.allCases {
+            #expect(keys.contains("rit_\(kind.id)_tap_hello"))
+            #expect(keys.contains("rit_\(kind.id)_tap_again"))
             for part in RitualPart.allCases {
                 for second in [false, true] {
                     let hasChoice = [RitualPart.morning, .reflection, .water, .discovery].contains(part)

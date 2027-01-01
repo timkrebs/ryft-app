@@ -43099,7 +43099,7 @@
         }
       }
     },
-    "rit_bloc_tap0" : {
+    "rit_bloc_tap_again" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -43116,7 +43116,7 @@
         }
       }
     },
-    "rit_bloc_tap1" : {
+    "rit_bloc_tap_hello" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -44017,7 +44017,7 @@
         }
       }
     },
-    "rit_loop_tap0" : {
+    "rit_loop_tap_again" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -44034,7 +44034,7 @@
         }
       }
     },
-    "rit_loop_tap1" : {
+    "rit_loop_tap_hello" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -44391,7 +44391,7 @@
         }
       }
     },
-    "rit_moa_tap0" : {
+    "rit_moa_tap_again" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -44408,7 +44408,7 @@
         }
       }
     },
-    "rit_moa_tap1" : {
+    "rit_moa_tap_hello" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -44986,7 +44986,7 @@
         }
       }
     },
-    "rit_pip_tap0" : {
+    "rit_pip_tap_again" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -45003,7 +45003,7 @@
         }
       }
     },
-    "rit_pip_tap1" : {
+    "rit_pip_tap_hello" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -45343,7 +45343,7 @@
         }
       }
     },
-    "rit_pli_tap0" : {
+    "rit_pli_tap_again" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -45360,7 +45360,7 @@
         }
       }
     },
-    "rit_pli_tap1" : {
+    "rit_pli_tap_hello" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -46635,7 +46635,7 @@
         }
       }
     },
-    "rit_zip_tap0" : {
+    "rit_zip_tap_again" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -46652,7 +46652,7 @@
         }
       }
     },
-    "rit_zip_tap1" : {
+    "rit_zip_tap_hello" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

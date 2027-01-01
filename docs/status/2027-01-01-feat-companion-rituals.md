@@ -1,6 +1,6 @@
 ## 2027-01-01 · Daily rituals and discoveries by the lake
 
-Branch `feat/companion-rituals`
+PR #402 · `feat/companion-rituals`
 
 ### Done
 
@@ -10,7 +10,8 @@ Branch `feat/companion-rituals`
 - Reused the local weekly journey for up to three active days per week. A manual run confirmation can earn progress once per day. The seven-second lap previews the next level without changing the album, XP or any health data. Existing workout, diary and breathing actions remain separate.
 - Added English and German strings, accessible controls, an explicit motion pause and the shared scene clock. Reviewed simulator captures against the approved prototype, Direction tokens and the surrounding frames 148:1649, 148:1774, 148:1864 and 148:1958. The ritual views have no dedicated Figma frame.
 - Verified 42 scene pairs rendered in SwiftUI across six companions and seven moments. Tested daily boundaries, preferences, duplicate protection, week rollover, archive isolation, corrupt data and wipe. Verified discovery, night, favorite persistence across relaunch, a switch to Moa, all four tabs and an unflagged demo launch on the simulator.
-- Passed 118 targeted tests in 13 suites and three end-to-end UI tests, including no progress after a preview. Debug simulator and Release simulator builds passed. Checked pilot markers were absent from the compiled Release executable. The last Debug-only polish to the orchard and run preview was checked in Debug. `make lint` passed, with the builtin exercise platform comparison skipped in the isolated worktree. SwiftFormat and SwiftLint passed on the touched files, with existing line-length advisories.
+- Passed 128 targeted tests in 15 suites and three end-to-end UI tests, including no progress after a preview. Debug simulator and Release simulator builds passed. Checked pilot markers were absent from the compiled Release executable. Inspected German and large English layouts, the opt-in switch across launches, and a switch to each companion across all four tabs. Manually checked water undo, breath cancellation, breath completion and deletion in the simulator. `make lint` passed, with the builtin exercise platform comparison skipped in the isolated worktree. SwiftFormat and SwiftLint passed on the touched files, with existing line-length advisories.
+- Addressed the first CI run's two findings by using the shared motion policy for text and level transitions and descriptive keys for the twelve touch responses. Both source scans passed locally. No scan exceptions added. The UI tests start from a known switch value even on previously opted-in test devices.
 
 ### Open
 

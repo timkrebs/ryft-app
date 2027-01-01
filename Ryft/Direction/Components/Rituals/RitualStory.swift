@@ -16,6 +16,7 @@ struct RitualStory: View {
     @State private var previousLevel: Int?
     @State private var replay = 0
     private var motion = DirectionLoadingMotion()
+    private var reduceMotion: Bool { motion.paused || input.paused }
 
     private var memory: RitualMemory? { input.today[part] }
     private var done: Bool {
@@ -83,8 +84,8 @@ struct RitualStory: View {
             }
         }
         .background(DirectionColor.pure.ignoresSafeArea())
-        .animation(input.paused || motion.paused ? nil : .easeInOut(duration: 0.36), value: done)
-        .animation(input.paused || motion.paused ? nil : .easeInOut(duration: 0.25), value: active)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: done)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: active)
         .onChange(of: phase) { _, value in if value != .active { active = false } }
         .task(id: active) {
             guard active else { return }
