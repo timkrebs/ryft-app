@@ -391,6 +391,45 @@ struct LaunchRevealModelTests {
         #expect(samples == [.init(content: explicit ? 4100 : 2000, removal: explicit ? 7041 : 4941)])
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    @Test(arguments: [false, true])
+    func slowUITestCanStillSkipTheD3Cover(held: Bool) async {
+        let context = LaunchContext(hasLaunchArguments: true, override: .play, designDirection: true)
+        var samples: [LaunchMeasurement] = []
+        let model = LaunchSequenceModel(context: context, clock: clock, holdForTapTest: held, processStart: clock.now(),
+                                        arguments: ["Ryft", "-RyftLaunchSequence", "play"],
+                                        report: { samples.append($0) })
+        model.send(.scene(.active))
+        model.send(.firstFrame)
+        model.readyAction.signal()
+        await advance(10)
+        if held {
+            #expect(model.phase == .playing && model.coversRoot)
+            #expect(model.sequence.d3Elapsed(at: clock.now()) == D3Timeline.flightStartMS / 1000)
+            model.send(.tap)
+            await advance(model.sequence.timing.quickHandOff + 0.001)
+            #expect(model.ending == .tapped)
+        } else {
+            #expect(model.ending == .finished)
+        }
+        #expect(!model.isOnScreen)
+        #expect(samples.isEmpty)
+        #expect(clock.pendingDeadlines.isEmpty)
+    }
+
+    @Test func heldD3StillLandsIfTheTapNeverComes() async {
+        let model = LaunchSequenceModel(decision: .play(.reveal), clock: clock, signposts: false, holdForTapTest: true)
+        model.send(.scene(.active))
+        model.send(.firstFrame)
+        model.register(.wordmark, CGRect(x: 18, y: 58, width: 54.57, height: 12.45))
+        await advance(60.5)
+        #expect(model.phase == .handingOff && model.movesMark)
+        #expect(abs(model.sequence.d3Elapsed(at: clock.now()) - model.sequence.timing.duration - 0.5) < 0.001)
+        await advance(1.2)
+        #expect(model.phase == .done && model.ending == .finished)
+    }
+    #endif
+
     #if DEBUG
     @Test func explicitPreviewKeepsAccessibilityAndSkips() async {
         let arguments = ["Ryft", "-RyftLaunchSequence", "play"]

@@ -54,9 +54,9 @@ final class ProfileViewModel {
         // A Check with RYFT that brought no word is the side's: Demo data switched either way, a sign-out or another account
         // forgets it with the other account-state forgetters (security review round 4).
         state.forgetsAccountState { [weak self] in self?.forgetConsentCheck() }
-        // What a log-out would delete that this model can see by itself (D1): the activities and nights, and Train's
-        // workouts. The app adds the check-in's outbox and the edits kept for later (`ScreenModels`).
+        // Include local meals even if diary access has closed. ScreenModels adds the remaining sources.
         logOutGuard.add(.activities(state.env))
+        logOutGuard.add(.meals(state.env))
         if let train { logOutGuard.add(contentsOf: LogOutSource.workouts(train.sync)) }
     }
 
@@ -230,8 +230,8 @@ final class ProfileViewModel {
     /// (design.md §8.4).
     var unconfirmedActivities: Int { env.activities.unconfirmedCount(ofAccount: auth.accountID) }
 
-    /// Every queue a log-out would empty, and "Send first" for all of them (D1). This model adds the activities and
-    /// Train's workouts; the app adds the rest (`LogOutGuard.add`).
+    /// Every queue a log-out would empty, with "Send first" only where supported (D1).
+    /// This model adds activities, meals and workouts. The app adds the rest.
     let logOutGuard = LogOutGuard()
 
     /// What logging the signed-in account out now would delete from this iPhone: counted fresh at every ask, for that

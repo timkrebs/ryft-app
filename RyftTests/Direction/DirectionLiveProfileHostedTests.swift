@@ -384,6 +384,32 @@ struct DirectionLiveProfileHostedTests {
         }
     }
 
+    @Test func pendingMealUsesTheDataLossDialogWithoutSending() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true], ownTrain: true)
+        await rig.ready()
+        let account = try #require(rig.auth.accountID)
+        let draft = NutritionMealWrite(clientRequestId: UUID(), consumedAt: rig.clock.now(), timezone: "UTC", mealType: "dinner",
+                                       inputMethod: "manual_search", name: "Private meal", notes: "",
+                                       items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+        rig.env.persistence.saveDocument(draft, key: "nutrition.pending." + account, at: rig.clock.now())
+        try #require(rig.screens.profile.logOutLoss == LogOutLoss([.meals: 1]))
+        rig.state.showsProfile = true
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.root(at: .account, locale: .current)) { window in
+            try await activate("logOut", in: window)
+            try await window.wait("Meal warning") { alert(in: window.host) != nil }
+            try await window.waitForTransitions()
+            let warning = try #require(alert(in: window.host))
+            let message = try #require(warning.message)
+            #expect(message.contains(LogOutLoss.line(.meals, count: 1)))
+            #expect(message.contains("1") && !message.contains("logOut.loss.meals"))
+            #expect(!message.contains(draft.name))
+            #expect(warning.actions.contains { $0.style == .destructive })
+            #expect(warning.actions.contains { $0.style == .cancel })
+            #expect(!warning.actions.contains { $0.style == .default })
+            #expect(rig.auth.isSignedIn && rig.client.signOutCount == 0)
+        }
+    }
+
     @Test func logOutConfirmationCannotSignOutTheNextAccount() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true], ownTrain: true)
         await rig.ready()

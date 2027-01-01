@@ -122,9 +122,18 @@ enum WireCoding {
 extension Persistence {
     /// A fresh context reads committed documents even when the writer has unsaved changes.
     func committedDocumentData(key: String) throws -> Data? {
+        try documentData(key: key, in: ModelContext(container))
+    }
+
+    /// Include unsaved changes and distinguish an unreadable document from a missing one.
+    func writerDocumentData(key: String) throws -> Data? {
+        try documentData(key: key, in: context)
+    }
+
+    private func documentData(key: String, in reader: ModelContext) throws -> Data? {
         var query = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == key })
         query.fetchLimit = 1
-        return try ModelContext(container).fetch(query).first?.data
+        return try reader.fetch(query).first?.data
     }
 }
 
