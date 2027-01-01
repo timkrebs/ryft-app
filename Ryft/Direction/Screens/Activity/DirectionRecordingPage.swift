@@ -45,6 +45,7 @@ struct DirectionRecordingPage: View {
                         liveActivityOption(showsLiveActivity)
                     }
                 }
+                DirectionFriendsEntry()
                 if inline { controls(started: started, paused: paused) }
             }
             .padding(.horizontal, DirectionSpacing.cardPadding)
