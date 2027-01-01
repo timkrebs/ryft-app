@@ -15,6 +15,14 @@ extension DirectionLiveTrain {
                                      unavailable: list.unavailable, loading: list.loading, catalog: catalog, choose: choose, retry: retry)
     }
 
+    /// The session history is the same input for each day of this render. The per-day reader
+    /// still verifies the owner, local day and bounds and reads the day's own activities.
+    func prepareWeek() -> TodayAgenda.ReadDay {
+        guard isCurrent else { return { _ in [] } }
+        let sessions = library.cachedSessions(now: env.clock.now(), showLocalCompletion: true)
+        return { date in browserRows(activityEntries(on: date, sessions: sessions)) }
+    }
+
     var activitySource: DirectionTrainBrowserSource {
         DirectionTrainBrowserSource(
             calendar: reads.calendar, historyDays: historyDays, isCurrent: { isCurrent },

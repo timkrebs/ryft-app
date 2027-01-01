@@ -7,8 +7,16 @@ struct D3Landing: Sendable {
 }
 
 struct D3Entrance: Equatable {
-    let timeline: D3Timeline
+    let start: Date
+    let stop: Date?
+    let pinned: Date?
     let scale: CGFloat
+
+    func frame(at date: Date) -> D3Timeline {
+        let moment = pinned ?? date
+        let elapsed = min(moment, stop ?? moment).timeIntervalSince(start)
+        return D3Timeline(ms: D3Timeline.flightStartMS + elapsed * 1000)
+    }
 }
 
 extension EnvironmentValues {
@@ -41,9 +49,13 @@ private struct D3Group: ViewModifier {
     @Environment(\.d3Entrance) private var entrance
 
     func body(content: Content) -> some View {
-        let stage = entrance?.timeline.group(index)
-        content.opacity(stage?.opacity ?? 1)
-            .offset(y: (stage?.dy ?? 0) * (entrance?.scale ?? 1))
+        // Only these four groups need the time-dependent offset. Retain the content's identity
+        // across the landing and keep its descendants out of the frame update.
+        TimelineView(.animation(paused: entrance == nil || entrance?.pinned != nil || entrance?.stop != nil)) { tick in
+            let stage = entrance?.frame(at: tick.date).group(index)
+            content.opacity(stage?.opacity ?? 1)
+                .offset(y: (stage?.dy ?? 0) * (entrance?.scale ?? 1))
+        }
     }
 }
 

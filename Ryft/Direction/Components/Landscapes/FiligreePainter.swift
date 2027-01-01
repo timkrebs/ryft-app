@@ -25,19 +25,35 @@ struct FiligreePainter {
         smooth(value / ramp) * smooth((1 - value) / ramp)
     }
 
-    func glow(_ x: Double, _ y: Double, _ width: Double, _ height: Double, _ color: Color, _ strength: Double) {
+    // The paint is fixed by the palette. Only the transform and opacity vary per frame.
+    struct Glow {
+        static let gold = Glow(Ink.gold)
+        static let pearl = Glow(Ink.pearl)
+        static let orchard = Glow(Ink.orchard)
+        static let reflection = Glow(Ink.reflection)
+        static let shadow = Glow(Ink.shadow)
+        static let sunrise = Glow(Ink.sunrise)
+        static let track = Glow(Ink.track)
+
+        let gradient: Gradient
+
+        private init(_ color: Color) {
+            gradient = Gradient(stops: [
+                .init(color: color, location: 0), .init(color: color.opacity(0.79), location: 0.24),
+                .init(color: color.opacity(0.34), location: 0.54), .init(color: color.opacity(0.07), location: 0.8),
+                .init(color: color.opacity(0), location: 1)
+            ])
+        }
+    }
+
+    func glow(_ x: Double, _ y: Double, _ width: Double, _ height: Double, _ paint: Glow, _ strength: Double) {
         guard strength >= 0.001 else { return }
         var layer = context
         layer.translateBy(x: x, y: y)
         layer.scaleBy(x: width, y: height)
         layer.opacity *= strength
-        let gradient = Gradient(stops: [
-            .init(color: color, location: 0), .init(color: color.opacity(0.79), location: 0.24),
-            .init(color: color.opacity(0.34), location: 0.54), .init(color: color.opacity(0.07), location: 0.8),
-            .init(color: color.opacity(0), location: 1)
-        ])
         layer.fill(Path(CGRect(x: -1, y: -1, width: 2, height: 2)),
-                   with: .radialGradient(gradient, center: .zero, startRadius: 0, endRadius: 1))
+                   with: .radialGradient(paint.gradient, center: .zero, startRadius: 0, endRadius: 1))
     }
 
     func dot(_ x: Double, _ y: Double, _ radius: Double, _ color: Color, _ opacity: Double) {
@@ -69,7 +85,7 @@ struct FiligreePainter {
     }
 
     func glint(_ x: Double, _ y: Double, _ intensity: Double, _ scale: Double) {
-        glow(x, y, 16 * scale, 13 * scale, Ink.pearl, intensity * 0.72)
+        glow(x, y, 16 * scale, 13 * scale, .pearl, intensity * 0.72)
         thread(x, y, 11 * scale, 1.3 * scale, intensity)
         var vertical = self
         vertical.context.translateBy(x: x, y: y)
@@ -78,19 +94,28 @@ struct FiligreePainter {
         dot(x, y, 1.8 * scale, Ink.pearl, intensity)
     }
 
+    // Rotate the same short sun trail in all four panoramas. Storing the offsets keeps
+    // the original clipping rule when the glint has just crossed the horizon.
+    private static let trail = (0..<18).map { index in
+        let offset = 0.019 * Double(index)
+        var path = Path()
+        path.addArc(center: .zero, radius: 1, startAngle: .radians(-offset), endAngle: .radians(0.02 - offset), clockwise: false)
+        return (offset: offset, path: path, opacity: pow(1 - Double(index) / 18, 1.4))
+    }
+
     func dawn(_ x: Double, _ y: Double, _ radius: Double, arc: ClosedRange<Double>, offset: Double, light: Double) {
-        glow(x, y, 1.45 * radius, 1.4 * radius, Ink.gold, 0.04 + 0.18 * light)
+        glow(x, y, 1.45 * radius, 1.4 * radius, .gold, 0.04 + 0.18 * light)
         let t = wrap(phase + offset)
         let angle = arc.lowerBound + (arc.upperBound - arc.lowerBound) * t
         let fade = envelope(t, 0.23)
-        for index in 0..<18 {
-            let start = angle - 0.019 * Double(index)
-            guard start >= arc.lowerBound else { break }
-            var segment = Path()
-            segment.addArc(center: CGPoint(x: x, y: y), radius: radius, startAngle: .radians(start),
-                           endAngle: .radians(start + 0.02), clockwise: false)
-            let alpha = fade * pow(1 - Double(index) / 18, 1.4)
-            context.stroke(segment, with: .color(Ink.pearl.opacity(alpha)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+        var ring = context
+        ring.translateBy(x: x, y: y)
+        ring.rotate(by: .radians(angle))
+        ring.scaleBy(x: radius, y: radius)
+        let stroke = StrokeStyle(lineWidth: 2.2 / radius, lineCap: .round)
+        for segment in Self.trail {
+            guard angle - segment.offset >= arc.lowerBound else { break }
+            ring.stroke(segment.path, with: .color(Ink.pearl.opacity(fade * segment.opacity)), style: stroke)
         }
         let intensity = 0.94 * fade * (0.64 + 0.36 * cycle(4 * t))
         glint(x + radius * cos(angle), y + radius * sin(angle), intensity, 1.18)

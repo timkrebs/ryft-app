@@ -234,7 +234,8 @@ private struct DirectionLiveShell: View {
                                            activeTab: showsToday && !state.showsProfile))
             .environment(\.todayFirstName, profileInput.data.firstName)
             .environment(\.todayAgenda, trainAdapter.isCurrent
-                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day)) : nil)
+                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day),
+                              prepareWeek: trainAdapter.prepareWeek) : nil)
             .modifier(DirectionLiveTodayFood(summary: reads.canRead && owner.isCurrent(in: env)
                 ? TodaySummary(steps: trainAdapter.isCurrent ? picker.data.steps : nil, reference: picker.data.stepGoal,
                                health: health) : nil,

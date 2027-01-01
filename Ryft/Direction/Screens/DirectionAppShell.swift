@@ -185,7 +185,7 @@ private struct DirectionTabShell: View {
                 ZStack(alignment: .bottom) {
                     ForEach(DirectionTab.allCases, id: \.self) { tab in
                         stack(tab, bottomInset: device.safeAreaInsets.bottom)
-                            // The stacks stay mounted behind Fuel, which has no read status of its own.
+                            // Keep visited stacks mounted behind Fuel, which has no read status of its own.
                             .environment(\.directionShowsReadStatus, active != .fuel)
                             .onPreferenceChange(DirectionDetailBounds.self) { geometry.details[tab] = $0 }
                             .contentMargins(.bottom, barHeight + DirectionTodayMetrics.tabBottom + DirectionSpacing.cardGap + pillInset,
@@ -194,6 +194,7 @@ private struct DirectionTabShell: View {
                             .opacity(active == tab ? 1 : 0)
                             .allowsHitTesting(active == tab && !showsWhatsNew && !profileShown && entryOverlay == nil)
                             .accessibilityHidden(active != tab || showsWhatsNew || profileShown || entryOverlay != nil)
+                            .modifier(DirectionTabLifetime(needed: tab == .today || tab == active || paths[tab]?.isEmpty == false))
                     }
                     if paths[active]?.last?.profilePage == nil {
                         DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width),
@@ -958,6 +959,20 @@ private struct DirectionTabShell: View {
     }
 }
 
+/// Today owns the launch target and shared read status even when a link opens another tab.
+/// The selected stack and routed destinations also mount immediately. Retain each opened tab
+/// across switches, including its scroll offset, editor state and pending sheet callbacks.
+private struct DirectionTabLifetime: ViewModifier {
+    let needed: Bool
+    @State private var mounted = false
+
+    func body(content: Content) -> some View {
+        if mounted || needed {
+            content.onAppear { mounted = true }.transition(.identity)
+        }
+    }
+}
+
 /// Geometry changes on every scroll tick. The tab shell writes these values but never reads them.
 @MainActor
 @Observable
@@ -992,9 +1007,12 @@ private struct DirectionDetailSamples<Content: View>: View {
     @ViewBuilder let content: (DirectionRoute) -> Content
 
     var body: some View {
-        let details = geometry.details[tab]
-        ForEach(DirectionRoute.allCases) { route in
-            if let bounds = details?[route] {
+        let details = geometry.details[tab] ?? [:]
+        // A scroll usually has no detail or a single destination. Build only visible samples,
+        // keeping declaration order while two destinations overlap during an interactive pop.
+        let routes = details.count < 2 ? Array(details.keys) : DirectionRoute.allCases.filter { details[$0] != nil }
+        ForEach(routes) { route in
+            if let bounds = details[route] {
                 DirectionColor.cloud
                     .frame(width: width)
                     .overlay(alignment: .topLeading) {
