@@ -53,10 +53,8 @@ final class NutritionMealOutbox {
     /// Use the committed row, including legacy and refused drafts. A failed read must reach the logout guard.
     static func logOutCount(in disk: Persistence, account: String) throws -> Int {
         let key = "nutrition.pending.\(account)"
-        guard let data = try disk.committedDocumentData(key: key) else {
-            // A failed save can leave the only copy in the current context.
-            return disk.document(Entry.self, key: key) == nil ? 0 : 1
-        }
+        // A failed save can leave the only copy in the current context.
+        guard let data = try disk.committedDocumentData(key: key) ?? disk.writerDocumentData(key: key) else { return 0 }
         _ = try APIClient.jsonDecoder.decode(Entry.self, from: data)
         return 1
     }

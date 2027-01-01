@@ -9,6 +9,7 @@ Branch `fix/beta-meal-logout` · Basis `235fdfcc`
 - Die Abmeldung verschickt keine Mahlzeit. Auch wenn eine andere Warteschlange erfolgreich gesendet wird, bleibt ein zurückgehaltener Entwurf bis zur Entscheidung erhalten.
 - iPhone 17 mit iOS 27.3 im Simulator, 193 Tests in 13 Gruppen bestanden, keine übersprungen. Über „Mein Konto“ den nativen Abmeldedialog mit Testdaten auf Deutsch und Englisch gegen die helle Profilansicht und den bestehenden Systemdialog geprüft. Für diesen Dialog gibt es keinen eigenen Direction-Frame.
 - Strikter Build ohne eigene Warnungen, SwiftFormat, `make lint` und Abgleich mit 173 Plattformübungen bestanden. SwiftLint nennt in den geprüften Dateien dieselben 18 Hinweise wie auf der Basis.
+- Nach dem Review von PR #404 einen fehlgeschlagenen Speichervorgang nachgestellt. Liegt die einzige Kopie im schreibenden Kontext, wird ein lesbarer Entwurf mitgezählt. Fehler beim Lesen oder Dekodieren erreichen die Warnung für ungeklärte Daten. Der Test für beschädigte Daten schlug vorher fehl. Nach der Korrektur bestanden auf dem simulierten iPhone 17e mit iOS 27.3 alle 342 Tests in 22 Gruppen einschließlich Check-ins, Wasser, Profil und lokaler Löschung.
 
 ## Open
 

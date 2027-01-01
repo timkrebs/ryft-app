@@ -475,6 +475,24 @@ struct LogOutMealTests {
         #expect(!g.auth.isSignedIn && g.client.signOutCount == 1)
     }
 
+    @Test(arguments: [false, true])
+    func aDraftOnlyInTheWriterIsNeverAnEmptyQueue(unreadable: Bool) throws {
+        let g = LogOutGraph()
+        let account = try #require(g.env.auth.accountID)
+        let disk = g.env.persistence
+        let key = "nutrition.pending." + account
+        let encoded = try #require(WireCoding.encode(meal(g.env)))
+        disk.context.insert(CachedDocument(key: key, data: unreadable ? Data([0xff]) : encoded, fetchedAt: g.clock.now()))
+        try #require(try disk.committedDocumentData(key: key) == nil)
+        let loss = g.profile.logOutLoss
+        #expect(!loss.isEmpty && g.profile.sendFirst == .unavailable)
+        if unreadable {
+            #expect(loss.unreadable == [.meals] && loss.verifiedTotal == nil)
+        } else {
+            #expect(loss == LogOutLoss([.meals: 1]))
+        }
+    }
+
     @Test func unreadableMealIsNotAnEmptyQueue() throws {
         let g = LogOutGraph()
         let account = try #require(g.env.auth.accountID)
