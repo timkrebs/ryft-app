@@ -90,9 +90,10 @@ final class LaunchControls {
     }
 
     nonisolated static func scope(_ method: String, _ path: String) -> Scope? {
+        if (method == "PUT" || method == "DELETE"), path.hasPrefix("/v1/activities/") { return .training }
         guard method != "GET", method != "DELETE" else { return nil }
         if path == "/v1/sync" || path == "/v1/wearables/healthkit/sync" { return .sync }
-        if path.hasPrefix("/v1/activities/") || path.hasPrefix("/v1/sleep/manual/") { return .sync }
+        if path.hasPrefix("/v1/sleep/manual/") { return .sync }
         if path == "/v1/train/import" { return .imports }
         if path.hasPrefix("/v1/me/connections/") { return .connections }
         if ["sessions", "plans", "exercises"].contains(where: { path == "/v1/" + $0 || path.hasPrefix("/v1/" + $0 + "/") }) {

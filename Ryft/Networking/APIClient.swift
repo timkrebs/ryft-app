@@ -295,6 +295,15 @@ final class APIClient: RyftDataSource {
     private let sleep: @Sendable (Int) async throws -> Void
     /// Replaces the configured API URL (tests).
     private let baseURL: URL?
+
+    /// While P2 is absent only a unit test with an intercepted test host can exercise the new transport.
+    var allowsActivityTransport: Bool {
+        #if DEBUG
+        if AppLauncher.isUnitTestHost, baseURL?.host == "api.test",
+           session.configuration.protocolClasses?.isEmpty == false { return true }
+        #endif
+        return publishesActivities
+    }
     /// Replaces the configured ingest URL (tests).
     private let ingestURL: URL?
     /// Where gates, 503 waits and failures are reported; `APIStatus.shared` unless a test injects one.
@@ -431,7 +440,8 @@ final class APIClient: RyftDataSource {
     private static let featureLocalConsentRoutes = coachingConsentRoutes.union(["/v1/age"])
 
     static func hasFeatureLocalConsent(_ method: String, path: String) -> Bool {
-        method == "GET" && featureLocalConsentRoutes.contains(route(path))
+        (method == "GET" && featureLocalConsentRoutes.contains(route(path)))
+            || (method == "PUT" && route(path).hasPrefix("/v1/activities/"))
     }
 
     /// The path without its query.
@@ -814,6 +824,11 @@ final class APIClient: RyftDataSource {
             }
             await status.record(.init(date: .now, method: method, path: path, status: code,
                                       code: body?.rawCode, requestID: requestID, durationMs: durationMs), epoch: epoch)
+            // Preserve only the two P1 refusals after App Attest renewal and shared account gates.
+            if code == 403, method == "PUT", route.hasPrefix("/v1/activities/"),
+               body?.rawCode == "activities_not_enabled" || body?.code == .consentRequired {
+                throw ActivityWriteRefusal(data: data)
+            }
             if code == 412, body?.code == .preconditionFailed,
                path == Self.goalProfilePath, method == "PUT" || method == "DELETE",
                let conflict = try? Self.jsonDecoder.decode(GoalProfilePreconditionFailed.self, from: data) {

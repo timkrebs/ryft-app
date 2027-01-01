@@ -78,7 +78,7 @@ final class ActivityStore {
     private var now: Date { clock.now() }
     /// A missing route stops this launch, including foreground and manual retry.
     private(set) var activityRoutesMissing = false
-    @ObservationIgnored private var summarySession = UUID()
+    @ObservationIgnored private(set) var summarySession = UUID()
 
     func markActivityRoutesMissing() { activityRoutesMissing = true }
 
@@ -882,12 +882,7 @@ extension ActivityStore {
                                  serverRevision: server) else { return .storageFailure }
             return result
         case .removed:
-            let id = row.id, owner = row.account
-            do {
-                try context.delete(model: ActivityTrackChunk.self, where: #Predicate { $0.activityID == id && $0.account == owner })
-            } catch { return .storageFailure }
-            context.delete(row)
-            return commitActivity() ? result : .storageFailure
+            return removeSummary(row)
         case .unavailable:
             markActivityRoutesMissing()
             return result
@@ -914,6 +909,23 @@ extension ActivityStore {
         return commitActivity() ? result : .storageFailure
     }
 
+    private func removeSummary(_ row: LocalActivity) -> ActivitySummaryRequest.Result {
+        let id = row.id, owner = row.account
+        do {
+            try context.delete(model: ActivityTrackChunk.self, where: #Predicate { $0.activityID == id && $0.account == owner })
+        } catch { return .storageFailure }
+        context.delete(row)
+        return commitActivity() ? .removed : .storageFailure
+    }
+
+    /// A validated 410 on the follow-up GET is final. A missing route or a failed read is never proof of deletion.
+    func removeGoneSummary(_ id: UUID, owner: String, session: UUID) -> ActivitySummaryRequest.Result {
+        guard session == summarySession, owner == account, let row = row(id), row.parkedAt == nil,
+              row.summaryHold == SummaryHold.conflict.rawValue || (row.deletedAt != nil && row.sentAt != nil) else { return .ignored }
+        guard !context.hasChanges || store.save() else { return .storageFailure }
+        return removeSummary(row)
+    }
+
     /// Explicit choice after a 409 (fetch the live copy first if current was null), or a delete after a lost create.
     /// Never issue another PUT just to discover the revision of an activity the user already deleted.
     func keepLocalSummary(_ current: ActivityContract.Activity, owner: String, localRevision: Int) -> Bool {
@@ -932,5 +944,48 @@ extension ActivityStore {
         row.summaryHold = nil
         row.sentAt = nil
         return commitActivity()
+    }
+}
+
+extension ActivityStore {
+    /// Last check before every HTTP attempt, including a retry after credential renewal.
+    func ownsSummary(_ request: ActivitySummaryRequest) -> Bool {
+        guard summarySession == request.session, account == request.owner, !isDemo(),
+              let row = row(request.id), row.parkedAt == nil, row.summaryAttempt == request.attempt,
+              row.summaryHold == nil, (row.serverRevision ?? 0) == request.baseRevision else { return false }
+        if request.body == nil { return row.deletedAt != nil && request.baseRevision > 0 }
+        return row.deletedAt == nil && row.createdWithUploadSupport == true
+            && row.summaryRevision == request.localRevision && row.summaryBody == request.body
+    }
+
+    private func mirrorDocument(owner: String) throws -> CachedDocument? {
+        guard !owner.isEmpty, account == owner, !isDemo() else { throw CancellationError() }
+        let key = "activity.mirror." + owner
+        var query = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == key })
+        query.fetchLimit = 1
+        return try context.fetch(query).first
+    }
+
+    func activityMirror(owner: String) throws -> ActivityMirror {
+        guard let saved = try mirrorDocument(owner: owner) else { return ActivityMirror() }
+        return try JSONDecoder().decode(ActivityMirror.self, from: saved.data)
+    }
+
+    /// Keep a cursor and its rows in a single document. No mutation of the local outbox on reset.
+    func saveMirror(_ mirror: ActivityMirror, replacing version: UUID?, owner: String, session: UUID) throws {
+        guard session == summarySession, !context.hasChanges || store.save() else { throw ActivityTransferError.storage }
+        let document = try mirrorDocument(owner: owner)
+        let stored = try document.map { try JSONDecoder().decode(ActivityMirror.self, from: $0.data) }
+        guard stored?.version == version else { throw CancellationError() }
+        var copy = mirror
+        copy.version = UUID()
+        let data = try JSONEncoder().encode(copy)
+        if let document {
+            document.data = data
+            document.fetchedAt = now
+        } else {
+            context.insert(CachedDocument(key: "activity.mirror." + owner, data: data, fetchedAt: now))
+        }
+        guard commitActivity() else { throw ActivityTransferError.storage }
     }
 }
