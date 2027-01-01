@@ -48,12 +48,13 @@ enum NutritionDay {
 }
 
 enum NutritionInputError: LocalizedError, Equatable {
-    case diaryReadOnly, mealPolicyUnavailable
+    case diaryReadOnly, mealPolicyUnavailable, invalidBarcode
     case invalidNumber, invalidGlucoseFile, glucoseConsent, mealConsent, invalidMeal, pendingMeal, discardFailed, storage, offline
 
     var errorDescription: String? {
         switch self {
         case .invalidNumber: String(localized: "Enter valid numbers in the selected units.")
+        case .invalidBarcode: String(localized: "Check the barcode digits.")
         case .invalidGlucoseFile: String(localized: "Use a CSV with 1–500 unique readings and the headers timestamp,glucose_mg_dl.")
         case .mealPolicyUnavailable: String(localized: "fuel_policy_unavailable", table: "Direction")
         case .diaryReadOnly: String(localized: "fuel_read_only_meals", table: "Direction")
@@ -318,9 +319,9 @@ final class NutritionDiaryModel {
     /// be read without inventing a portion or granting permission to write.
     func offlineBarcodeSummary(code: String, locale: NutritionCatalogLocale) -> NutritionFoodMatch? {
         guard !online, !diaryUnavailable, pending == nil, let env, env.nutritionDiaryGate() == nil,
-              let scope = cacheScope, scope == catalogReadScope, FuelBarcodeCheck.valid(code) else { return nil }
-        let query = NutritionBarcodeQuery(barcode: code, market: locale.market)
-        guard let result = barcodes.value(for: query, at: now), result.matches.count == 1,
+              let scope = cacheScope, scope == catalogReadScope,
+              let key = BarcodeKey(code, market: locale.market) else { return nil }
+        guard let result = barcodes.value(for: key, at: now), result.matches.count == 1,
               !result.truncated, !result.conflicted else { return nil }
         return result.matches.first
     }
@@ -434,8 +435,20 @@ final class NutritionDiaryModel {
     private(set) var savedGoals: SavedGoals?
     @ObservationIgnored private var readID = UUID()
     @ObservationIgnored private var days = NutritionReadCache<String, DayRead>(lifetime: 120, capacity: 7)
-    @ObservationIgnored private var barcodes = NutritionReadCache<NutritionBarcodeQuery, NutritionBarcodeResult>(lifetime: 120, capacity: 24)
+    @ObservationIgnored private var barcodes = NutritionReadCache<BarcodeKey, NutritionBarcodeResult>(lifetime: 120, capacity: 24)
     @ObservationIgnored private var searches = NutritionReadCache<NutritionFoodSearch, NutritionFoodSearchPage>(lifetime: 120, capacity: 24)
+    /// The catalog returns a left-padded GTIN-14. Keep the digits as entered for the actual request.
+    private struct BarcodeKey: Hashable {
+        let gtin: String
+        let market: String?
+
+        init?(_ code: String, market: String?) {
+            guard FuelBarcodeCheck.valid(code) else { return nil }
+            gtin = String(repeating: "0", count: 14 - code.utf8.count) + code
+            self.market = market
+        }
+    }
+
     private struct FoodDetailKey: Hashable {
         let id: UUID
         let language: String
@@ -658,14 +671,16 @@ final class NutritionDiaryModel {
     func barcode(_ query: NutritionBarcodeQuery) async throws -> NutritionBarcodeResult {
         try needsCurrentAccount()
         guard online, let api else { throw NutritionInputError.offline }
+        guard let key = BarcodeKey(query.barcode, market: query.market) else { throw NutritionInputError.invalidBarcode }
         prepareCatalogRead()
-        if let cached = barcodes.value(for: query, at: now) { return cached }
+        if let cached = barcodes.value(for: key, at: now) { return cached }
         let generation = catalogGeneration
         let result = try await api.lookupNutritionBarcode(query)
         try needsCurrentAccount()
         guard generation == catalogGeneration, catalogReadScope == cacheScope else { throw CancellationError() }
+        guard result.gtin == key.gtin else { throw URLError(.cannotParseResponse) }
         if result.matches.count == 1, !result.conflicted, !result.truncated {
-            barcodes.insert(result, for: query, at: now)
+            barcodes.insert(result, for: key, at: now)
         }
         return result
     }
