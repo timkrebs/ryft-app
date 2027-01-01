@@ -77,7 +77,7 @@ struct TodayPanorama: View {
         let character: CompanionKind? = nil
         let level = CrewFrame.signatureLevel
         #endif
-        let stacked = type.isAccessibilitySize
+        let stacked = type >= .xLarge
         let greeting = DirectionDetailFormat.text(key, locale: locale)
         let title = name.flatMap { $0.isEmpty ? nil : greeting + ", " + $0 } ?? greeting
         VStack(alignment: .leading, spacing: 6) {
@@ -93,30 +93,29 @@ struct TodayPanorama: View {
         .foregroundStyle(DirectionColor.carbon)
         .padding(DirectionSpacing.cardPadding)
         .padding(.trailing, stacked ? 0 : (character == nil ? 44 : 118))
-        .padding(.bottom, character == nil ? 0 : (stacked ? 138 : 20))
+        .padding(.bottom, stacked ? 172 : (character == nil ? 0 : 20))
         .frame(maxWidth: .infinity, minHeight: 172, alignment: .leading)
-        .background {
-            TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: paused)) { tick in
-                let seconds = paused ? 2 : max(0, tick.date.timeIntervalSince(start))
-                let elapsed = reaction.map { tick.date.timeIntervalSince($0) } ?? 10
-                let waving = !paused && elapsed * (character?.tempo ?? 1) < 2.1
-                ZStack(alignment: .bottomTrailing) {
-                    GeometryReader { proxy in
-                        DawnPanorama(seconds: seconds, quiet: paused)
-                            .frame(height: max(proxy.size.height, proxy.size.width * 360 / 380))
-                            .frame(height: proxy.size.height, alignment: .center)
-                    }
-                        .overlay(DirectionColor.carbon.opacity(pose == .night ? 0.45 : 0))
-                    LinearGradient(colors: [DirectionColor.pure, DirectionColor.pure.opacity(0.82), DirectionColor.pure.opacity(0)],
-                                   startPoint: stacked && character != nil ? .top : .leading, endPoint: stacked && character != nil ? .bottom : .trailing)
+        .background(alignment: .bottom) {
+            FiligreeLandscape(scene: .today, paused: paused)
+                .frame(height: stacked ? 172 : nil)
+                .overlay {
+                    LinearGradient(gradient: FiligreePalette.wash, startPoint: .leading, endPoint: .trailing)
+                }
+                .overlay(alignment: .bottomTrailing) {
                     if let character {
-                        CompanionPanoramaFigure(kind: character, level: level, pose: waving ? .idle : pose, seconds: seconds,
-                                                attention: waving ? .reaction(character, .greet, age: elapsed) : CrewAttention())
-                            .frame(width: 160, height: 150).padding(.bottom, 4).padding(.trailing, -8)
+                        TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: paused)) { tick in
+                            let seconds = paused ? 2 : max(0, tick.date.timeIntervalSince(start))
+                            let elapsed = reaction.map { tick.date.timeIntervalSince($0) } ?? 10
+                            let waving = !paused && elapsed * character.tempo < 2.1
+                            CompanionPanoramaFigure(kind: character, level: level, pose: waving ? .idle : pose, seconds: seconds,
+                                                    attention: waving ? .reaction(character, .greet, age: elapsed) : CrewAttention())
+                                .frame(width: 160, height: 150).padding(.bottom, 4).padding(.trailing, -8)
+                        }
                     }
                 }
-            }.allowsHitTesting(false)
+                .allowsHitTesting(false)
         }
+        .background(DirectionColor.nightDuration)
         .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
         .contentShape(Rectangle())
         .onTapGesture { showDetail?() }

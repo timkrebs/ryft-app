@@ -2,7 +2,7 @@ import SwiftUI
 
 private typealias Ink = DirectionColor
 
-/// Small vector art in the reference coordinate spaces (350 × 160 and 64 × 64).
+/// Meal icons in a 64 × 64 coordinate space.
 private struct FuelDrawing {
     var context: GraphicsContext
 
@@ -16,43 +16,6 @@ private struct FuelDrawing {
 
     func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: Color, line: Color? = nil) {
         shape(color, stroke: line) { $0.addEllipse(in: CGRect(x: x-rx, y: y-ry, width: rx*2, height: ry*2)) }
-    }
-
-    func landscape(cloud: Double, shadow: Bool) {
-        shape(Ink.fuelCloud) {
-            $0.start(140+cloud, 37); $0.bend(144+cloud, 28, 152+cloud, 31)
-            $0.bend(162+cloud, 12, 173+cloud, 31); $0.bend(181+cloud, 29, 185+cloud, 37)
-            $0.start(265+cloud, 22); $0.bend(269+cloud, 14, 274+cloud, 17)
-            $0.bend(282+cloud, 2, 291+cloud, 17); $0.bend(299+cloud, 14, 303+cloud, 22)
-        }
-        shape(Ink.fuelHills) {
-            $0.start(0, 130); $0.bend(80, 127, 160, 83); $0.bend(240, 39, 350, 78); $0.line(350, 160); $0.line(0, 160)
-        }
-        shape(Ink.fuelField) {
-            $0.start(0, 97); $0.bend(110, 70, 206, 112); $0.bend(302, 154, 350, 125); $0.line(350, 160); $0.line(0, 160)
-        }
-        shape(Ink.fuelGrass) { $0.start(90, 160); $0.bend(215, 76, 350, 97); $0.line(350, 160) }
-        shape(nil, stroke: Ink.fuelBranch, width: 6) {
-            $0.start(313, 117); $0.line(319, 37); $0.start(317, 81); $0.line(298, 58); $0.start(317, 69); $0.line(339, 45)
-        }
-        shape(Ink.fuelCrown) {
-            $0.start(288, 66)
-            $0.addCurve(to: CGPoint(x: 292, y: 30), control1: CGPoint(x: 262, y: 59), control2: CGPoint(x: 274, y: 30))
-            $0.addCurve(to: CGPoint(x: 339, y: 14), control1: CGPoint(x: 290, y: 8), control2: CGPoint(x: 319, y: -6))
-            $0.bend(348, 9, 360, 15); $0.line(360, 70); $0.bend(334, 86, 320, 67)
-        }
-        oval(291, 44, 6, 6, Ink.fuelFruit, line: Ink.fuelBranch)
-        oval(322, 21, 6, 6, Ink.fuelFruit, line: Ink.fuelBranch)
-        oval(341, 56, 6, 6, Ink.fuelFruit, line: Ink.fuelBranch)
-        shape(Ink.fuelMeadow) {
-            $0.start(0, 126); $0.bend(81, 100, 185, 128); $0.bend(289, 156, 350, 111); $0.line(350, 160); $0.line(0, 160)
-        }
-        shape(Ink.fuelBlanket) { $0.start(117, 160); $0.line(206, 137); $0.line(329, 141); $0.line(356, 160) }
-        shape(nil, stroke: Ink.fuelStripe, width: 4) {
-            $0.start(159, 154); $0.line(326, 156); $0.start(182, 146); $0.line(333, 149)
-            $0.start(213, 139); $0.line(166, 160); $0.start(246, 139); $0.line(227, 160); $0.start(280, 140); $0.line(293, 160)
-        }
-        if shadow { oval(274, 145, 35, 4, Ink.carbon.opacity(0.22)) }
     }
 
     func meal(_ slot: FuelSlot) {
@@ -131,68 +94,59 @@ struct FuelMealArt: View {
     }
 }
 
+extension View {
+    /// Keep a full-width drawing below the copy when scaled text would cover the orchard.
+    func orchardHeader(stacked: Bool, paused: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            frame(maxWidth: .infinity, minHeight: stacked ? nil : 132, alignment: .topLeading)
+                .background { if !stacked { FuelOrchard(paused: paused) } }
+            if stacked { FuelOrchard(paused: paused).frame(height: 132) }
+        }
+        .background(Ink.fuelSky[0])
+    }
+}
+
 struct FuelOrchard: View {
     let paused: Bool
-    let sunUp: Bool
+    #if DEBUG
     var motion = DirectionLoadingMotion()
     @State private var visible = false
-    @State private var elapsed = 0.0
-    @State private var start: Date?
-    #if DEBUG
     @Environment(\.companionSample) private var sample
     @Environment(\.companionDay) private var day
     private var illustrated: Bool { sample?.wrappedValue.mode == .illustrated && sample?.wrappedValue.kind != nil }
     private var still: Bool { illustrated && sample?.wrappedValue.motion == false }
-    #else
-    private let illustrated = false
-    private let still = false
-    #endif
 
     private var reduceMotion: Bool { motion.paused || still }
     private var offscreen: Bool { paused || !visible }
+    #else
+    private let still = false
+    #endif
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || offscreen)) { tick in
-            let seconds = elapsed + (start.map { max(0, tick.date.timeIntervalSince($0)) } ?? 0)
-            GeometryReader { proxy in
-                let scale = min(proxy.size.width / 350, proxy.size.height / 150)
-                ZStack(alignment: .bottomTrailing) {
-                    Circle().fill(Ink.fuelSun)
-                        .frame(width: 48 * scale, height: 48 * scale)
-                        .position(x: proxy.size.width * 246 / 350, y: proxy.size.height * (sunUp || reduceMotion ? 41 : 69) / 160)
-                        .animation(reduceMotion ? nil : DirectionMotion.Nutrition.sun, value: sunUp)
-                    Canvas { context, size in
-                        context.scaleBy(x: size.width / 350, y: size.height / 160)
-                        FuelDrawing(context: context).landscape(cloud: DirectionMotion.Nutrition.cloud(seconds), shadow: illustrated)
-                    }
-                    #if DEBUG
-                    if illustrated, let kind = sample?.wrappedValue.kind {
+        FiligreeLandscape(scene: .nutrition, paused: paused || still)
+            #if DEBUG
+            .overlay {
+                if illustrated, let kind = sample?.wrappedValue.kind {
+                    GeometryReader { proxy in
+                        let scale = min(proxy.size.width / 350, proxy.size.height / 150)
                         CrewMotionView(kind: kind, level: day.previewLevel ?? sample?.wrappedValue.level ?? 1,
                                        pose: .water, visible: !offscreen, quiet: reduceMotion, panorama: true)
                             .frame(width: 122 * scale, height: 112 * scale)
                             .position(x: proxy.size.width * 274 / 350, y: proxy.size.height * 145 / 160 - 42 * scale)
                     }
-                    #endif
                 }
             }
-        }
-        .background(LinearGradient(colors: Ink.fuelSky, startPoint: .topLeading, endPoint: .bottomTrailing))
-        .onScrollVisibilityChange(threshold: 0.1) { visible = $0 }
-        .onChange(of: reduceMotion || offscreen, initial: true) { _, stop in
-            if stop, let start {
-                elapsed += max(0, Date.now.timeIntervalSince(start))
-                self.start = nil
-            } else if !stop { start = .now }
-        }
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
+            .onScrollVisibilityChange(threshold: 0.1) { visible = $0 }
+            #endif
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
     }
 }
 
 #if DEBUG
 #Preview {
     VStack {
-        FuelOrchard(paused: false, sunUp: true).frame(width: 350, height: 150).clipped()
+        FuelOrchard(paused: false).frame(width: 350, height: 150).clipped()
         HStack { ForEach(FuelSlot.allCases, id: \.self) { FuelMealArt(slot: $0) } }
     }.directionPresented()
 }
