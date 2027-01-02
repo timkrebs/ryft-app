@@ -72,6 +72,7 @@ struct DirectionLiveSourceTests {
             "LaunchControlView.swift": ["confirmation"], // The choice of destructive confirmation dialog only.
             "DirectionLiveFuelHost.swift": ["model"],
             // Debug-only, signed-out synthetic session and its sheet. No account data or credentials.
+            "ActivityFriendsDemo.swift": ["showing", "round", "sport", "online", "cover", "manage", "recorder"],
             "JourneyPilot.swift": ["model", "presented"],
             // Opt-in internal album, owned by the account-bound tabs. No network state.
             "RitualPilot.swift": ["book", "page", "now", "failed"],
@@ -115,6 +116,17 @@ struct DirectionLiveSourceTests {
             #expect(properties.isSubset(of: allowed), "\(file.path) stores \(properties.subtracting(allowed))")
             #expect(try !DirectionSources.contains(#"\b\w*Fixtures\b|\bDirectionRoot\b|\bDirectionAppData\b"#, in: file.bare), "\(file.path)")
         }
+    }
+
+    @Test func activityFriendsRequireAnIsolatedDebugSession() throws {
+        let root = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveRoot.swift")
+        #expect(root.bare.contains("ActivityFriendsDemo { owner.demo && owner.account == nil && owner.isCurrent(in: env) }"))
+        let demo = try DirectionSources.file("Ryft/DirectionLive/ActivityFriendsDemo.swift")
+        #expect(DirectionDebugOnlyRules.problems(path: demo.path, text: demo.text).isEmpty)
+        #expect(demo.text.contains("-RyftActivityFriends"))
+        #expect(demo.bare.contains("ActivityRouteRecorder(source: DemoSource(), permitsGPS: { _ in false })"))
+        let liveAccess = #"\b(AccountBinding|AppEnvironment|AppState|AuthService|HealthKit|Analytics|ActivityCoreLocationSource|ActivityStore)\b"#
+        #expect(try !DirectionSources.contains(liveAccess, in: demo.bare))
     }
 
     @Test func companionRitualsStayLocalAndExplicitlyEnabled() throws {

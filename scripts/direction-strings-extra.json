@@ -1,5 +1,105 @@
 {
   "strings": {
+    "friends_closed": {
+      "en": "The group is closed. Your personal timer can continue.",
+      "de": "Die Runde ist geschlossen. Dein eigener Timer kann weiterlaufen."
+    },
+    "friends_title": {
+      "en": "Active together",
+      "de": "Gemeinsam aktiv"
+    },
+    "friends_entry": {
+      "en": "Invite friends or manage your group",
+      "de": "Freunde einladen oder Runde verwalten"
+    },
+    "friends_preview": {
+      "en": "Demo · No invitations will be sent",
+      "de": "Demo · Es werden keine Einladungen verschickt"
+    },
+    "friends_offline": {
+      "en": "You can keep recording offline. Reconnect to invite or admit people.",
+      "de": "Du kannst offline weiter aufzeichnen. Zum Einladen und Beitreten brauchst du eine Verbindung."
+    },
+    "friends_requests": {
+      "en": "Requests",
+      "de": "Anfragen"
+    },
+    "friends_roster": {
+      "en": "Friends and guests",
+      "de": "Freunde und Gäste"
+    },
+    "friends_link": {
+      "en": "Try a link request from Max",
+      "de": "Linkanfrage von Max simulieren"
+    },
+    "friends_privacy": {
+      "en": "Only your status and shared progress are visible. Your location, pace and health data stay private.",
+      "de": "Nur Status und gemeinsamer Fortschritt sind sichtbar. Standort, Tempo und Gesundheitsdaten bleiben privat."
+    },
+    "friends_online": {
+      "en": "Simulate connection",
+      "de": "Verbindung simulieren"
+    },
+    "friends_prepare": {
+      "en": "Prepare activity",
+      "de": "Aktivität vorbereiten"
+    },
+    "friends_live": {
+      "en": "Group in progress",
+      "de": "Runde läuft"
+    },
+    "friends_reward": {
+      "en": "One friendship point",
+      "de": "Ein Freundschaftspunkt"
+    },
+    "friends_live_goal": {
+      "en": "1 point each after 10 minutes together",
+      "de": "Je 1 Punkt ab 10 gemeinsamen Minuten"
+    },
+    "friends_ten": {
+      "en": "For 10 minutes active together",
+      "de": "Für 10 gemeinsame aktive Minuten"
+    },
+    "friends_decline": {
+      "en": "Decline request",
+      "de": "Anfrage ablehnen"
+    },
+    "friends_direct": {
+      "en": "Friend",
+      "de": "Befreundet"
+    },
+    "friends_friend_request": {
+      "en": "Friend request",
+      "de": "Freundschaftsanfrage"
+    },
+    "friends_invited": {
+      "en": "Invited",
+      "de": "Eingeladen"
+    },
+    "friends_join_request": {
+      "en": "Wants to join via link",
+      "de": "Möchte per Link beitreten"
+    },
+    "friends_joined": {
+      "en": "Joined",
+      "de": "Beigetreten"
+    },
+    "friends_invite": {
+      "en": "Invite",
+      "de": "Einladen"
+    },
+    "friends_join_demo": {
+      "en": "Simulate joining",
+      "de": "Beitritt simulieren"
+    },
+    "friends_accept": {
+      "en": "Accept",
+      "de": "Annehmen"
+    },
+    "friends_timer_demo": {
+      "en": "Demo · Timer only, no location or saving",
+      "de": "Demo · Nur Timer, ohne Standort und Speicherung"
+    },
     "live_health_paused": {
       "en": "Paused",
       "de": "Pausiert"

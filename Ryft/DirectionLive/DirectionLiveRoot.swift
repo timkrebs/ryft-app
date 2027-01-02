@@ -32,6 +32,7 @@ struct DirectionLiveTabs: View {
             })
             .modifier(DirectionLiveAthlete(owner: owner))
             #if DEBUG
+            .modifier(ActivityFriendsDemo { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
             .modifier(JourneyPilot { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
             .modifier(RitualPilot { owner.isCurrent(in: env) })
             #endif

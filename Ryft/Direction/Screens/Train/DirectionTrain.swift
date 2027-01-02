@@ -22,6 +22,7 @@ struct DirectionTrain: View {
                 TrainingRing(data: train, kind: .steps, entered: entered)
                 TrainingRing(data: train, kind: .minutes, entered: entered)
             }
+            DirectionFriendsEntry()
             if let section = train.activitySection {
                 section()
             } else {
