@@ -37,9 +37,53 @@ struct DirectionEverydayPolishTests {
         #expect(pulses == 3)
     }
 
+    @Test(arguments: [true, false])
+    func navigationStaysBrightOverDarkAndLightCards(dark: Bool) async throws {
+        let surface = dark ? DirectionColor.carbon : DirectionColor.pure
+        let bar = DirectionTabBar(active: .constant(.health)) {}
+            .padding(.horizontal, 14)
+            .frame(height: 180).background(surface)
+            .environment(\.locale, Locale(identifier: "de_DE")).directionPresented()
+        try await HostedWindow.run(width: 393, height: 180, bottomInset: 0, bar) { host in
+            try await host.settle()
+            let tabs = host.nodes().filter { $0.identifier?.hasPrefix("direction.tab.") == true }
+            #expect(tabs.count == 4 && tabs.allSatisfy { $0.frame.height >= 44 && $0.frame.width >= 44 })
+            let train = try #require(tabs.first { $0.identifier == "direction.tab.train" })
+            let sample = try #require(host.pixel(at: CGPoint(x: train.frame.midX, y: train.frame.minY - 3)))
+            #expect(sample.r > 0.96 && sample.g > 0.96 && sample.b > 0.96)
+            try captureBar(host, file: dark ? "dark" : "light")
+        }
+    }
+
+    @Test func navigationAcrossTabs() async throws {
+        let locale = Locale(identifier: "de_DE")
+        for tab in DirectionTab.allCases {
+            let studio = DirectionScenarioStore(options: .init(scenario: .device, start: .app))
+            let shell = DirectionAppShell(content: studio.content(.fixture(locale: locale)), state: studio.shellState,
+                                          sheet: .constant(nil), selection: .constant(tab), actions: studio.shellActions())
+                .environment(\.locale, locale).directionPresented()
+            try await HostedWindow.run(width: 393, height: 852, shell) { host in
+                try await host.settle()
+                let nodes = host.nodes(exposedOnly: true)
+                #expect(nodes.contains { $0.identifier == "direction.tab." + tab.rawValue && $0.isSelected })
+                #expect(nodes.contains { $0.identifier == "direction.quick-add" && $0.isEnabled })
+                try captureBar(host, file: tab.rawValue)
+            }
+        }
+    }
+
+    private func captureBar(_ host: HostedWindow, file: String) throws {
+        let folder = DirectionSources.repo.appendingPathComponent("build/BarReview")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+            host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+        }
+        try #require(image.pngData()).write(to: folder.appendingPathComponent(file + ".png"))
+    }
+
     @Test func quickAddKeepsItsTargetAndAcceptsRepeatedActivation() async throws {
         var opens = 0
-        let bar = DirectionTabBar(active: .constant(.today), backdrop: DirectionColor.cloud) { opens += 1 }
+        let bar = DirectionTabBar(active: .constant(.today)) { opens += 1 }
             .environment(\.directionQuietMotion, true)
         try await HostedWindow.run(width: 393, height: 200, bottomInset: 0, bar) { host in
             let add = try #require(host.nodes().first { $0.identifier == "direction.quick-add" })

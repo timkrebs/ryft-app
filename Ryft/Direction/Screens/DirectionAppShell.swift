@@ -197,7 +197,7 @@ private struct DirectionTabShell: View {
                             .modifier(DirectionTabLifetime(needed: tab == .today || tab == active || paths[tab]?.isEmpty == false))
                     }
                     if paths[active]?.last?.profilePage == nil {
-                        DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width),
+                        DirectionTabBar(active: Binding(get: { active }, set: select),
                                         comingSoon: state.comingSoon.contains(.fuel) ? [.fuel] : []) {
                             if cover == nil, pendingCover == nil, sheet == nil {
                                 withTransaction(\.disablesAnimations, reduceMotion) { sheet = .quickAdd }
@@ -921,13 +921,6 @@ private struct DirectionTabShell: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
-        }
-    }
-
-    private func glassBackdrop(width: CGFloat) -> some View {
-        GeometryReader { surface in
-            let origin = surface.frame(in: .named("DirectionShell")).origin
-            backdrop(width: width, origin: origin)
         }
     }
 
