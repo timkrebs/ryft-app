@@ -43,6 +43,8 @@ struct DirectionProfilePage: View {
     @State var scorePage: DirectionIntroPage? = .welcome
     @State var presentation: DirectionProfilePresentation?
     @State var isRescoring = false
+    @State var connectingHealth = false
+    @State var healthConnectionFailed = false
     @State var editor: DirectionProfileEdit?
     @State var confirmsScheduleExit = false
     @State var showsConsentActions = false

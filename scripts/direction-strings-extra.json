@@ -1,5 +1,21 @@
 {
   "strings": {
+    "live_health_paused": {
+      "en": "Paused",
+      "de": "Pausiert"
+    },
+    "live_health_reconnect": {
+      "en": "Connect Apple Health",
+      "de": "Apple Health verbinden"
+    },
+    "live_health_deferred_detail": {
+      "en": "Import is paused on this iPhone. Connecting lets RYFT sync the data you share in Apple Health with this account. Earlier permissions may still apply.",
+      "de": "Der Import auf diesem iPhone pausiert. Wenn du Apple Health verbindest, kann RYFT freigegebene Daten mit diesem Konto synchronisieren. Frühere Freigaben können noch gelten."
+    },
+    "live_health_retry": {
+      "en": "Import is still paused. Try connecting Apple Health again.",
+      "de": "Der Import bleibt pausiert. Versuche erneut, Apple Health zu verbinden."
+    },
     "learn_brand": {
       "en": "RYFT Knowledge",
       "de": "RYFT Wissen"

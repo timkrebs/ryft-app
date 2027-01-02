@@ -353,6 +353,8 @@ struct DirectionLiveMeasurementTests {
 
     @Test func healthAndDevicesUseTheAccountsMeasurementsAndSourceKinds() throws {
         let rig = DirectionProfileTestRig()
+        rig.env.settings.healthIntroDone = true
+        rig.env.settings.healthIntroDeclined = false
         let detail = Self.seedDay(rig.state)
         let old = rig.clock.now().addingTimeInterval(-3600)
         var user = MockData.user

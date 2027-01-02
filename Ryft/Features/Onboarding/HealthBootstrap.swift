@@ -17,14 +17,14 @@ enum HealthBootstrap {
 
     /// An explicit request from Today or Profile can reopen a deferred intro.
     @MainActor
-    static func requestAccess(in env: AppEnvironment, using health: HealthStore) async {
+    static func requestAccess(in env: AppEnvironment, using health: HealthStore, allowed: () -> Bool = { true }) async {
         let owner = AccountBinding(env)
-        guard !owner.demo, owner.account != nil, !env.auth.isLeaving, !Task.isCancelled else { return }
+        guard !owner.demo, owner.account != nil, !env.auth.isLeaving, !Task.isCancelled, allowed() else { return }
         do {
             try await health.requestAuthorization()
             guard owner.isCurrent(in: env), !Task.isCancelled, !env.auth.isLeaving,
                   await health.accessStatus() == .asked,
-                  owner.isCurrent(in: env), !Task.isCancelled, !env.auth.isLeaving else { return }
+                  owner.isCurrent(in: env), !Task.isCancelled, !env.auth.isLeaving, allowed() else { return }
             // Only this session's explicit reconnect can lift its own deferral.
             env.settings.healthIntroDone = true
             env.settings.healthIntroDeclined = false

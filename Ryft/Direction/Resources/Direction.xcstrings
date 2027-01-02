@@ -25070,6 +25070,74 @@
         }
       }
     },
+    "live_health_deferred_detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import auf diesem iPhone pausiert. Wenn du Apple Health verbindest, kann RYFT freigegebene Daten mit diesem Konto synchronisieren. Frühere Freigaben können noch gelten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import is paused on this iPhone. Connecting lets RYFT sync the data you share in Apple Health with this account. Earlier permissions may still apply."
+          }
+        }
+      }
+    },
+    "live_health_paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "live_health_reconnect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Apple Health"
+          }
+        }
+      }
+    },
+    "live_health_retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import bleibt pausiert. Versuche erneut, Apple Health zu verbinden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import is still paused. Try connecting Apple Health again."
+          }
+        }
+      }
+    },
     "live_loading" : {
       "extractionState" : "manual",
       "localizations" : {
