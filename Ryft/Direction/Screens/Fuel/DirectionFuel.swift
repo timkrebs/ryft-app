@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct DirectionFuel: View {
+    #if DEBUG
+    @Environment(\.ritualInput) private var rituals
+    #endif
     @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.locale) private var locale
     private let data: DirectionFuelData
@@ -14,6 +17,9 @@ struct DirectionFuel: View {
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
+            #if DEBUG
+            if let rituals { RitualHero(input: rituals, scene: .nutrition) }
+            #endif
             if isComingSoon {
                 previewCard
                     .accessibilityElement(children: .combine)
@@ -37,7 +43,11 @@ struct DirectionFuel: View {
                 }
                 .foregroundStyle(DirectionColor.carbon)
                 .padding(DirectionSpacing.cardPadding)
+                #if DEBUG
+                .orchardHeader(stacked: typeSize > .large, hasRitual: rituals != nil)
+                #else
                 .orchardHeader(stacked: typeSize > .large)
+                #endif
                 Text("log_meals_and_follow_your_targets", tableName: "Direction")
                     .directionText(.bodyM)
                     .foregroundStyle(DirectionColor.carbon)
@@ -52,7 +62,11 @@ struct DirectionFuel: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("daily_balance", tableName: "Direction").directionText(.cardTitle)
                     .padding(DirectionSpacing.cardPadding)
+                    #if DEBUG
+                    .orchardHeader(stacked: typeSize > .large, hasRitual: rituals != nil)
+                    #else
                     .orchardHeader(stacked: typeSize > .large)
+                    #endif
                     .padding(.bottom, DirectionSpacing.cardPadding)
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: 0))

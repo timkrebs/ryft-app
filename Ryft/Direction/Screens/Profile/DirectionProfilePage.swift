@@ -27,6 +27,9 @@ extension View {
 }
 
 struct DirectionProfilePage: View {
+    #if DEBUG
+    @Environment(\.ritualSwitch) var ritualSwitch
+    #endif
     let profile: DirectionProfileInput
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
