@@ -350,7 +350,10 @@ struct DirectionLiveHostedTests {
     }
 
     @Test func manualOnlyQuickAddOffersLoggingWithoutAnEmptyWorkoutPicker() async throws {
-        let rig = Rig(extraFlags: [.trainEnabled: false, .activitiesRecording: false, .todayMyDay: true, .activitiesManual: true])
+        // A running preview workout legitimately keeps Start workout available for resuming.
+        let rig = Rig(extraFlags: [.trainEnabled: false, .activitiesRecording: false, .todayMyDay: true, .activitiesManual: true],
+                      isolatedTrain: true)
+        try #require(rig.train.active == nil)
         try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
             try await tapLive("direction.quick-add", in: window)
             try await window.wait("Quick Add offers manual logging") { Self.liveNode("direction.quick.activity", in: window) != nil }
