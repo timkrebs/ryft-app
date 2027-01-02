@@ -27,28 +27,36 @@ struct DirectionFriendsProgress: View {
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1, paused: !reading.ticking || scene != .active)) { context in
-            let seconds = reading.seconds(reading.ticking ? context.date : .now)
-            let spoken = Duration.seconds(Int(seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
-            VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
-                HStack {
-                    Text("friends_shared", tableName: "Direction").directionText(.bodyMStrong)
-                    Spacer()
-                    if accessory { DirectionIconView(.right).accessibilityHidden(true) }
-                }
-                Text(String(DirectionWorkoutFormat.clock(seconds, padded: true))).directionText(.titleSection)
-                    .monospacedDigit()
-                    .accessibilityLabel(Text(String(spoken)))
-                ProgressView(value: min(seconds, 600), total: 600).tint(DirectionColor.carbon).accessibilityHidden(true)
-                Text(reading.hint(reached: seconds >= 600), tableName: "Direction").directionText(.labelMedium)
+        if reading.ticking && scene == .active {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                display(at: context.date)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .multilineTextAlignment(.leading)
-            .foregroundStyle(DirectionColor.carbon)
-            .padding(DirectionSpacing.controlPadding)
-            .background(DirectionColor.nightDuration, in: RoundedRectangle(cornerRadius: DirectionRadius.card))
-            .accessibilityElement(children: .combine)
+        } else {
+            display(at: .now)
         }
+    }
+
+    private func display(at date: Date) -> some View {
+        let seconds = reading.seconds(date)
+        let spoken = Duration.seconds(Int(seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
+        return VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+            HStack {
+                Text("friends_shared", tableName: "Direction").directionText(.bodyMStrong)
+                Spacer()
+                if accessory { DirectionIconView(.right).accessibilityHidden(true) }
+            }
+            Text(String(DirectionWorkoutFormat.clock(seconds, padded: true))).directionText(.titleSection)
+                .monospacedDigit()
+                .accessibilityLabel(Text(String(spoken)))
+            ProgressView(value: min(seconds, 600), total: 600).tint(DirectionColor.carbon).accessibilityHidden(true)
+            Text(reading.hint(reached: seconds >= 600), tableName: "Direction").directionText(.labelMedium)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .multilineTextAlignment(.leading)
+        .foregroundStyle(DirectionColor.carbon)
+        .padding(DirectionSpacing.controlPadding)
+        .background(DirectionColor.nightDuration, in: RoundedRectangle(cornerRadius: DirectionRadius.card))
+        .accessibilityElement(children: .combine)
     }
 }
 
