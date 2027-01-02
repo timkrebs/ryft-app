@@ -567,6 +567,50 @@ struct TodayPendingPathTests {
         #expect(h.statusReads == 0 && h.state.syncTodayReloadedAt == nil)
     }
 
+    enum DuringDayRetry: CaseIterable, Sendable {
+        case unchanged, background, withdrawal, switchAccount, newerPendingStatus
+    }
+
+    @Test(arguments: DuringDayRetry.allCases)
+    func manualRetryRevalidatesAccessAndStatusBeforeReadingAgain(change: DuringDayRetry) async throws {
+        let accounts = Switches()
+        let h = Harness(switches: accounts)
+        h.state.bindAccountHooks(accounts.auth, apiStatus: APIStatus())
+        let owner = AccountBinding(h.state.env)
+        h.scores()
+        var attempts = 0
+        h.state.activeNutritionBriefing = (UUID(), {
+            attempts += 1
+            return attempts == 2
+        })
+        let check = Task { try await h.pipeline.recheckScores(binding: owner) }
+        defer { check.cancel() }
+        try #require(await eventually { attempts == 1 && h.clock.pendingUptimeDeadlines.contains(.seconds(2)) })
+        let reads = h.api.count("day")
+        try #require(reads == 1 && h.state.syncTodayReloadedAt == nil)
+
+        switch change {
+        case .unchanged: break
+        case .background: await h.pipeline.windDown()
+        case .withdrawal: h.state.env.consent.withdrawalRequestStarted()
+        case .switchAccount: await h.switches(.anotherAccount, accounts)
+        case .newerPendingStatus:
+            h.lists()
+            let pending = try await h.api.syncStatus()
+            try #require(h.state.setSyncStatus(pending, askedAt: h.clock.now()))
+        }
+        let statusReads = h.statusReads
+        h.clock.advance(by: .seconds(2))
+        try await check.value
+
+        let retry = change == .unchanged
+        #expect(attempts == (retry ? 2 : 1))
+        #expect(h.api.count("day") == reads + (retry ? 1 : 0))
+        #expect((h.state.syncTodayReloadedAt != nil) == retry)
+        #expect(h.statusReads == statusReads && h.api.count("sync") == 0 && h.health.pageReads == 0)
+        if change == .withdrawal { h.state.env.consent.withdrawalRequestEnded() }
+    }
+
     @Test func manualScoreCheckCannotReloadTheNewAccount() async throws {
         let accounts = Switches()
         let h = Harness(switches: accounts)
