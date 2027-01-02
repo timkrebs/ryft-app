@@ -128,13 +128,15 @@ enum MyDayShotFixtures {
     static func past(daysBack: Int) -> MyDayContent {
         let day = DayFormat.shift(MockMyDay.today, days: -daysBack)
         return MyDayContent(day: day, isToday: false, phase: .ready, items: MockMyDay.items(daysBack: daysBack),
-                            dayStrain: strain(day), title: Fmt.dayTitle(day), isYesterday: daysBack == 1)
+                            dayStrain: strain(day), title: Fmt.dayTitle(day, today: MockMyDay.today, calendar: MockData.calendar),
+                            isYesterday: daysBack == 1)
     }
 
     static func missingNight(daysBack: Int) -> MyDayContent {
         let day = DayFormat.shift(MockMyDay.today, days: -daysBack)
         return MyDayContent(day: day, isToday: false, phase: .ready, items: MockMyDay.items(daysBack: daysBack, sleep: false),
-                            dayStrain: strain(day), title: Fmt.dayTitle(day), isYesterday: daysBack == 1)
+                            dayStrain: strain(day), title: Fmt.dayTitle(day, today: MockMyDay.today, calendar: MockData.calendar),
+                            isYesterday: daysBack == 1)
     }
 
     private static func strain(_ day: Date) -> Double? {
