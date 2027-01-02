@@ -9,6 +9,15 @@ final class WorkoutDetailViewModel {
     let workout: Workout
     let sessionRPE: SessionRPEModel
     private let state: AppState
+    private let owner: AccountBinding
+    private let generation: Int
+    private var loading = false
+    private(set) var missingOnServer = false
+
+    private var isCurrent: Bool {
+        owner.isCurrent(in: state.env) && state.repository.accountGeneration == generation
+            && !state.env.auth.isLeaving && !state.env.auth.isDeletingAccount && state.env.auth.owedWipe == nil
+    }
     private(set) var loaded = false
     /// Why the last load brought no detail; nil after an answer.
     private var loadFailure: SleepLoadFailure?
@@ -16,12 +25,14 @@ final class WorkoutDetailViewModel {
     init(workout: Workout, state: AppState) {
         self.workout = workout
         self.state = state
+        owner = AccountBinding(state.env)
+        generation = state.repository.accountGeneration
         sessionRPE = SessionRPEModel(env: state.env, workoutID: workout.id,
                                      workout: state.cachedWorkoutDetail(workout)?.workout ?? workout, repository: state.repository)
     }
 
     /// Cached curve and zones (SwiftData), once fetched.
-    var detail: WorkoutDetail? { state.cachedWorkoutDetail(workout) }
+    var detail: WorkoutDetail? { isCurrent && !missingOnServer ? state.cachedWorkoutDetail(workout) : nil }
     var isLoading: Bool { detail == nil && !loaded }
     /// Loaded and still no detail: it couldn't load (outlines and the app's calm sentence with its button, as Strain's
     /// failed day), never "no zones" or "no series". Signed out without demo data, nothing was asked: Sign in.
@@ -33,24 +44,67 @@ final class WorkoutDetailViewModel {
     var isOffline: Bool { !state.isDemo && !state.env.connectivity.isOnline }
     var numeralStyle: DotNumeral.Style { state.env.settings.heroNumerals.style }
 
-    var board: WorkoutBoard { WorkoutBoard(workout: workout, detail: detail, isLoading: isLoading, failure: failure) }
+    var board: WorkoutBoard {
+        // The detail can supply derived pulse values. An older cached detail must not
+        // override a corrected day, and the session link still belongs to the gated list.
+        var row = workout
+        if let latest = detail?.workout, latest.id == workout.id,
+           let readAt = state.repository.workoutFetchedAt(workout.id) {
+            let day = DayFormat.string(from: workout.start)
+            if readAt >= (state.repository.detailFetchedAt(day) ?? .distantPast) {
+                row = latest
+                row.sessionId = workout.sessionId
+                row.muscularLoad = row.muscularLoad ?? workout.muscularLoad
+            }
+        }
+        return WorkoutBoard(workout: row, detail: detail, isLoading: isLoading, failure: failure)
+    }
 
     /// Fetches the curve and zones (none when cached and fresh). Until they arrive the list's fields stand in; a retry
     /// shows the outlines again until it answers.
     func load() async {
+        guard isCurrent, !loading, !Task.isCancelled else { return }
+        loading = true
+        defer { loading = false }
         loaded = false
         loadFailure = nil
         do {
-            try await state.repository.refreshWorkout(workout.id)
+            let online = !isOffline
+            try await state.repository.refreshWorkout(workout.id, force: missingOnServer)
+            guard isCurrent, !Task.isCancelled else { return }
+            if online { missingOnServer = false }
         } catch where error.isCancellation {
             // The page went away: nothing to show.
             return
+        } catch where (error as? APIError)?.status == 404 {
+            guard isCurrent, !Task.isCancelled else { return }
+            missingOnServer = true
+            loadFailure = await reconcileMissingWorkout()
         } catch {
             loadFailure = SleepLoadFailure(error, isOnline: state.isDemo || state.env.connectivity.isOnline,
                                            isDemo: state.isDemo, at: state.env.clock.now())
         }
+        guard isCurrent, !Task.isCancelled else { return }
         if let detail { sessionRPE.seed(from: detail.workout, readAt: state.repository.workoutFetchedAt(workout.id)) }
         loaded = true
+    }
+
+    // A folded or deleted ID can remain in the cached day. Re-read that day once, even
+    // when fresh. Never transfer an effort rating, or guess a replacement by time or distance.
+    private func reconcileMissingWorkout() async -> SleepLoadFailure? {
+        let start = workout.start
+        let key = DayFormat.string(from: start)
+        let day = try? await state.repository.refreshDay(start, mode: .changed(since: state.env.clock.now()),
+                                                          requireNetworkResult: true)
+        guard isCurrent, !Task.isCancelled else { return nil }
+        guard let day, day.score.day == key else {
+            return SleepLoadFailure(message: String(localized: "train_workout_refresh_failed", table: "Direction"),
+                                    systemImage: "arrow.clockwise", details: nil, action: .retry)
+        }
+        let listed = day.workouts.contains { $0.id == workout.id }
+        let text = listed ? String(localized: "train_workout_detail_missing", table: "Direction")
+            : String(localized: "train_workout_missing", table: "Direction")
+        return SleepLoadFailure(message: text, systemImage: "info.circle", details: nil, action: listed ? .retry : .noButton)
     }
 
     func signIn() async {

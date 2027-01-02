@@ -351,7 +351,7 @@ struct SleepLoadFailure: Equatable {
                   action: reason.action(isDemo: isDemo))
     }
 
-    private init(message: String, systemImage: String, details: String?, action: RefreshIssue.Reason.Action) {
+    init(message: String, systemImage: String, details: String?, action: RefreshIssue.Reason.Action) {
         self.message = message
         self.systemImage = systemImage
         self.details = details

@@ -66,7 +66,7 @@ extension DirectionLiveTrain {
             case .sleep, .missingSleep: return nil
             }
             let status = item.start > now ? String(localized: "Pending", locale: locale)
-                : activityStatus(item, running: running, waiting: waiting)
+                : activityStatus(item, running: running, waiting: waiting, scoring: detail?.score.scoringState)
             var row = activity(item, minutes: minutes, status: status)
             if let sets, sets > 0 {
                 row.measurement = Self.localized("training_sets", locale: locale, sets)
@@ -77,7 +77,7 @@ extension DirectionLiveTrain {
         }
     }
 
-    private func activityStatus(_ item: MyDayItem, running: Bool, waiting: Bool) -> String? {
+    private func activityStatus(_ item: MyDayItem, running: Bool, waiting: Bool, scoring: ScoringState?) -> String? {
         if running { return String(localized: "In progress", locale: locale) }
         if case .failed = item.upload { return String(localized: "Last sync failed", locale: locale) }
         if case .pending(.notAvailableYet) = item.upload {
@@ -85,7 +85,13 @@ extension DirectionLiveTrain {
         }
         if case .pending = item.upload { return String(localized: "Waiting to sync", locale: locale) }
         if waiting { return String(localized: "Waiting to sync", locale: locale) }
-        if item.strain == .pending { return String(localized: "Strain pending", locale: locale) }
+        if item.strain == .pending {
+            // A missing tracker value alone tells us nothing about the scoring queue.
+            if case .workout = item.kind, scoring != .pending {
+                return DirectionDetailFormat.text("train_strain_unavailable", locale: locale)
+            }
+            return String(localized: "Strain pending", locale: locale)
+        }
         return nil
     }
 

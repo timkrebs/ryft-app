@@ -313,8 +313,12 @@ struct DirectionStringTableTests {
             "pulse_check", "pulse_checking", "pulse_check_hint", "pulse_check_busy", "pulse_check_pending", "pulse_check_failed",
         ]
         #expect(keys.filter { $0.hasPrefix("pulse_check") } == scoreStatus)
-        #expect(keys.subtracting(guide).subtracting(friends).count == 3792)
-        #expect(keys.count == 3833, "the catalog holds \(keys.count) keys")
+        let workoutStatus: Set<String> = [
+            "train_strain_unavailable", "train_workout_missing", "train_workout_detail_missing", "train_workout_refresh_failed",
+        ]
+        #expect(workoutStatus.isSubset(of: keys))
+        #expect(keys.subtracting(guide).subtracting(friends).subtracting(workoutStatus).count == 3792)
+        #expect(keys.count == 3837, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }
