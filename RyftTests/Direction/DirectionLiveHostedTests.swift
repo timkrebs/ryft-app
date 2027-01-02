@@ -3430,8 +3430,13 @@ struct DirectionLiveHostedTests {
         let root = content.environment(\.locale, locale).directionPresented()
         try await rig.withWindow(root) { window in
             if page == .noDevice { try await tapGate("wear.tile.no-device", in: window) }
-            // The consent for sex and weight is the page after the birth year.
-            if page == .aboutYouConsent { try await tapAboutYou("aboutYou.continue", in: window) }
+            if page == .aboutYouConsent {
+                // A prefilled year enables Continue before the wheel and its actions have settled.
+                try await showsAboutYou("birthYear", in: window)
+                try await tapAboutYou("aboutYou.continue", in: window)
+                try await showsAboutYou("consent", in: window)
+                #expect(api.consentPosts.isEmpty && api.mePatches.isEmpty)
+            }
             if page == .consent {
                 // Figma shows the state after choosing health-data processing.
                 try await tapGate("consent.healthData", in: window)
