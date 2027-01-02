@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import Ryft
 
 @MainActor
@@ -16,6 +18,37 @@ struct SyncPulseTests {
             #expect(!signal.finished)
             #expect(!signal.running)
             #expect(signal.coverage == nil)
+        }
+    }
+
+    @Test(arguments: ["de_DE", "en_US"], [false, true])
+    func lateScoresHaveAStatusCheckSeparateFromUploadRetry(language: String, large: Bool) async throws {
+        let locale = Locale(identifier: language)
+        var taps = 0
+        let line = DirectionSyncLine.scoresPending(lastSynced: now.addingTimeInterval(-240))
+        let signal = SyncSignal(line: line)
+        #expect(!signal.offersRetry && !signal.running && !signal.finished)
+        let check = SyncScoreCheck(state: .ready) { taps += 1 }
+        let panel = SyncPulse(signal: signal, now: now, sample: 1, retry: { Issue.record("Unexpected upload") }, scoreCheck: check)
+            .padding(14).background(DirectionColor.cloud).directionPresented()
+            .environment(\.locale, locale).environment(\.dynamicTypeSize, large ? .accessibility2 : .large)
+        try await HostedWindow.run(width: large ? 320 : 393, height: large ? 930 : 390, panel) { host in
+            try await host.settle()
+            let nodes = host.nodes()
+            let button = try #require(nodes.first { $0.identifier == "direction.sync.checkScores" })
+            #expect(button.label == (language == "de_DE" ? "Status prüfen" : "Check status"))
+            #expect(button.frame.height >= 44)
+            #expect(!nodes.contains { $0.identifier == "direction.sync.retry" })
+            #expect(nodes.contains { $0.identifier == "direction.sync.scoreMessage" && !$0.label.isEmpty })
+            let folder = DirectionSources.repo.appendingPathComponent("build/ScoreReview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+                    host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("score-\(language)-\(large).png"))
+            }
+            #expect(button.activate())
+            try #require(await eventually { taps == 1 })
         }
     }
 

@@ -158,6 +158,59 @@ struct DirectionLiveRefreshTests {
         #expect(rig.api.count("sync") == 1)
     }
 
+    @Test func delayedScoreCheckKeepsTheDayUntilCurrentWithoutUploadingAgain() async throws {
+        let rig = RefreshRig()
+        let previous = rig.scoreStatus(pending: true)
+        rig.state.syncStatus = previous
+        rig.api.syncStatusOverride = previous
+        try #require(rig.line?.kind == .scoresPending)
+        await rig.checkScores()
+        #expect(rig.refresh.scoreCheck == .pending)
+        #expect(rig.api.count("syncStatus") == 1 && rig.api.count("day") == 0)
+        #expect(rig.line?.kind == .scoresPending && rig.state.syncTodayReloadedAt == nil)
+
+        rig.clock.advance(by: .seconds(15))
+        rig.api.syncStatusOverride = rig.scoreStatus(pending: false)
+        await rig.checkScores()
+        #expect(rig.refresh.scoreCheck == .ready)
+        #expect(rig.api.count("syncStatus") == 2 && rig.api.count("day") == 1)
+        #expect(rig.state.syncTodayReloadedAt == rig.clock.now())
+        #expect(rig.line?.kind == .synced)
+        await rig.checkScores()
+        #expect(rig.api.count("syncStatus") == 2 && rig.api.count("sync") == 0)
+    }
+
+    @Test func aFailedScoreCheckLeavesTheLastReadingAndDoesNotRetryAnUpload() async {
+        let rig = RefreshRig()
+        let pending = rig.scoreStatus(pending: true)
+        rig.state.syncStatus = pending
+        rig.api.faults["syncStatus"] = .init(.status(429, retryAfter: 20), times: 1)
+        await rig.checkScores()
+        #expect(rig.refresh.scoreCheck == .failed)
+        #expect(rig.state.syncStatus == pending)
+        #expect(rig.api.count("syncStatus") == 1 && rig.api.count("sync") == 0 && rig.api.count("day") == 0)
+    }
+
+    @Test func delayedScoreChecksCoalesceAndStayBoundToTheCurrentSession() async throws {
+        let rig = RefreshRig()
+        rig.state.syncStatus = rig.scoreStatus(pending: true)
+        rig.api.syncStatusOverride = rig.scoreStatus(pending: false)
+        let hold = RequestHold()
+        defer { hold.release() }
+        rig.api.beforeSyncStatus = { await hold.wait() }
+        let check = Task { await rig.checkScores() }
+        try #require(await eventually { hold.waiting == 1 })
+        #expect(rig.refresh.scoreCheck == .checking)
+        await rig.checkScores()
+        hold.release()
+        await check.value
+        #expect(rig.api.count("syncStatus") == 1 && rig.api.count("day") == 1 && rig.api.count("sync") == 0)
+        let offline = RefreshRig(online: false)
+        offline.state.syncStatus = offline.scoreStatus(pending: true)
+        await offline.checkScores()
+        #expect(offline.api.count("syncStatus") == 0 && offline.api.count("sync") == 0)
+    }
+
     @Test func screenReadsCanFinishAfterThePullCap() async throws {
         let rig = RefreshRig()
         let hold = RequestHold()
@@ -305,6 +358,19 @@ private final class RefreshRig {
     var line: DirectionSyncLine? {
         DirectionLiveSyncLine.current(state: state, screens: screens, online: env.connectivity.isOnline,
                                       working: false, refreshing: refresh.isRunning)
+    }
+
+    func checkScores() async {
+        await refresh.checkScores(in: state, screens: screens, owner: AccountBinding(env))
+    }
+
+    func scoreStatus(pending: Bool) -> SyncStatus {
+        let day = DayFormat.string(from: clock.now())
+        let last = clock.now().addingTimeInterval(-240)
+        let today = TodayState(day: day, state: pending ? .pending : .scored, scoredAt: pending ? nil : clock.now(), modelVersion: "test")
+        return SyncStatus(gate: nil, lastSyncAt: last, lastSyncDevice: nil, latest: [:], today: today,
+                          pendingDays: pending ? [day] : [], expectedWithinSec: 20, resyncRequestedAt: nil,
+                          freshness: pending ? .scoresPending : .current, scoresPendingSince: pending ? last : nil)
     }
 
     func pull(sync: () async -> Void, read: @escaping @MainActor () async -> Void) async {

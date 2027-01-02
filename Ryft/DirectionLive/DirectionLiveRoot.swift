@@ -219,6 +219,11 @@ private struct DirectionLiveShell: View {
         syncHeader.phase = SyncSignal.Phase.live(screens.sync.phase)
         syncHeader.completedRevision = syncPresentation.completedRevision
         syncHeader.canRetry = !refresh.retryingPulse && !refresh.isRunning && !screens.homeSync.runInFlight
+        if rawLine?.kind == .scoresPending, syncHeader.line?.kind == .scoresPending, syncHeader.canRetry {
+            syncHeader.scoreCheck = SyncScoreCheck(state: refresh.scoreCheck) {
+                Task { await refresh.checkScores(in: state, screens: screens, owner: owner) }
+            }
+        }
         syncHeader.claimPulse = {
             guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount,
                   owner.demo || env.auth.isSignedIn else { return false }
@@ -253,6 +258,9 @@ private struct DirectionLiveShell: View {
             .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
             .environment(\.directionSyncHeader, syncHeader)
             .environment(\.directionRefresh, refreshPage)
+            .onChange(of: rawLine?.kind) { _, kind in
+                if kind != .scoresPending { refresh.clearScoreFeedback() }
+            }
             .onChange(of: hideKey) { _, key in
                 let next = DirectionLiveSyncLine.pullHide(current: pullHide, key: key)
                 guard next != pullHide else { return }

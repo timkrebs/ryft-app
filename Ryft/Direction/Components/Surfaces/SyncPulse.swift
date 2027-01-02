@@ -9,6 +9,7 @@ struct SyncPulse: View {
     var sample: Double?
     var toggle: () -> Void = {}
     var retry: (() -> Void)?
+    var scoreCheck: SyncScoreCheck?
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var zone
     @Environment(\.dynamicTypeSize) private var size
@@ -141,7 +142,9 @@ struct SyncPulse: View {
                 if signal.finished { stroke([(-5, 0), (-1, 4), (6, -4)]).frame(height: 18).accessibilityHidden(true) }
                 if signal.warning { Text(String("!")).bold().accessibilityHidden(true) }
             }.foregroundStyle(signal.accent).monospacedDigit()
-            if let retry, signal.offersRetry {
+            if signal.line.kind == .scoresPending, let scoreCheck {
+                scoreStatus(scoreCheck)
+            } else if let retry, signal.offersRetry {
                 Button(action: retry) {
                     Text(String(copy("pulse_retry"))).font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(DirectionColor.carbon).background(signal.accent, in: RoundedRectangle(cornerRadius: 13))
@@ -151,6 +154,28 @@ struct SyncPulse: View {
         .foregroundStyle(DirectionColor.pure)
         .padding(.horizontal, 16).padding(.top, 5).padding(.bottom, 14)
         .background(DirectionColor.pulsePanel, in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    private func scoreStatus(_ check: SyncScoreCheck) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(String(copy(check.state.message))).font(.subheadline)
+                .foregroundStyle(DirectionColor.pure).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("direction.sync.scoreMessage")
+            Button(action: check.perform) {
+                Text(String(copy(check.state == .checking ? "pulse_checking" : "pulse_check")))
+                    .font(.subheadline.bold()).multilineTextAlignment(.center).padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(DirectionColor.carbon).background(signal.accent, in: RoundedRectangle(cornerRadius: 13))
+            }
+            .buttonStyle(.plain).disabled(check.state == .checking)
+            .accessibilityIdentifier("direction.sync.checkScores")
+        }
+        .padding(.top, 10)
+        .onChange(of: check.state) { _, state in
+            if state == .pending || state == .failed {
+                AccessibilityNotification.Announcement(copy(state.message)).post()
+            }
+        }
     }
 
     private var watch: some View {
@@ -199,6 +224,17 @@ struct SyncFold: Layout {
 }
 
 #if DEBUG
+#Preview("Delayed scores") {
+    let signal = SyncSignal(line: .scoresPending(lastSynced: .now.addingTimeInterval(-240)))
+    ScrollView {
+        VStack {
+            ForEach([SyncScoreCheck.State.ready, .checking, .pending, .failed], id: \.self) { state in
+                SyncPulse(signal: signal, now: .now, scoreCheck: .init(state: state, perform: {}))
+            }
+        }.padding()
+    }.directionPresented()
+}
+
 #Preview("Sync details") {
     let signal = SyncSignal(line: .catchingUp(syncedTo: nil, fraction: 61.0 / 90))
     VStack {

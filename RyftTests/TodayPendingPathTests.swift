@@ -485,6 +485,83 @@ struct TodayPendingPathTests {
         #expect(h.statusReads == 2 && h.state.syncTodayReloadedAt == currentAsked)
     }
 
+    @Test func manualCheckAfterTheLastFollowUpFinishesWithoutReopeningOrUploading() async throws {
+        let h = Harness(expected: 180)
+        try await cutOffHomeScoring(h)
+        for (next, count) in [(185, 1), (195, 2), (225, 3)] {
+            h.clock.advance(by: .seconds(next) - h.clock.uptime())
+            try #require(await eventually { h.statusReads == count })
+            if count < 3 {
+                let deadline = Duration.seconds(count == 1 ? 195 : 225)
+                try #require(await eventually { h.clock.pendingUptimeDeadlines.contains(deadline) })
+            }
+        }
+        try #require(await eventually { h.state.syncStatus?.today.state == .pending && h.clock.pendingSleeps == 0 })
+        let reads = h.health.pageReads
+        h.clock.advance(by: .seconds(15))
+        h.scores()
+        try await h.pipeline.recheckScores(binding: AccountBinding(h.state.env))
+        #expect(h.statusReads == 4 && h.api.count("sync") == 1 && h.health.pageReads == reads)
+        #expect(h.state.syncTodayReloadedAt == h.clock.now() && h.state.syncStatus?.today.state == .scored)
+    }
+
+    @Test func aLatePushChecksThePreviousPendingStatusOnceAfterCacheExpiry() async throws {
+        let h = Harness(expected: 180)
+        try await cutOffHomeScoring(h)
+        h.clock.advance(by: .seconds(5))
+        try #require(await eventually { h.statusReads == 1 && h.state.syncStatus?.today.state == .pending })
+        let reads = h.health.pageReads
+        h.scores()
+        let push = await h.pushes(h.today)
+        _ = await push.value
+        try #require(await eventually { h.clock.pendingUptimeDeadlines.contains(.seconds(195)) })
+        h.clock.advance(by: .seconds(9))
+        #expect(h.statusReads == 1 && h.state.syncStatus?.today.state == .pending)
+        h.clock.advance(by: .seconds(1))
+        try #require(await eventually { h.state.syncTodayReloadedAt == h.clock.now() })
+        h.clock.advance(by: .seconds(120))
+        #expect(h.state.syncStatus?.today.state == .scored && h.statusReads == 2)
+        #expect(h.health.pageReads == reads && h.api.count("sync") == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func aLatePushDoesNotRecheckAcrossBackgroundOrAccountChange(background: Bool) async throws {
+        let accounts = Switches()
+        let h = Harness(expected: 180, switches: accounts)
+        h.state.bindAccountHooks(accounts.auth, apiStatus: APIStatus())
+        try await cutOffHomeScoring(h)
+        h.scores()
+        let push = await h.pushes(h.today)
+        _ = await push.value
+        try #require(await h.pipeline.hasScoringFollowUp)
+        if background {
+            await h.pipeline.windDown()
+        } else {
+            await h.switches(.anotherAccount, accounts)
+            await h.pipeline.cancelStaleFollowUp()
+        }
+        h.clock.advance(by: .seconds(60))
+        #expect(await !h.pipeline.hasScoringFollowUp)
+        #expect(h.statusReads == 0 && h.state.syncTodayReloadedAt == nil)
+    }
+
+    @Test func manualScoreCheckCannotReloadTheNewAccount() async throws {
+        let accounts = Switches()
+        let h = Harness(switches: accounts)
+        h.state.bindAccountHooks(accounts.auth, apiStatus: APIStatus())
+        let owner = AccountBinding(h.state.env)
+        let hold = RequestHold()
+        defer { hold.release() }
+        h.api.beforeSyncStatus = { await hold.wait() }
+        let check = Task { try? await h.pipeline.recheckScores(binding: owner) }
+        try #require(await eventually { hold.waiting == 1 })
+        await h.switches(.anotherAccount, accounts)
+        hold.release()
+        _ = await check.value
+        #expect(h.statusReads == 1 && h.state.syncStatus == nil && h.state.syncTodayReloadedAt == nil)
+        #expect(h.api.count("sync") == 0 && h.health.pageReads == 0)
+    }
+
     @Test func accountSwitchCancelsAnInFlightFollowUp() async throws {
         let accounts = Switches()
         let h = Harness(expected: 180, switches: accounts)

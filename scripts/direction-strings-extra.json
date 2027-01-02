@@ -6764,6 +6764,30 @@
       "en": "Minimize sync",
       "de": "Sync minimieren"
     },
+    "pulse_check": {
+      "en": "Check status",
+      "de": "Status prüfen"
+    },
+    "pulse_checking": {
+      "en": "Checking…",
+      "de": "Wird geprüft …"
+    },
+    "pulse_check_hint": {
+      "en": "You can keep using RYFT. Your scores may still change.",
+      "de": "Du kannst RYFT weiter nutzen. Deine Werte können sich noch ändern."
+    },
+    "pulse_check_busy": {
+      "en": "RYFT is checking whether your scores are ready.",
+      "de": "RYFT prüft, ob deine Werte schon vorliegen."
+    },
+    "pulse_check_pending": {
+      "en": "Your scores are still being calculated. You can keep using RYFT.",
+      "de": "Deine Werte werden noch berechnet. Du kannst RYFT weiter nutzen."
+    },
+    "pulse_check_failed": {
+      "en": "Couldn’t check the status. Try again later.",
+      "de": "Status gerade nicht verfügbar. Versuche es später erneut."
+    },
     "pulse_retry": {
       "en": "Try again",
       "de": "Erneut versuchen"

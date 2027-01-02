@@ -1,5 +1,23 @@
 import SwiftUI
 
+struct SyncScoreCheck {
+    enum State {
+        case ready, checking, pending, failed
+
+        var message: String {
+            switch self {
+            case .ready: "pulse_check_hint"
+            case .checking: "pulse_check_busy"
+            case .pending: "pulse_check_pending"
+            case .failed: "pulse_check_failed"
+            }
+        }
+    }
+
+    let state: State
+    let perform: () -> Void
+}
+
 struct SyncSignal {
     enum Phase { case read, upload, score, refresh }
     let line: DirectionSyncLine
