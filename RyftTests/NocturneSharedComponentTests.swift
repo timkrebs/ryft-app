@@ -260,7 +260,8 @@ import UIKit
         #expect(week[2].sleepPerformance == nil && week[2].sleepNeedBaseMin == nil)
         #expect(week.map(\.sleepConsistency) == [78, 64, nil, 52, 71, 80, 86])
         #expect(week[5].sleepDebtMin == 72 && week[6].sleepDebtMin == 30)
-        #expect(MockData.detail(for: Calendar.current.date(byAdding: .day, value: -4, to: .now) ?? .now).sleep?.need == nil)
+        let night = try #require(MockData.detail(for: week[2].day).sleep)
+        #expect(night.need == nil)
         #expect(MockData.user.name == "Alex Doe" && MockData.user.email == "alex@example.com")
     }
 }

@@ -232,7 +232,21 @@ struct DirectionToday: View {
         #endif
     }
 
+    #if DEBUG
+    @Environment(\.ritualInput) private var rituals
+    #endif
+
     @ViewBuilder private var standardBriefing: some View {
+        #if DEBUG
+        if rituals != nil {
+            TodayPanorama(calendar: calendar, subtitle: "", visible: isVisible && !backdrop) { open(.recoveryDetail) }
+        } else { regularBriefing }
+        #else
+        regularBriefing
+        #endif
+    }
+
+    @ViewBuilder private var regularBriefing: some View {
         if states != nil {
             DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
                                tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {

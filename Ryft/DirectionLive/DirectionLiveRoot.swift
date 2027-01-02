@@ -34,6 +34,7 @@ struct DirectionLiveTabs: View {
             #if DEBUG
             .modifier(ActivityFriendsDemo { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
             .modifier(JourneyPilot { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
+            .modifier(RitualPilot { owner.isCurrent(in: env) })
             #endif
             .id(owner)
             // Outside the identity boundary so the outgoing Profile stack leaves immediately, even in an animated update.
@@ -219,6 +220,11 @@ private struct DirectionLiveShell: View {
         syncHeader.phase = SyncSignal.Phase.live(screens.sync.phase)
         syncHeader.completedRevision = syncPresentation.completedRevision
         syncHeader.canRetry = !refresh.retryingPulse && !refresh.isRunning && !screens.homeSync.runInFlight
+        if rawLine?.kind == .scoresPending, syncHeader.line?.kind == .scoresPending, syncHeader.canRetry {
+            syncHeader.scoreCheck = SyncScoreCheck(state: refresh.scoreCheck) {
+                Task { await refresh.checkScores(in: state, screens: screens, owner: owner) }
+            }
+        }
         syncHeader.claimPulse = {
             guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount,
                   owner.demo || env.auth.isSignedIn else { return false }
@@ -235,7 +241,8 @@ private struct DirectionLiveShell: View {
                                            activeTab: showsToday && !state.showsProfile))
             .environment(\.todayFirstName, profileInput.data.firstName)
             .environment(\.todayAgenda, trainAdapter.isCurrent
-                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day)) : nil)
+                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day),
+                              prepareWeek: trainAdapter.prepareWeek) : nil)
             .modifier(DirectionLiveTodayFood(summary: reads.canRead && owner.isCurrent(in: env)
                 ? TodaySummary(steps: trainAdapter.isCurrent ? picker.data.steps : nil, reference: picker.data.stepGoal,
                                health: health) : nil,
@@ -252,6 +259,9 @@ private struct DirectionLiveShell: View {
             .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
             .environment(\.directionSyncHeader, syncHeader)
             .environment(\.directionRefresh, refreshPage)
+            .onChange(of: rawLine?.kind) { _, kind in
+                if kind != .scoresPending { refresh.clearScoreFeedback() }
+            }
             .onChange(of: hideKey) { _, key in
                 let next = DirectionLiveSyncLine.pullHide(current: pullHide, key: key)
                 guard next != pullHide else { return }

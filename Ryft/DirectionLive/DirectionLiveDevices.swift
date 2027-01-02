@@ -11,6 +11,18 @@ struct DirectionLiveDevices {
         return env.reads.ownsRecord && (env.isDemo || (env.auth.isSignedIn && !env.auth.isLeaving && !env.auth.isDeletingAccount))
     }
 
+    // A prior source on the account and a past system request are both independent
+    // of the current choice on this iPhone.
+    var healthPaused: Bool {
+        let env = state.env
+        return active && !env.isDemo && env.health.isAvailable && !HealthBootstrap.isEligible(in: env)
+    }
+
+    var healthStatus: String? {
+        guard active, !state.env.isDemo else { return nil }
+        return healthPaused ? DirectionUnwiredNotice.localized("live_health_paused", locale: locale) : model.devices.healthStatusText
+    }
+
     func user() -> User? { active ? state.user : nil }
     var lastSyncAt: Date? { user() == nil ? nil : state.syncStatus?.lastSyncAt }
 
@@ -27,7 +39,7 @@ struct DirectionLiveDevices {
         case .notLoaded: DirectionUnwiredNotice.localized("live_sources_unloaded", locale: locale)
         case .stale(let date): model.devices.lastLoadedText(date)
         }
-        let kinds = user.map { user in Set(user.sources.filter { $0.origin == .healthkit }.flatMap(\.kinds)) }
+        let kinds = healthPaused ? nil : user.map { user in Set(user.sources.filter { $0.origin == .healthkit }.flatMap(\.kinds)) }
         let healthStreams: [(SourceKind, LocalizedStringKey)] = [
             (.sleep, "sleep"), (.hr, "heart_rate"), (.hrv, "heart_rate_variability"), (.workout, "live_workouts"), (.steps, "steps"),
         ]
@@ -93,7 +105,24 @@ struct DirectionLiveDevices {
             canSync: active && model.canSync, syncError: syncError, syncDetails: syncDetails, sync: {
                 guard owner.isCurrent(in: env), env.reads.ownsRecord, !env.auth.isLeaving, !env.auth.isDeletingAccount, model.canSync else { return }
                 await model.syncNowFromProfile()
-            }, addDevice: addDevice, directConnection: direct, openHealth: openHealth)
+            }, addDevice: addDevice, directConnection: direct, openHealth: openHealth, healthPaused: healthPaused,
+            connectHealth: connection(owner: owner, gate: directGate))
+    }
+
+    private func connection(owner: AccountBinding, gate: (() -> UploadGate?)?) -> (() async -> Bool)? {
+        guard let gate else { return nil }
+        let allowed = {
+            owner.isCurrent(in: state.env) && healthPaused && user() != nil && gate() == nil
+        }
+        guard allowed() else { return nil }
+        return {
+            guard allowed() else { return false }
+            let env = state.env
+            await HealthBootstrap.requestAccess(in: env, using: env.health, allowed: allowed)
+            guard owner.isCurrent(in: env), active, HealthBootstrap.isEligible(in: env) else { return false }
+            await model.devices.refreshHealthStatus()
+            return owner.isCurrent(in: env) && active && HealthBootstrap.isEligible(in: env)
+        }
     }
 
     private func sources(_ reads: [UserSource]) -> [DirectionDeviceSource] {

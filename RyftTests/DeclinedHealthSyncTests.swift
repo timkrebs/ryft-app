@@ -48,6 +48,18 @@ struct DeclinedHealthSyncTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func noReadBeforeTheAccountHasAnsweredEvenWhenIOSWasAsked() async {
+        let g = declined(inBackground: true)
+        g.health.access = .asked
+        g.env.settings.healthIntroDone = false
+        g.env.settings.healthIntroDeclined = false
+        await g.sync.syncNow()
+        expectNoHealthKit(g)
+        await g.sync.fullResync()
+        expectNoHealthKit(g)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aPullToRefreshSkipsAppleHealthAndStillReadsTheStatus() async throws {
         let g = declined()
 

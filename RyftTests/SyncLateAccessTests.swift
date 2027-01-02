@@ -386,6 +386,7 @@ struct SyncLateAccessTests {
         let health = MockHealthStore(streams: [.sleep])
         health.commit(HealthPage(delta: HealthDelta(), anchor: nil, more: false), for: .sleep)
         let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        env.settings.healthIntroDone = true
         let sync = SyncService(env: env)
         _ = try await sync.upload()
         env.settings.healthIntroDeclined = true

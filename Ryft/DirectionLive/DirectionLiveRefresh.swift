@@ -9,6 +9,30 @@ final class DirectionLiveRefresh {
     // Latch the tap synchronously before the asynchronous refresh acquires ownership.
     var retryingPulse = false
     private(set) var isRunning = false
+    private(set) var scoreCheck: SyncScoreCheck.State = .ready
+
+    /// A late score has already been submitted. Recheck without invoking pull-to-refresh or discarding visible data.
+    func checkScores(in state: AppState, screens: ScreenModels, owner: AccountBinding) async {
+        let env = state.env
+        func eligible() -> Bool {
+            !Task.isCancelled && owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
+                && !owner.demo && env.auth.isSignedIn && env.connectivity.isOnline && state.hasDataSource
+                && !isRunning && !retryingPulse && screens.homeSync.actualState == .stale(.scoresPending)
+        }
+        guard scoreCheck != .checking, eligible() else { return }
+        scoreCheck = .checking
+        do {
+            try await screens.coordinator.recheckScores(binding: owner)
+            scoreCheck = eligible() ? .pending : .ready
+        } catch {
+            scoreCheck = eligible() ? .failed : .ready
+        }
+    }
+
+    func clearScoreFeedback() {
+        if scoreCheck != .checking { scoreCheck = .ready }
+    }
+
     /// The page whose system spinner shows this run (a pull, not VoiceOver's "Refresh"); nil when none does.
     private(set) var pullTarget: DirectionRefreshTarget?
 

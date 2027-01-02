@@ -49,8 +49,7 @@ struct DirectionComingSoonTests {
     func tabActivation(language: String) async throws {
         let locale = Locale(identifier: language)
         var active = DirectionTab.today
-        let tabs = DirectionTabBar(active: Binding(get: { active }, set: { active = $0 }),
-                                   backdrop: DirectionColor.cloud, comingSoon: [.fuel]) {}
+        let tabs = DirectionTabBar(active: Binding(get: { active }, set: { active = $0 }), comingSoon: [.fuel]) {}
             .environment(\.locale, locale)
         try await HostedWindow.run(width: 393, height: 852, tabs) { window in
             let id = "direction.tab.fuel"
@@ -68,7 +67,7 @@ struct DirectionComingSoonTests {
 
     @Test("A marked tab still reflects a programmatic selection")
     func programmaticTabSelection() async throws {
-        let tabs = DirectionTabBar(active: .constant(.fuel), backdrop: DirectionColor.cloud, comingSoon: [.fuel]) {}
+        let tabs = DirectionTabBar(active: .constant(.fuel), comingSoon: [.fuel]) {}
         try await HostedWindow.run(width: 393, height: 852, tabs) { window in
             try await window.wait("Fuel tab is selected") {
                 window.nodes().contains { $0.identifier == "direction.tab.fuel" && $0.isSelected }

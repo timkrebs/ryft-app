@@ -95,6 +95,18 @@ struct FuelMealArt: View {
 }
 
 extension View {
+    #if DEBUG
+    /// The pilot has an interactive orchard just above the card. Only animate one landscape.
+    @ViewBuilder func orchardHeader(stacked: Bool, paused: Bool = false, hasRitual: Bool) -> some View {
+        if hasRitual {
+            frame(maxWidth: .infinity, alignment: .leading)
+                .background(Ink.fuelSky[0])
+        } else {
+            orchardHeader(stacked: stacked, paused: paused)
+        }
+    }
+    #endif
+
     /// Keep a full-width drawing below the copy when scaled text would cover the orchard.
     func orchardHeader(stacked: Bool, paused: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {

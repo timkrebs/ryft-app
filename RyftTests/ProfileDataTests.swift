@@ -58,7 +58,7 @@ struct ProfileDataTests {
 
     @Test("Spec 31: the model's identity: today's strain, the account's title, Demo data signed out")
     func modelIdentity() async throws {
-        let graph = try await ProfileShotGraph.make("signed-in")
+        let graph = try await ProfileShotGraph.make("signed-in", clock: TestClock(now: MockData.today))
         defer { graph.tearDown() }
         let identity = graph.screens.profile.identity
         #expect(identity.title == "Alex Doe" && identity.initials == "AD")
@@ -68,6 +68,20 @@ struct ProfileDataTests {
         // The demo's account has a name; the description is the fallback only without one.
         #expect(signedOut.screens.profile.identity.title == "Alex Doe")
         #expect(signedOut.screens.profile.status(line: .upToDate(nil, demo: true)).source == "Demo data")
+    }
+
+    @Test("At local midnight the signed-in profile stops showing yesterday's strain and keeps its history")
+    func profileStrainAtMidnight() async throws {
+        let midnight = try #require(MockData.calendar.dateInterval(of: .day, for: MockData.today)?.end)
+        let clock = TestClock(now: midnight.addingTimeInterval(-1))
+        let graph = try await ProfileShotGraph.make("signed-in", clock: clock)
+        defer { graph.tearDown() }
+        let strain = try #require(MockData.todayScore.strain)
+        #expect(graph.screens.profile.identity.strain == strain)
+
+        clock.advance(by: .seconds(1))
+        #expect(graph.screens.profile.identity.strain == nil)
+        #expect(graph.state.score(for: MockData.today)?.strain == strain)
     }
 
     @Test("Security: Demo data on while signed in shows the account's session, never the demo's person")

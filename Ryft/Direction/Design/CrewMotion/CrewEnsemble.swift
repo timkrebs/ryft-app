@@ -25,13 +25,23 @@ struct CrewEnsemble {
     var pip: Bool { frame.kind == .pip }
     var up: Bool { frame.pose == .celebrate }
     var morning: Bool { scene == 0 }
-    var moving: Bool { scene == 1 }
+    var moving: Bool {
+        #if DEBUG
+        if frame.lakesideLap { return false }
+        #endif
+        return scene == 1
+    }
     var water: Bool { scene == 2 }
     var training: Bool { scene == 3 }
     var review: Bool { scene == 4 && !up }
     var sleep: Bool { scene == 5 }
     var rest: Bool { review || sleep }
-    var run: Bool { (zip && (moving || training)) || (loop && moving) }
+    var run: Bool {
+        #if DEBUG
+        if frame.lakesideLap { return true }
+        #endif
+        return (zip && (moving || training)) || (loop && moving)
+    }
     var fx: Double { [12, 0, -2, 3, 0, 1][id] }
     var fy: Double { [-1, 0, -17, -4, 0, 0][id] }
     var width: Double { (q == 0 ? 0.79 : 1) * [29.0, 0, 45, 38, 39, 31][id] }
@@ -118,7 +128,7 @@ struct CrewEnsemble {
             ky = 1 - 0.036 * cos(9 * theta)
             r = 0.05 * sin(9 * theta)
         }
-        if bloc {
+        if bloc && !run {
             dy += drop * 11 + curl * 2
             r += 0.072 * curl + 0.028 * sin(2 * theta) * drop
             ky -= 0.038 * drop

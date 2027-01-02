@@ -44,9 +44,29 @@ struct HealthLakeHero: View {
     private var actor: HealthLakeActor? { nil }
     #endif
 
+    #if DEBUG
+    @Environment(\.ritualInput) private var rituals
+    #endif
+
     var body: some View {
+        #if DEBUG
+        if let rituals {
+            VStack(spacing: 8) {
+                RitualHero(input: rituals, scene: .health)
+                Button(action: breathe) {
+                    Text("health_lake_action", tableName: "Direction")
+                        .directionText(.labelStrong).frame(minHeight: 44)
+                }.accessibilityIdentifier("direction.health.breathe")
+            }
+        } else { standard }
+        #else
+        standard
+        #endif
+    }
+
+    private var standard: some View {
         let reduceMotion = motion.paused
-        Button(action: breathe) {
+        return Button(action: breathe) {
             Group {
                 if type >= .xLarge {
                     VStack(alignment: .leading, spacing: 0) {

@@ -303,7 +303,12 @@ struct DirectionProfileNavigationTests {
 
     private func openProfile(in window: HostedWindow) async throws {
         try await window.wait("tab visible") { window.presentedView == nil }
-        try await tap("direction.profile.avatar", in: window)
+        // Inactive stacks stay mounted after first selection. Only the frontmost avatar can open Profile.
+        try await window.wait("one visible avatar") {
+            window.nodes(exposedOnly: true).filter { $0.identifier == "direction.profile.avatar" }.count == 1
+        }
+        let avatar = try #require(window.nodes(exposedOnly: true).first { $0.identifier == "direction.profile.avatar" })
+        try #require(avatar.activate())
         try await window.wait("Profile") {
             guard let profile = window.host.presentedViewController else { return false }
             return !profile.isBeingPresented && profile.transitionCoordinator == nil && node("direction.profile.plus", in: window) != nil

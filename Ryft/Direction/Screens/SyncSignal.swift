@@ -1,5 +1,23 @@
 import SwiftUI
 
+struct SyncScoreCheck {
+    enum State {
+        case ready, checking, pending, failed
+
+        var message: String {
+            switch self {
+            case .ready: "pulse_check_hint"
+            case .checking: "pulse_check_busy"
+            case .pending: "pulse_check_pending"
+            case .failed: "pulse_check_failed"
+            }
+        }
+    }
+
+    let state: State
+    let perform: () -> Void
+}
+
 struct SyncSignal {
     enum Phase { case read, upload, score, refresh }
     let line: DirectionSyncLine
@@ -64,16 +82,31 @@ struct SyncSignal {
         return date.formatted(style)
     }
 
-    func bar(_ index: Int, elapsed: Double, settling: Double) -> (Double, Color) {
-        if warning { return (9, accent) }
-        if finished { return (24 - 16 * min(1, max(0, settling / 0.7)), accent) }
-        guard running else { return (9, DirectionColor.pulseRest) }
-        let x = Double(index) / 44
-        let delta = x - (0.68 * elapsed).truncatingRemainder(dividingBy: 1.48) + 0.24
-        let peak = exp(-56 * delta * delta)
-        let height = 10 + (0.5 + 0.5 * sin(1.76 * Double(index) + 5 * elapsed)) * (24 + 79 * peak)
-        if x < (coverage ?? 0) { return (height, accent) }
-        let flash = coverage == nil ? accent : DirectionColor.pulsePeak
-        return (height, peak > 0.32 ? flash : DirectionColor.pulseRest)
+    /// Resolve status, confirmed coverage and the wave position once for the 45 bars in this frame.
+    func wave(elapsed: Double, settling: Double) -> Wave {
+        if warning { return .still(9, accent) }
+        if finished { return .still(24 - 16 * min(1, max(0, settling / 0.7)), accent) }
+        guard running else { return .still(9, DirectionColor.pulseRest) }
+        let position = (0.68 * elapsed).truncatingRemainder(dividingBy: 1.48) - 0.24
+        return .active(position, 5 * elapsed, coverage, accent)
+    }
+
+    enum Wave {
+        case still(Double, Color)
+        case active(Double, Double, Double?, Color)
+
+        func bar(_ index: Int) -> (Double, Color) {
+            switch self {
+            case .still(let height, let color): return (height, color)
+            case .active(let position, let phase, let coverage, let accent):
+                let x = Double(index) / 44
+                let delta = x - position
+                let peak = exp(-56 * delta * delta)
+                let height = 10 + (0.5 + 0.5 * sin(1.76 * Double(index) + phase)) * (24 + 79 * peak)
+                if x < (coverage ?? 0) { return (height, accent) }
+                let flash = coverage == nil ? accent : DirectionColor.pulsePeak
+                return (height, peak > 0.32 ? flash : DirectionColor.pulseRest)
+            }
+        }
     }
 }

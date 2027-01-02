@@ -19,7 +19,8 @@ struct DirectionNutritionScanner: ViewModifier {
 
     func body(content: Content) -> some View {
         content.fullScreenCover(isPresented: $isPresented, onDismiss: dismissed) {
-            DirectionScanHost(context: context, api: api, startsWithBarcode: startsWithBarcode) { owner, result in
+            DirectionScanHost(context: context, api: api, startsWithBarcode: startsWithBarcode,
+                              owner: AccountBinding(env)) { owner, result in
                 guard isPresented, pending == nil else { return }
                 pending = (owner, result)
                 isPresented = false
@@ -48,13 +49,16 @@ private struct DirectionScanHost: View {
     let context: MealPhotoPickerPresentation.Context
     let api: APIClient
     let startsWithBarcode: Bool
+    // Capture the session once for this cover. The controls can render on the
+    // first frame, before the permission request or any camera preparation.
+    @State var owner: AccountBinding
     let done: (AccountBinding, ScanExit) -> Void
     @Environment(\.appEnvironment) private var env
     @Environment(AppState.self) private var state: AppState?
     @Environment(ScreenModels.self) private var screens: ScreenModels?
     @Environment(\.scenePhase) private var phase
 
-    @State private var owner: AccountBinding?
+    @State private var appeared = false
     @State private var closed = false
     @State private var barcode = true
     @State private var presentation = MealPhotoPickerPresentation()
@@ -66,7 +70,7 @@ private struct DirectionScanHost: View {
     @State private var retakeAfterDiscard = false
 
     private var current: Bool {
-        !closed && owner?.isCurrent(in: env) == true && context.diary.hasCurrentAccount
+        !closed && owner.isCurrent(in: env) && context.diary.hasCurrentAccount
             && !env.auth.isLeaving && !env.auth.isDeletingAccount
     }
 
@@ -79,7 +83,7 @@ private struct DirectionScanHost: View {
     }
 
     private var ready: Bool {
-        current && !presentation.cover && !presentation.plus && !presentation.consent && !library && item == nil && !loading
+        appeared && current && !presentation.cover && !presentation.plus && !presentation.consent && !library && item == nil && !loading
             && (barcode || (authorized != nil && photoAllowed))
     }
 
@@ -92,7 +96,9 @@ private struct DirectionScanHost: View {
     }
 
     private var content: some View {
-        Group {
+        // One lifecycle for the entire presentation. Switching to review must
+        // not fire the scanner's disappearance handler and reset its flow.
+        ZStack {
             if current, presentation.cover, let flow = presentation.flow {
                 result(flow)
             } else if current {
@@ -103,9 +109,9 @@ private struct DirectionScanHost: View {
         }
         .modifier(MealPhotoPrivacyCover())
         .onAppear {
-            guard owner == nil else { return }
-            owner = AccountBinding(env)
             guard current else { finish(.cancel); return }
+            guard !appeared else { return }
+            appeared = true
             if !startsWithBarcode && (availability == .ready || availability == .askConsent) { choosePhoto() }
         }
         .onDisappear {
@@ -226,7 +232,7 @@ private struct DirectionScanHost: View {
     }
 
     private func finish(_ exit: ScanExit) {
-        guard let owner, !closed else { return }
+        guard !closed else { return }
         if current { presentation.close() }
         closed = true
         presentation.reset()

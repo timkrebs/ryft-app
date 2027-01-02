@@ -5,18 +5,13 @@ import XCTest
 /// (`-RyftOpenMyDay 0`) and found by identifiers; the words asserted are English because the launch pins the
 /// language. The demo day: a night from Apple Health, mobility, the merged run, a walk, yoga.
 ///
-/// Times come from the real clock. The form's default window is the last hour ending now, never before midnight, so
-/// it's always inside today (`openAddActivity` checks it).
+/// Today's window is clipped at midnight. Yesterday provides a full, fixed hour for the equal-times test.
 final class AddActivityUITests: XCTestCase {
     /// Generous: a cold simulator on CI loads Today, then the activities read.
     private let wait: TimeInterval = 45
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-    }
-
-    private func launch(extra: [String] = []) -> XCUIApplication {
-        launchDemo(openMyDayDaysBack: 0, extra: ["-RyftFlags", "activities.manual"] + extra)
     }
 
     /// `activities.manual` off for this launch (Debug: the saved overrides, which beat demo's remote config).
@@ -30,15 +25,15 @@ final class AddActivityUITests: XCTestCase {
 
     // MARK: My Day
 
-    /// Waits for the full screen with today's night loaded.
-    private func openMyDay(extra: [String] = []) -> XCUIApplication {
-        let app = launch(extra: ["-RyftFlags", "activities.manual"] + extra)
+    /// Waits for the full screen with the requested night loaded.
+    private func openMyDay(daysBack: Int = 0, extra: [String] = []) -> XCUIApplication {
+        let app = launchDemo(openMyDayDaysBack: daysBack, extra: ["-RyftFlags", "activities.manual"] + extra)
         XCTAssertTrue(app.otherElements["myday.view"].waitForExistence(timeout: wait), "the full My Day screen")
-        XCTAssertTrue(app.buttons["myday.view.row.sleep.\(day(daysBack: 0))"].waitForExistence(timeout: wait), "today's night")
+        XCTAssertTrue(app.buttons["myday.view.row.sleep.\(day(daysBack: daysBack))"].waitForExistence(timeout: wait), "the selected night")
         return app
     }
 
-    /// ＋ → Add activity, with the sheet open and its default window inside today (it starts at midnight at the latest).
+    /// ＋ → Add activity, with its default window inside the selected day.
     private func openAddActivity(_ app: XCUIApplication) throws {
         let plus = app.buttons["myday.add"]
         XCTAssertTrue(plus.waitForExistence(timeout: wait), "the plus menu")
@@ -50,7 +45,7 @@ final class AddActivityUITests: XCTestCase {
         XCTAssertTrue(app.datePickers["addActivity.start"].waitForExistence(timeout: wait))
         let startDate = shown(dateChip("addActivity.start", in: app), as: Self.date, "the start's date")
         let endDate = shown(dateChip("addActivity.end", in: app), as: Self.date, "the end's date")
-        XCTAssertEqual(startDate, endDate, "the default window starts today, not yesterday")
+        XCTAssertEqual(startDate, endDate, "the default window stays on the selected day")
         // Each chip has its own name for VoiceOver (the row's label is read before them).
         for (id, name) in [("addActivity.start", "Start date"), ("addActivity.start.time", "Start time"),
                            ("addActivity.end", "End date"), ("addActivity.end.time", "End time")] {
@@ -177,12 +172,11 @@ final class AddActivityUITests: XCTestCase {
 
     // MARK: 2. validation
 
-    /// End at or before the start: Save is disabled and the reason stands under the times. A start in the future can't
-    /// be entered: the picker's calendar disables the days after today (ui.md §3.5: "the picker max already prevents
-    /// it"), so that half asserts the picker's limit.
+    /// Yesterday always opens 12:00–13:00. In today's first hour changing just the hour
+    /// would leave the start at midnight and the interval valid.
     @MainActor
-    func testInvalidTimesDisableSaveWithTheirReasonAndTheFutureCannotBePicked() throws {
-        let app = openMyDay()
+    func testEqualTimesDisableSaveWithTheirReason() throws {
+        let app = openMyDay(daysBack: 1)
         try openAddActivity(app)
         let save = app.buttons["addActivity.save"]
         XCTAssertTrue(save.isEnabled)
@@ -193,8 +187,14 @@ final class AddActivityUITests: XCTestCase {
                       "the reason: End must be after start.")
         XCTAssertFalse(save.isEnabled, "Save is disabled")
         XCTAssertFalse(app.staticTexts["addActivity.issue.endInFuture"].exists)
+    }
 
-        // The future: the start's calendar offers nothing after today.
+    /// Keep the check for disabled future days anchored to today, including the first day of a month.
+    @MainActor
+    func testFutureCannotBePicked() throws {
+        let app = openMyDay()
+        try openAddActivity(app)
+        XCTAssertTrue(app.buttons["addActivity.save"].isEnabled)
         dateChip("addActivity.start", in: app).tap()
         let next = app.buttons["DatePicker.NextMonth"]
         XCTAssertTrue(next.waitForExistence(timeout: wait), "the start's calendar")

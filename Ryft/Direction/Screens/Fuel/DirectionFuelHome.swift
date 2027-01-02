@@ -13,6 +13,9 @@ struct DirectionFuelHome: View {
 
     let data: FuelHomeData
     let actions: FuelHomeActions
+    #if DEBUG
+    @Environment(\.ritualInput) private var rituals
+    #endif
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.directionPageVisible) private var visible
@@ -171,12 +174,23 @@ struct DirectionFuelHome: View {
 
     private var contents: some View {
         VStack(spacing: 9) {
+            #if DEBUG
+            if let rituals {
+                RitualHero(input: rituals, scene: .nutrition)
+            }
+            #endif
             if data.diary {
                 calories.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
                 shortcuts.fuelGroup(1, visible: entered, reduceMotion: reduceMotion)
                 diary.fuelGroup(2, visible: entered, reduceMotion: reduceMotion)
             } else {
+                #if DEBUG
+                if rituals == nil {
+                    panorama.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
+                } else { message }
+                #else
                 panorama.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
+                #endif
             }
             if let water = data.water {
                 FuelMetric(amount: water, water: true, readOnly: data.waterReadOnly, visible: entered, action: waterAction)
@@ -208,7 +222,11 @@ struct DirectionFuelHome: View {
                         .padding(DirectionSpacing.cardPadding)
                         Spacer(minLength: 0)
                     }
+                    #if DEBUG
+                    .orchardHeader(stacked: size > .large, paused: sheet != nil, hasRitual: rituals != nil)
+                    #else
                     .orchardHeader(stacked: size > .large, paused: sheet != nil)
+                    #endif
                     progress
                 }
             }

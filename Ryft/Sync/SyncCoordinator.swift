@@ -71,6 +71,8 @@ protocol SyncSteps: AnyObject, Sendable {
     /// A run that sent nothing may ask `GET /v1/me/sync` for days the platform still scores (signed in, configured,
     /// not demo data).
     var readsScoringStatus: Bool { get }
+    /// A push can bring the day up to date while the sync indicator still awaits an authoritative status.
+    var needsScoreConfirmation: Bool { get }
     var isOnline: Bool { get }
     /// Days this phone's word still holds as pending (`SyncService.scoringLedger`): no status read late enough has
     /// answered them yet.
@@ -106,6 +108,7 @@ extension SyncSteps {
     func accepted(_ days: [String]) {}
     /// Fakes that don't say: a run that sent nothing asks nothing.
     var readsScoringStatus: Bool { false }
+    var needsScoreConfirmation: Bool { false }
     var isOnline: Bool { true }
     var awaitedDays: [String] { [] }
     var touchedSoFar: [String] { [] }
@@ -360,6 +363,23 @@ actor SyncCoordinator {
         return await result(of: run, until: nil)
     }
 
+    /// A tap after a scoring timeout requests one status, never another HealthKit pass.
+    /// The normal read pipeline owns coalescing, rate limits and the post-upload cache boundary.
+    func recheckScores(binding: AccountBinding) async throws {
+        guard !hasWork, !inBackground, !binding.demo, await steps.isCurrent(binding),
+              await steps.readsScoringStatus, await steps.isOnline else { throw CancellationError() }
+        try await ReadScheduler.$requiredBinding.withValue(binding) {
+            let status = try await Self.within(clock.uptime() + .seconds(8), clock) { [steps] in
+                try await steps.homeSyncStatus(since: nil, deadline: nil)
+            }
+            guard !Task.isCancelled, !inBackground, await steps.isCurrent(binding),
+                  await steps.scoringGate(of: status) == nil else { throw CancellationError() }
+            if status.confirmsCurrentScores(now: clock.now()) {
+                await steps.reloadTodayAfterCurrent()
+            }
+        }
+    }
+
     /// One foreground check when no upload is due. The successful status read may unblock the indicator.
     func refreshHomeStatus(alreadyRead: Bool = false, binding: AccountBinding? = nil) async {
         guard !hasWork, !inBackground else { return }
@@ -569,6 +589,12 @@ actor SyncCoordinator {
                                     },
                                     afterUpload: afterUpload, alsoAwaiting: extraDays, pushes: pushes, home: home)
             }
+            // Starting a standalone push cancels the previous timeout checks. The day refresh above
+            // cannot confirm freshness. Ask once outside the status cache without delaying APNs completion.
+            if case .silentPush = trigger, !background, !outcome.cancelled, outcome.error == nil,
+               let owner = await pushes.current(in: steps), !owner.value.isEmpty {
+                await self?.startFollowUp(after: clock.uptime(), binding: owner.key, run: id, afterPush: true)
+            }
             await self?.finished(id, outcome: outcome, trigger: trigger, background: background, home: home)
             return outcome
         }
@@ -598,12 +624,14 @@ actor SyncCoordinator {
         stopFollowUp(reason)
     }
 
-    private func startFollowUp(after cutOff: Duration, binding: AccountBinding, run id: UUID) async {
-        let eligible = await MainActor.run { !binding.demo && steps.readsScoringStatus && steps.isCurrent(binding) }
+    private func startFollowUp(after cutOff: Duration, binding: AccountBinding, run id: UUID, afterPush: Bool = false) async {
+        let eligible = await MainActor.run {
+            !binding.demo && steps.readsScoringStatus && steps.isCurrent(binding) && (!afterPush || steps.needsScoreConfirmation)
+        }
         guard eligible, !Task.isCancelled, !inBackground, runningID == id, followUp == nil else { return }
         let task = Task { [weak self, steps, clock] in
             let reason = await ReadScheduler.$requiredBinding.withValue(binding) {
-                await Self.followScoring(after: cutOff, binding: binding, steps: steps, clock: clock)
+                await Self.followScoring(after: cutOff, binding: binding, steps: steps, clock: clock, afterPush: afterPush)
             }
             guard !Task.isCancelled, let reason else { return }
             await self?.finishFollowUp(reason, run: id)
@@ -612,16 +640,19 @@ actor SyncCoordinator {
     }
 
     private static func followScoring(after cutOff: Duration, binding: AccountBinding, steps: SyncSteps,
-                                      clock: AppClock) async -> SyncLog.FollowUpStop? {
-        for (index, seconds) in [5, 15, 45].enumerated() {
+                                      clock: AppClock, afterPush: Bool) async -> SyncLog.FollowUpStop? {
+        let intervals = afterPush ? [Int(ScoringWord.statusCacheTime)] : [5, 15, 45]
+        for (index, seconds) in intervals.enumerated() {
             let due = cutOff + .seconds(seconds)
             do { try await clock.sleep(untilUptime: due) } catch { return nil }
             guard await steps.isCurrent(binding) else { return .account }
             guard !Task.isCancelled else { return nil }
+            if afterPush, await !steps.needsScoreConfirmation { return .current }
             SyncLog.followUpRead(index + 1)
             // A slow read or a request-budget hold can't keep the next scheduled check from running.
+            let earliest = afterPush ? clock.now() : nil
             let status = try? await within(due + .seconds(8), clock) {
-                try await steps.homeSyncStatus(since: nil, deadline: nil)
+                try await steps.homeSyncStatus(since: earliest, deadline: nil)
             }
             guard await steps.isCurrent(binding) else { return .account }
             guard !Task.isCancelled else { return nil }
@@ -1299,6 +1330,10 @@ final class LiveSyncSteps: SyncSteps {
 
     var readsScoringStatus: Bool {
         !state.isDemo && state.env.auth.isSignedIn && state.env.settings.isConfigured
+    }
+
+    var needsScoreConfirmation: Bool {
+        sync.pendingUploadReceipt != nil || state.syncStatus?.effectiveFreshness(now: state.env.clock.now()) == .scoresPending
     }
 
     var isOnline: Bool { state.isDemo || state.env.connectivity.isOnline }

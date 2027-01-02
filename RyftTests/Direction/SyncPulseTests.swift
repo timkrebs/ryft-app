@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import Ryft
 
 @MainActor
@@ -16,6 +18,37 @@ struct SyncPulseTests {
             #expect(!signal.finished)
             #expect(!signal.running)
             #expect(signal.coverage == nil)
+        }
+    }
+
+    @Test(arguments: ["de_DE", "en_US"], [false, true])
+    func lateScoresHaveAStatusCheckSeparateFromUploadRetry(language: String, large: Bool) async throws {
+        let locale = Locale(identifier: language)
+        var taps = 0
+        let line = DirectionSyncLine.scoresPending(lastSynced: now.addingTimeInterval(-240))
+        let signal = SyncSignal(line: line)
+        #expect(!signal.offersRetry && !signal.running && !signal.finished)
+        let check = SyncScoreCheck(state: .ready) { taps += 1 }
+        let panel = SyncPulse(signal: signal, now: now, sample: 1, retry: { Issue.record("Unexpected upload") }, scoreCheck: check)
+            .padding(14).background(DirectionColor.cloud).directionPresented()
+            .environment(\.locale, locale).environment(\.dynamicTypeSize, large ? .accessibility2 : .large)
+        try await HostedWindow.run(width: large ? 320 : 393, height: large ? 930 : 390, panel) { host in
+            try await host.settle()
+            let nodes = host.nodes()
+            let button = try #require(nodes.first { $0.identifier == "direction.sync.checkScores" })
+            #expect(button.label == (language == "de_DE" ? "Status prüfen" : "Check status"))
+            #expect(button.frame.height >= 44)
+            #expect(!nodes.contains { $0.identifier == "direction.sync.retry" })
+            #expect(nodes.contains { $0.identifier == "direction.sync.scoreMessage" && !$0.label.isEmpty })
+            let folder = DirectionSources.repo.appendingPathComponent("build/ScoreReview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+                    host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("score-\(language)-\(large).png"))
+            }
+            #expect(button.activate())
+            try #require(await eventually { taps == 1 })
         }
     }
 
@@ -147,13 +180,35 @@ struct SyncPulseTests {
         #expect(DirectionSyncLine.upToDate.text(locale: locale, timeZone: zone) == "Synchronisiert")
     }
 
+    @Test func waveKeepsTheReferenceHeightsAndOnlyFillsConfirmedDays() {
+        let working = SyncSignal(line: .updating(lastSynced: nil))
+        let confirmed = SyncSignal(line: .catchingUp(syncedTo: nil, fraction: 45.0 / 90))
+        let unknown = SyncSignal(line: .catchingUp(syncedTo: nil, fraction: 0.502))
+        for time in [0.0, 0.125, 1.5, 6.7] {
+            let wave = working.wave(elapsed: time, settling: 0)
+            let measured = confirmed.wave(elapsed: time, settling: 0)
+            let partial = unknown.wave(elapsed: time, settling: 0)
+            for index in 0..<45 {
+                let x = Double(index) / 44
+                let delta = x - (0.68 * time).truncatingRemainder(dividingBy: 1.48) + 0.24
+                let peak = exp(-56 * delta * delta)
+                let height = 10 + (0.5 + 0.5 * sin(1.76 * Double(index) + 5 * time)) * (24 + 79 * peak)
+                #expect(abs(wave.bar(index).0 - height) < 0.0001)
+                #expect(abs(measured.bar(index).0 - height) < 0.0001)
+                #expect(partial.bar(index).1 == wave.bar(index).1)
+                let flash = peak > 0.32 ? DirectionColor.pulsePeak : DirectionColor.pulseRest
+                #expect(measured.bar(index).1 == (index < 22 ? confirmed.accent : flash))
+            }
+        }
+    }
+
     @Test func signalStops() {
         for index in 0..<45 {
             let error = SyncSignal(line: .offline(lastSynced: nil))
-            #expect(error.bar(index, elapsed: 10, settling: 0).0 == 9)
+            #expect(error.wave(elapsed: 10, settling: 0).bar(index).0 == 9)
             let success = SyncSignal(line: .upToDate)
-            #expect(success.bar(index, elapsed: 0, settling: 0).0 == 24)
-            #expect(success.bar(index, elapsed: 0, settling: 0.7).0 == 8)
+            #expect(success.wave(elapsed: 0, settling: 0).bar(index).0 == 24)
+            #expect(success.wave(elapsed: 0, settling: 0.7).bar(index).0 == 8)
         }
     }
 }

@@ -230,7 +230,19 @@ struct DirectionUnwiredNotice: View {
         [localized(titleKey, locale: locale), localized(messageKey, locale: locale)].joined(separator: ". ")
     }
 
+    // Reuse the two immutable resource bundles. The explicit localizations API reopens the table
+    // for every lookup. Keep its fallback for missing keys and other language preferences.
+    private static let catalogs = ["de", "en"].reduce(into: [String: Bundle]()) { result, language in
+        if let url = Bundle.main.url(forResource: language, withExtension: "lproj") {
+            result[language] = Bundle(url: url)
+        }
+    }
+
     static func localized(_ key: String, locale: Locale) -> String {
-        Bundle.main.localizedString(forKey: key, value: nil, table: "Direction", localizations: [locale.language])
+        if let language = locale.language.languageCode?.identifier, let catalog = catalogs[language] {
+            let value = catalog.localizedString(forKey: key, value: nil, table: "Direction")
+            if value != key { return value }
+        }
+        return Bundle.main.localizedString(forKey: key, value: nil, table: "Direction", localizations: [locale.language])
     }
 }

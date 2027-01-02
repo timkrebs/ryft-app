@@ -149,6 +149,7 @@ struct DirectionSyncHeader {
     var hidesUpdatingOn: DirectionRefreshTarget?
 
     var phase: SyncSignal.Phase?
+    var scoreCheck: SyncScoreCheck?
     var claimPulse: () -> Bool = { true }
     var canRetry = true
     var completedRevision: Date?
