@@ -16,10 +16,15 @@ final class KnowledgeUITests: XCTestCase {
     private func reveal(_ id: String, in app: XCUIApplication) -> XCUIElement {
         let viewport = app.frame.insetBy(dx: 4, dy: 100)
         let buttons = app.buttons.matching(identifier: id)
+        let workout = app.buttons["direction.workout.runningPill"].firstMatch
         for _ in 0..<12 {
             let frames = buttons.allElementsBoundByIndex.map { ($0, $0.frame) }
-            let candidates = frames.filter { !$1.isEmpty && viewport.contains(CGPoint(x: $1.midX, y: $1.midY)) }
-            if let visible = candidates.first { return visible.0 }
+            // A running workout floats above the tabs and can intercept a coordinate tap.
+            let covered = workout.exists ? workout.frame : .null
+            for (button, frame) in frames where !frame.isEmpty {
+                let centre = CGPoint(x: frame.midX, y: frame.midY)
+                if viewport.contains(centre), !covered.contains(centre) { return button }
+            }
             let down = frames.contains { !$1.isEmpty && $1.midY < viewport.minY && $1.midX > 0 && $1.midX < app.frame.width }
             let start = app.coordinate(withNormalizedOffset: .init(dx: 0.54, dy: down ? 0.30 : 0.72))
             let end = app.coordinate(withNormalizedOffset: .init(dx: 0.54, dy: down ? 0.72 : 0.30))
