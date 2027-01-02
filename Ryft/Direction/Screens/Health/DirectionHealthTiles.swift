@@ -4,7 +4,6 @@ struct DirectionHealthTiles: View {
     let data: DirectionHealthData
     let selected: DirectionFocusMetric
     let choose: (DirectionFocusMetric) -> Void
-    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.directionPageVisible) private var visible
     @Environment(\.scenePhase) private var phase
@@ -18,7 +17,8 @@ struct DirectionHealthTiles: View {
         let grid = GridItem(.flexible(), spacing: HealthWeekStyle.gap, alignment: .top)
         LazyVGrid(columns: Array(repeating: grid, count: count), spacing: HealthWeekStyle.gap) {
             ForEach(Array(DirectionFocusMetric.allCases.enumerated()), id: \.element) { index, metric in
-                tile(metric)
+                HealthMetricTile(data: data, metric: metric, selected: selected == metric, entered: entered,
+                                 reduceMotion: reduceMotion, choose: choose)
                     .opacity(entered || reduceMotion ? 1 : 0)
                     .offset(y: entered || reduceMotion ? 0 : 10)
                     .animation(reduceMotion ? nil : HealthWeekStyle.entrance(index: index), value: entered)
@@ -28,9 +28,20 @@ struct DirectionHealthTiles: View {
             if active { entered = true }
         }
     }
+}
 
-    private func tile(_ metric: DirectionFocusMetric) -> some View {
-        let selected = selected == metric
+private struct HealthMetricTile: View {
+    let data: DirectionHealthData
+    let metric: DirectionFocusMetric
+    let selected: Bool
+    let entered: Bool
+    let reduceMotion: Bool
+    let choose: (DirectionFocusMetric) -> Void
+    @Environment(\.locale) private var locale
+    @State private var inspected: Int?
+
+    var body: some View {
+        let series = metric == .hrv || metric == .rhr ? data.focusSeries(metric) : nil
         let shape = RoundedRectangle(cornerRadius: HealthWeekStyle.radius)
         let reading = data.reading(for: metric, locale: locale)
         return Button {
@@ -54,6 +65,19 @@ struct DirectionHealthTiles: View {
                     .directionText(.captionMedium)
                     .foregroundStyle(HealthWeekStyle.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Keep the caption's original height so the plot does not move under the finger.
+                    .opacity(inspected == nil ? 1 : 0)
+                    .overlay(alignment: .leading) {
+                        if let inspected, let series, let unit = reading.unit {
+                            Text(String(series.label(inspected, unit: unit, locale: locale)))
+                                .directionText(.captionStrong)
+                                .foregroundStyle(metric.healthTint)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .accessibilityHidden(true)
+                                .allowsHitTesting(false)
+                        }
+                    }
                 HealthWeekSparkline(data: data, metric: metric, reveal: entered || reduceMotion)
                     .frame(height: 32)
                     .padding(.top, 6)
@@ -79,10 +103,10 @@ struct DirectionHealthTiles: View {
         .accessibilityIdentifier("direction.health." + metric.rawValue)
         .overlay(alignment: .bottom) {
             // A sibling accessibility element preserves both actions: select the tile or inspect its trend.
-            // The marker observes scroll touches without taking gestures away from the button.
-            if metric == .hrv || metric == .rhr, let series = data.focusSeries(metric), let unit = reading.unit {
+            // Only a trend with readings reserves the bottom 44 points for inspection.
+            if let series, let unit = reading.unit {
                 GeometryReader { proxy in
-                    DirectionTrendInspection(series: series, metric: metric, unit: unit,
+                    DirectionTrendInspection(selected: $inspected, series: series, metric: metric, unit: unit,
                                              variant: metric == .hrv ? data.hrvMetric : nil, plotWidth: proxy.size.width)
                         .id(series)
                 }

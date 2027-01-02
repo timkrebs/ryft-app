@@ -15,13 +15,20 @@ final class DirectionMotionUITests: XCTestCase {
     }
 
     private func revealAboveDock(_ item: XCUIElement, in app: XCUIApplication) {
-        // Bring the interaction point above the fixed tab bar first.
-        for _ in 0..<3 where item.frame.midY > app.frame.maxY - 112 {
-            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.68))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.43)),
-                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        // A running session and the two-row accessibility dock can cover more than
+        // a quarter of the screen. Start every drag in the scrollable area.
+        let pill = app.buttons["direction.workout.runningPill"].firstMatch
+        let tab = app.buttons["direction.tab.today"].firstMatch
+        let dock = pill.exists ? pill.frame.minY : (tab.exists ? tab.frame.minY : app.frame.maxY)
+        let bottom = min(dock - 12, app.frame.maxY - 90)
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: app.frame.midX, dy: bottom - 24))
+        let end = start.withOffset(.init(dx: 0, dy: -min(app.frame.height / 4, bottom / 2)))
+        for _ in 0..<8 {
+            if item.frame.midY < bottom - 22 { break }
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        XCTAssertLessThan(item.frame.midY, app.frame.maxY - 90)
+        XCTAssertGreaterThan(item.frame.midY, app.frame.minY)
+        XCTAssertLessThan(item.frame.midY, bottom)
     }
 
     func testSleepQualityAndCoverageOpenTheSameNight() throws {
@@ -118,8 +125,11 @@ final class DirectionMotionUITests: XCTestCase {
         if button("direction.today.welcome.close").exists { tap("direction.today.welcome.close") }
         XCTAssertTrue(button("direction.today.welcome.close").waitForNonExistence(timeout: 5))
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        revealAboveDock(tile, in: app)
         let initial = tile.frame.midY
-        tile.doubleTap()
+        let hit = CGPoint(x: tile.frame.midX, y: initial)
+        XCTAssertTrue(app.frame.contains(hit))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: hit.x, dy: hit.y)).doubleTap()
         tap("direction.recovery.rhr")
         XCTAssertTrue(button("direction.focus.segment.rhr").waitForExistence(timeout: 8))
         XCTAssertTrue(button("direction.focus.segment.rhr").isSelected)
@@ -219,10 +229,8 @@ final class DirectionMotionUITests: XCTestCase {
         // A real tap must reach the card again after the hidden stacks have scrolled.
         let card = app.scrollViews.buttons["direction.today.recovery"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
-        let frame = card.frame
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        XCTAssertTrue(app.frame.contains(center))
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y)).tap()
+        revealAboveDock(card, in: app)
+        tapVisible(card, in: app)
         let back = app.scrollViews.buttons["Back"].firstMatch
         tapVisible(back, in: app)
         XCTAssertTrue(back.waitForNonExistence(timeout: 8))
@@ -284,16 +292,45 @@ final class DirectionMotionUITests: XCTestCase {
         let chart = app.descendants(matching: .any)["direction.health.trend.rhr"].firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 20))
         revealAboveDock(chart, in: app)
+        let resting = app.buttons["direction.health.rhr"].firstMatch
+        XCTAssertTrue(resting.exists && !resting.isSelected)
+        // The floating point label changes the plot's accessibility frame, but the
+        // underlying tile should stay put throughout inspection.
+        let original = resting.frame
         let latest = try XCTUnwrap(chart.value as? String)
         let first = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5))
         let last = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
         first.tap()
         let earliest = try XCTUnwrap(chart.value as? String)
         XCTAssertNotEqual(earliest, latest)
+        XCTAssertFalse(resting.isSelected, "Inspecting the sparkline should not open the weekly chart")
+        XCTAssertEqual(resting.frame.midY, original.midY, accuracy: 3)
         last.press(forDuration: 0.1, thenDragTo: first)
         XCTAssertEqual(chart.value as? String, earliest)
         first.press(forDuration: 0.1, thenDragTo: last)
         XCTAssertEqual(chart.value as? String, latest)
+        XCTAssertFalse(resting.isSelected)
+        XCTAssertEqual(resting.frame.midY, original.midY, accuracy: 3)
+    }
+
+    func testHRVInspectionKeepsTheTileInPlaceAndTheHeaderStillOpensTheWeek() throws {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftTab", "insights"])
+        let chart = app.descendants(matching: .any)["direction.health.trend.hrv"].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 20))
+        revealAboveDock(chart, in: app)
+        let hrv = app.buttons["direction.health.hrv"].firstMatch
+        XCTAssertTrue(hrv.isSelected)
+        let original = hrv.frame
+        let latest = try XCTUnwrap(chart.value as? String)
+        chart.coordinate(withNormalizedOffset: .init(dx: 0.04, dy: 0.5)).tap()
+        XCTAssertNotEqual(try XCTUnwrap(chart.value as? String), latest)
+        XCTAssertEqual(hrv.frame.midY, original.midY, accuracy: 3)
+        let resting = app.buttons["direction.health.rhr"].firstMatch
+        revealAboveDock(resting, in: app)
+        resting.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(resting.wait(for: \.isSelected, toEqual: true, timeout: 8))
+        XCTAssertTrue(app.buttons["direction.health.week.open"].firstMatch.waitForExistence(timeout: 8))
     }
 
     func testVerticalDragFromChartScrollsHealth() throws {
