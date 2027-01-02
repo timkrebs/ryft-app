@@ -25070,6 +25070,74 @@
         }
       }
     },
+    "live_health_deferred_detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import auf diesem iPhone pausiert. Wenn du Apple Health verbindest, kann RYFT freigegebene Daten mit diesem Konto synchronisieren. Frühere Freigaben können noch gelten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import is paused on this iPhone. Connecting lets RYFT sync the data you share in Apple Health with this account. Earlier permissions may still apply."
+          }
+        }
+      }
+    },
+    "live_health_paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "live_health_reconnect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Apple Health"
+          }
+        }
+      }
+    },
+    "live_health_retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import bleibt pausiert. Versuche erneut, Apple Health zu verbinden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import is still paused. Try connecting Apple Health again."
+          }
+        }
+      }
+    },
     "live_loading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42918,13 +42986,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du entscheidest gleich, welche Daten RYFT für deine Werte aus Apple Health lesen darf."
+            "value" : "Mit „Weiter“ nutzt RYFT die freigegebenen Apple-Health-Daten für dieses Konto. iOS fragt bei Bedarf nach."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next, choose which Apple Health data RYFT can read to calculate your scores."
+            "value" : "Tap Continue to use the Apple Health data you share with RYFT for this account. iOS asks for access if needed."
           }
         }
       }

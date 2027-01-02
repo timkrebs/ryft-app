@@ -555,7 +555,7 @@ struct BodyDetailsTests {
         #expect(legacy.first?.rows == [.birthYear, .maxHR, .sleepBase])
     }
 
-    @Test func weightPrefillUsesTheAccountFirstThenReadsAppleHealthWithoutAsking() async {
+    @Test func weightPrefillOnlyFallsBackToHealthAfterThisAccountConnects() async {
         let health = MockHealthStore()
         health.bodyMassKg = 64.5
         let state = AppState(env: .test(health: health))
@@ -567,6 +567,12 @@ struct BodyDetailsTests {
         user.weightSource = nil
         user.weightMeasuredAt = nil
         state.user = user
+        state.env.settings.healthIntroDone = false
+        #expect(await onboarding.bodyDetailsPrefillWeight() == nil)
+        state.env.settings.healthIntroDone = true
+        state.env.settings.healthIntroDeclined = true
+        #expect(await onboarding.bodyDetailsPrefillWeight() == nil)
+        state.env.settings.healthIntroDeclined = false
         #expect(await onboarding.bodyDetailsPrefillWeight() == 64.5)
         #expect(health.authorizationRequests == 0)
     }

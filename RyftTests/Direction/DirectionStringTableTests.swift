@@ -294,8 +294,11 @@ struct DirectionStringTableTests {
         let knowledge = allExpected.filter { $0.hasPrefix("learn_") }
         #expect(knowledge.count == 226)
         #expect(allKeys.filter { $0.hasPrefix("learn_") } == knowledge)
-        let keys = allKeys.subtracting(knowledge)
-        let expected = allExpected.subtracting(knowledge)
+        let healthChoice: Set<String> = ["live_health_paused", "live_health_reconnect", "live_health_deferred_detail", "live_health_retry"]
+        #expect(healthChoice.isSubset(of: allExpected))
+        #expect(healthChoice.isSubset(of: allKeys))
+        let keys = allKeys.subtracting(knowledge).subtracting(healthChoice)
+        let expected = allExpected.subtracting(knowledge).subtracting(healthChoice)
         let guide: Set<String> = [
             "guide_open", "guide_close", "guide_side", "guide_image", "guide_scrub", "guide_start", "guide_lift", "guide_top",
             "guide_lower", "guide_play", "guide_pause", "guide_replay", "guide_speed", "guide_reset", "guide_reduced", "guide_note",
