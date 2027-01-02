@@ -638,7 +638,11 @@ final class AppState {
     /// unowned workouts it parked come back for the same account only, quarantined, to claim in Sync details (RFT-124);
     /// another account's stay hidden and unsent.
     func accountWillChange(from old: String?, to new: String?, reason: AuthService.SignOutReason?) {
-        if old != nil { env.crashReporting.accountWillLeave() }
+        if old != nil {
+            env.crashReporting.accountWillLeave()
+            // The local pass timestamp belongs to the outgoing account, just like the status snapshot below.
+            if old != new { settings.lastSync = nil }
+        }
         if let new {
             env.activities.purge(notBelongingTo: new)
             env.activities.unpark(account: new)

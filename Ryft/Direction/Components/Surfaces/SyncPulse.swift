@@ -34,7 +34,7 @@ struct SyncPulse: View {
         if signal.line.kind == .offline && !signal.interrupted {
             return [copy("sync_banner_offline"), detail].filter { !$0.isEmpty }.joined(separator: ", ")
         }
-        if signal.line.kind == .scoresPending {
+        if signal.line.kind == .stale || signal.line.kind == .scoresPending {
             return signal.line.text(locale: locale, timeZone: zone, now: now)
         }
         return [copy(signal.title), detail].filter { !$0.isEmpty }.joined(separator: ", ")
