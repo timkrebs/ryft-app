@@ -767,6 +767,48 @@ struct APIClientStatusTests {
     }
 
     @MainActor
+    @Test func wrongProductIdentifierFailsWithoutPoisoningTheNextScan() async throws {
+        let hit = NutritionCatalogFixtures.barcodeMiss.replacingOccurrences(of: "[]", with: """
+        [{"id":"a7e40c6e-bfb4-47eb-ad64-aea61136db03","name":"Example","brand":"","type":"branded","quality":"source_reported"}]
+        """)
+        let unrelated = hit.replacingOccurrences(of: "00012345678905", with: "04006381333931")
+        StubURLProtocol.script([unrelated, hit, hit].map { .init(status: 200, body: Data($0.utf8)) })
+        let env = AppEnvironment.test(flags: [.nutritionDiaryEnabled: true])
+        let diary = NutritionDiaryModel(env: env, api: client(), account: try #require(env.auth.accountID), timezone: "Europe/Berlin")
+        let query = NutritionBarcodeQuery(barcode: "012345678905", market: "DE")
+        await #expect(throws: NutritionInputError.invalidBarcode) { try await diary.barcode(.init(barcode: "12345678905")) }
+        #expect(StubURLProtocol.requests.isEmpty)
+        await #expect(throws: URLError.self) { try await diary.barcode(query) }
+        let fresh = try await diary.barcode(query)
+        #expect(fresh.gtin == "00012345678905")
+        #expect(StubURLProtocol.requests.count == 2)
+        let again = try await diary.barcode(.init(barcode: "0012345678905", market: "DE"))
+        #expect(again == fresh)
+        #expect(StubURLProtocol.requests.count == 2)
+    }
+
+    @MainActor
+    @Test func shortEanNeverReusesAnAmbiguousOrTruncatedResult() async throws {
+        let hit = NutritionCatalogFixtures.barcodeMiss.replacingOccurrences(of: "00012345678905", with: "00000096385074")
+            .replacingOccurrences(of: "[]", with: """
+            [{"id":"a7e40c6e-bfb4-47eb-ad64-aea61136db03","name":"Example","brand":"","type":"branded","quality":"source_reported"}]
+            """)
+        let conflict = hit.replacingOccurrences(of: #""conflicted":false"#, with: #""conflicted":true"#)
+        let truncated = hit.replacingOccurrences(of: #""truncated":false"#, with: #""truncated":true"#)
+        StubURLProtocol.script([conflict, truncated, hit, hit].map { .init(status: 200, body: Data($0.utf8)) })
+        let env = AppEnvironment.test(flags: [.nutritionDiaryEnabled: true])
+        let diary = NutritionDiaryModel(env: env, api: client(), account: try #require(env.auth.accountID), timezone: "Europe/Berlin")
+        let scan = NutritionBarcodeQuery(barcode: "96385074")
+        let typed = NutritionBarcodeQuery(barcode: "00000096385074")
+        #expect(try await diary.barcode(scan).conflicted)
+        #expect(try await diary.barcode(typed).truncated)
+        let verified = try await diary.barcode(scan)
+        #expect(!verified.conflicted && !verified.truncated)
+        #expect(try await diary.barcode(typed) == verified)
+        #expect(StubURLProtocol.requests.count == 3)
+    }
+
+    @MainActor
     @Test func nutritionBarcodeCacheIsMarketScopedAndSkipsMisses() async throws {
         let miss = NutritionCatalogFixtures.barcodeMiss
         let hit = miss.replacingOccurrences(of: "[]", with: """

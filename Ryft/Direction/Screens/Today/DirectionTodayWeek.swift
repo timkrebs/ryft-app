@@ -3,6 +3,14 @@ import SwiftUI
 struct TodayAgenda {
     let source: DirectionTrainBrowserSource
     let canAdd: Bool
+    typealias ReadDay = (Date) -> [DirectionTrainBrowserRow]
+    var prepareWeek: (@MainActor () -> ReadDay)?
+
+    /// One snapshot per evaluation. Neither the rows nor their navigation closures survive a refresh.
+    @MainActor func weekRows(on dates: [Date]) -> [[DirectionTrainBrowserRow]] {
+        let read = prepareWeek?() ?? source.rows
+        return dates.map { $0 <= source.historyDays.upperBound ? read($0) : [] }
+    }
 
     static func dates(today: Date, calendar: Calendar) -> [Date] {
         let start = calendar.startOfDay(for: today)
@@ -128,7 +136,7 @@ private struct TodayWeekCard: View {
 
     var body: some View {
         let dates = TodayAgenda.dates(today: today, calendar: source.calendar)
-        let week = dates.map { day in day <= today ? source.rows(day) : [] }
+        let week = agenda.weekRows(on: dates)
         let count = week.reduce(0) { $0 + $1.count }
         let rows = dates.firstIndex(of: selected).map { week[$0] } ?? []
         DirectionCard {

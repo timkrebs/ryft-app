@@ -33,6 +33,7 @@ struct DirectionLiveTabs: View {
             .modifier(DirectionLiveAthlete(owner: owner))
             #if DEBUG
             .modifier(JourneyPilot { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
+            .modifier(RitualPilot { owner.isCurrent(in: env) })
             #endif
             .id(owner)
             // Outside the identity boundary so the outgoing Profile stack leaves immediately, even in an animated update.
@@ -234,7 +235,8 @@ private struct DirectionLiveShell: View {
                                            activeTab: showsToday && !state.showsProfile))
             .environment(\.todayFirstName, profileInput.data.firstName)
             .environment(\.todayAgenda, trainAdapter.isCurrent
-                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day)) : nil)
+                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day),
+                              prepareWeek: trainAdapter.prepareWeek) : nil)
             .modifier(DirectionLiveTodayFood(summary: reads.canRead && owner.isCurrent(in: env)
                 ? TodaySummary(steps: trainAdapter.isCurrent ? picker.data.steps : nil, reference: picker.data.stepGoal,
                                health: health) : nil,

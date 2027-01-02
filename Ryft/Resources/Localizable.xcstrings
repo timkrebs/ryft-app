@@ -39420,6 +39420,47 @@
         }
       }
     },
+    "logOut.loss.meals" : {
+      "comment" : "Local meal drafts that signing out would delete.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pending meal draft"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pending meal drafts"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Mahlzeit als Entwurf"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Mahlzeiten als Entwurf"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "logOut.loss.openWorkout" : {
       "comment" : "Log out, the list of unsent data: the strength workout being logged right now. 1: how many (almost always 1).",
       "localizations" : {

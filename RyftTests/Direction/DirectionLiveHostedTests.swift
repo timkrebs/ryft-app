@@ -3364,7 +3364,14 @@ struct DirectionLiveHostedTests {
             try await openLive(page, in: window, rig: rig)
             let old = page.accountAMarker
             let hrvRow = page == .appleHealth ? "Heart rate variability" : nil
-            try await window.wait("account A's rendered value") { Self.hasLiveText(old, onRow: hrvRow, in: window) }
+            try await window.wait("account A's rendered value on \(page.rawValue)") {
+                // The compact Health tile can be mounted behind the detail. Check the actual night's duration.
+                if page == .sleep {
+                    guard let night = Self.liveNode(page.readyID, in: window) else { return false }
+                    return night.label.contains(old) || night.value?.contains(old) == true
+                }
+                return Self.hasLiveText(old, onRow: hrvRow, in: window)
+            }
             let next = Session.preview(id: UUID())
             let nextUser = User(id: next.user.id, name: "Account B", tz: "Etc/UTC", maxHr: 180, sleepBaseMin: 480,
                                 sources: [UserSource(name: "Account B sensor", bundleId: nil, kinds: [.sleep], lastSeen: rig.clock.now())])
@@ -3376,6 +3383,7 @@ struct DirectionLiveHostedTests {
             try #require(rig.state.user == nil, "The account wipe removes A's sources before B is published")
             try await window.wait("account B no longer renders account A's value on \(page.rawValue)") {
                 !Self.hasLiveText(old, onRow: hrvRow, in: window)
+                    && (page != .sleep || !Self.hasLiveText("7h 43m", in: window))
             }
         }
     }
@@ -3609,7 +3617,7 @@ struct DirectionLiveHostedTests {
             switch self {
             case .today, .health: "199"
             case .recovery: "97"
-            case .sleep: "7h 43m"
+            case .sleep: DirectionDetailFormat.activityDuration(.seconds(463 * 60), locale: Locale(identifier: "en_US"))
             case .effort: "9.5"
             case .devices: "Account A sensor"
             case .appleHealth: "Receiving data"

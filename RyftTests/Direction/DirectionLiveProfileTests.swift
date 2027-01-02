@@ -215,6 +215,7 @@ struct DirectionLiveProfileTests {
         let rig = DirectionProfileTestRig()
         let owner = AccountBinding(rig.env)
         let model = rig.screens.profile.syncDetails
+        rig.env.settings.healthIntroDone = true
         rig.env.settings.healthIntroDeclined = false
         rig.screens.sync.gate = { nil }
         let now = rig.clock.now()

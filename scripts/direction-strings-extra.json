@@ -1,5 +1,21 @@
 {
   "strings": {
+    "live_health_paused": {
+      "en": "Paused",
+      "de": "Pausiert"
+    },
+    "live_health_reconnect": {
+      "en": "Connect Apple Health",
+      "de": "Apple Health verbinden"
+    },
+    "live_health_deferred_detail": {
+      "en": "Import is paused on this iPhone. Connecting lets RYFT sync the data you share in Apple Health with this account. Earlier permissions may still apply.",
+      "de": "Der Import auf diesem iPhone pausiert. Wenn du Apple Health verbindest, kann RYFT freigegebene Daten mit diesem Konto synchronisieren. Frühere Freigaben können noch gelten."
+    },
+    "live_health_retry": {
+      "en": "Import is still paused. Try connecting Apple Health again.",
+      "de": "Der Import bleibt pausiert. Versuche erneut, Apple Health zu verbinden."
+    },
     "learn_brand": {
       "en": "RYFT Knowledge",
       "de": "RYFT Wissen"
@@ -13043,6 +13059,942 @@
     "journey_rest_limit": {
       "en": "Plan up to one rest day per week.",
       "de": "Plane höchstens einen Ruhetag pro Woche ein."
+    },
+    "rit_error": {
+      "en": "The local album couldn’t be opened or saved.",
+      "de": "Das lokale Album konnte nicht geöffnet oder gespeichert werden."
+    },
+    "rit_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "rit_close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "rit_back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "rit_cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen"
+    },
+    "rit_done": {
+      "en": "Done",
+      "de": "Fertig"
+    },
+    "rit_album": {
+      "en": "Our album",
+      "de": "Unser Album"
+    },
+    "rit_menu": {
+      "en": "Companions & rituals",
+      "de": "Begleiter und Rituale"
+    },
+    "rit_local": {
+      "en": "Internal test on this device. Signing out clears your album and progress. Your six companions share a level and an album. Each remembers your choices separately.",
+      "de": "Interner Test auf diesem Gerät. Beim Abmelden werden Album und Fortschritt gelöscht. Alle sechs teilen sich Level und Album. Jeder merkt sich deine Auswahl für sich."
+    },
+    "rit_week": {
+      "en": "%1$lld of %2$lld active days this week",
+      "de": "%1$lld von %2$lld aktiven Tagen diese Woche"
+    },
+    "rit_week_hint": {
+      "en": "Confirm a run on up to three days per week. Only these confirmations earn local XP. Your first week counts the days left.",
+      "de": "Bestätige an bis zu drei Tagen pro Woche einen Lauf. Nur diese Bestätigungen bringen lokale XP. In der ersten Woche zählen die verbleibenden Tage."
+    },
+    "rit_resume": {
+      "en": "Resume animations",
+      "de": "Animationen fortsetzen"
+    },
+    "rit_pause": {
+      "en": "Pause animations",
+      "de": "Animationen pausieren"
+    },
+    "rit_forget": {
+      "en": "Reset habits for %@",
+      "de": "Gewohnheiten von %@ zurücksetzen"
+    },
+    "rit_reset_title": {
+      "en": "Forget preferences and keep the album?",
+      "de": "Vorlieben vergessen und das Album behalten?"
+    },
+    "rit_reset": {
+      "en": "Reset",
+      "de": "Zurücksetzen"
+    },
+    "rit_empty": {
+      "en": "A page for the two of us",
+      "de": "Eine Seite für uns"
+    },
+    "rit_empty_hint": {
+      "en": "Choose your first ritual or look for a sparkle by the lake.",
+      "de": "Wähle dein erstes Ritual oder schau, was am See glitzert."
+    },
+    "rit_photo_by": {
+      "en": "%1$@ · %2$@ · Level %3$lld",
+      "de": "%1$@ · %2$@ · Level %3$lld"
+    },
+    "rit_delete_title": {
+      "en": "Delete this memory from our album?",
+      "de": "Diese Erinnerung aus unserem Album löschen?"
+    },
+    "rit_delete": {
+      "en": "Delete memory",
+      "de": "Erinnerung löschen"
+    },
+    "rit_prev": {
+      "en": "Previous memory",
+      "de": "Vorige Erinnerung"
+    },
+    "rit_next": {
+      "en": "Next memory",
+      "de": "Nächste Erinnerung"
+    },
+    "rit_count": {
+      "en": "%1$lld of %2$lld",
+      "de": "%1$lld von %2$lld"
+    },
+    "rit_favorite": {
+      "en": "Favorite",
+      "de": "Favorit"
+    },
+    "rit_favorite_choice": {
+      "en": "Your favorite ritual",
+      "de": "Dein Lieblingsritual"
+    },
+    "rit_greet": {
+      "en": "%1$@, %2$@!",
+      "de": "%1$@, %2$@!"
+    },
+    "rit_badge": {
+      "en": "// %1$@ · Level %2$lld",
+      "de": "// %1$@ · Level %2$lld"
+    },
+    "rit_tap": {
+      "en": "Say hi to %@",
+      "de": "%@ begrüßen"
+    },
+    "rit_again_stretch": {
+      "en": "Long arms again today?",
+      "de": "Heute wieder lange Arme?"
+    },
+    "rit_again_coffee": {
+      "en": "I saved your seat by the lake.",
+      "de": "Dein Platz am See ist reserviert."
+    },
+    "rit_morning_hello": {
+      "en": "Good morning",
+      "de": "Guten Morgen"
+    },
+    "rit_water_hello": {
+      "en": "Hello",
+      "de": "Hallo"
+    },
+    "rit_reflection_hello": {
+      "en": "Good evening",
+      "de": "Guten Abend"
+    },
+    "rit_stars_hello": {
+      "en": "Good night",
+      "de": "Gute Nacht"
+    },
+    "rit_run_heading": {
+      "en": "A lap by the lake?",
+      "de": "Eine Runde am See?"
+    },
+    "rit_water_heading": {
+      "en": "In the orchard",
+      "de": "Im Obstgarten"
+    },
+    "rit_breath_heading": {
+      "en": "A little break?",
+      "de": "Eine kleine Pause?"
+    },
+    "rit_morning_label": {
+      "en": "Morning ritual",
+      "de": "Morgenritual"
+    },
+    "rit_water_label": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "rit_reflection_label": {
+      "en": "Day in review",
+      "de": "Tagesrückblick"
+    },
+    "rit_stars_label": {
+      "en": "Night sky",
+      "de": "Sternenhimmel"
+    },
+    "rit_run_label": {
+      "en": "Lakeside run",
+      "de": "Seerunde"
+    },
+    "rit_breath_label": {
+      "en": "Breathe together",
+      "de": "Zusammen atmen"
+    },
+    "rit_discovery_label": {
+      "en": "Discovery by the lake",
+      "de": "Entdeckung am See"
+    },
+    "rit_morning_place": {
+      "en": "// Morning ritual · Mountain lake",
+      "de": "// Morgenritual · Bergsee"
+    },
+    "rit_water_place": {
+      "en": "// Water break · Orchard",
+      "de": "// Trinkpause · Obstgarten"
+    },
+    "rit_reflection_place": {
+      "en": "// Day in review · Lakeside",
+      "de": "// Tagesrückblick · Am See"
+    },
+    "rit_stars_place": {
+      "en": "// Bedtime · Lakeside",
+      "de": "// Nachtruhe · Am See"
+    },
+    "rit_run_place": {
+      "en": "// Training · By the lake",
+      "de": "// Training · Seerunde"
+    },
+    "rit_breath_place": {
+      "en": "// Breathing break · Quiet cove",
+      "de": "// Atempause · Stille Bucht"
+    },
+    "rit_discovery_place": {
+      "en": "// On the pier · Discovery",
+      "de": "// Am Steg · Entdeckung"
+    },
+    "rit_levelup": {
+      "en": "// Level %lld reached",
+      "de": "// Level %lld erreicht"
+    },
+    "rit_timer": {
+      "en": "// %lld seconds left",
+      "de": "// Noch %lld Sekunden"
+    },
+    "rit_by_night": {
+      "en": "// Discovery · At night",
+      "de": "// Entdeckung · Bei Nacht"
+    },
+    "rit_saved": {
+      "en": "// Saved in our album",
+      "de": "// Im Album festgehalten"
+    },
+    "rit_light": {
+      "en": "A light on the lake",
+      "de": "Ein Licht auf dem See"
+    },
+    "rit_lap": {
+      "en": "Around the lake",
+      "de": "Einmal um den See"
+    },
+    "rit_in": {
+      "en": "Breathe in",
+      "de": "Einatmen"
+    },
+    "rit_out": {
+      "en": "Breathe out",
+      "de": "Ausatmen"
+    },
+    "rit_return": {
+      "en": "“%@” found the way back. I’ll leave the light on for tomorrow.",
+      "de": "„%@“ hat den Weg zurückgefunden. Für morgen lasse ich das Licht an."
+    },
+    "rit_slow": {
+      "en": "Just one breath. Take your time.",
+      "de": "Ein einziger Atemzug. In deinem Tempo."
+    },
+    "rit_preview": {
+      "en": "A short animation. No workout or XP will be recorded.",
+      "de": "Eine kurze Animation. Dabei werden weder ein Training noch XP gespeichert."
+    },
+    "rit_long_day": {
+      "en": "We started with a stretch. What else made your day?",
+      "de": "Angefangen haben wir mit Strecken. Was war noch schön?"
+    },
+    "rit_good_coffee": {
+      "en": "I liked our coffee this morning. What was your best moment?",
+      "de": "Der Kaffee heute früh war gut. Was war dein schönster Moment?"
+    },
+    "rit_remember": {
+      "en": "I remember what you like. Same again today?",
+      "de": "Ich hab mir gemerkt, was du magst. Bleiben wir heute dabei?"
+    },
+    "rit_sky": {
+      "en": "Look up at the sky",
+      "de": "In den Himmel schauen"
+    },
+    "rit_sleep": {
+      "en": "Good night",
+      "de": "Gute Nacht"
+    },
+    "rit_jump": {
+      "en": "Skip to night",
+      "de": "Zur Nacht springen"
+    },
+    "rit_view": {
+      "en": "Open in album",
+      "de": "Im Album ansehen"
+    },
+    "rit_undo": {
+      "en": "Undo this water break",
+      "de": "Trinkpause rückgängig machen"
+    },
+    "rit_replay": {
+      "en": "Play again",
+      "de": "Noch mal ansehen"
+    },
+    "rit_connect": {
+      "en": "Connect the stars",
+      "de": "Sterne verbinden"
+    },
+    "rit_simulate": {
+      "en": "Preview the lap · 7 sec",
+      "de": "Runde ansehen · 7 Sek."
+    },
+    "rit_start": {
+      "en": "Take a breath · 10 sec",
+      "de": "Ein Atemzug · 10 Sek."
+    },
+    "rit_confirm": {
+      "en": "I ran today",
+      "de": "Ich bin heute gelaufen"
+    },
+    "rit_water_notice": {
+      "en": "Just for the album. Log your water separately under Nutrition.",
+      "de": "Nur fürs Album. Dein Wasser trägst du separat unter Ernährung ein."
+    },
+    "rit_run_notice": {
+      "en": "Confirming counts once towards your local weekly goal. It won’t log a workout.",
+      "de": "Deine Bestätigung zählt einmal für das lokale Wochenziel. Sie legt kein Training an."
+    },
+    "rit_morning_title": {
+      "en": "How shall we start?",
+      "de": "Wie starten wir?"
+    },
+    "rit_water_title": {
+      "en": "A toast to us!",
+      "de": "Auf uns!"
+    },
+    "rit_reflection_title": {
+      "en": "What will you remember?",
+      "de": "Was bleibt von heute?"
+    },
+    "rit_stars_title": {
+      "en": "Can you see it too?",
+      "de": "Siehst du das auch?"
+    },
+    "rit_run_title": {
+      "en": "A lap by the lake?",
+      "de": "Eine Runde am See?"
+    },
+    "rit_breath_title": {
+      "en": "Ten seconds for us?",
+      "de": "Zehn Sekunden für uns?"
+    },
+    "rit_morning_a": {
+      "en": "Coffee by the water",
+      "de": "Kaffee am Ufer"
+    },
+    "rit_morning_b": {
+      "en": "Stretch together",
+      "de": "Zusammen strecken"
+    },
+    "rit_morning_hint_a": {
+      "en": "Ease into the day",
+      "de": "Erst mal ankommen"
+    },
+    "rit_morning_hint_b": {
+      "en": "Reach for the sky",
+      "de": "Den Himmel berühren"
+    },
+    "rit_water_a": {
+      "en": "A glass",
+      "de": "Ein Glas"
+    },
+    "rit_water_b": {
+      "en": "A bottle",
+      "de": "Eine Flasche"
+    },
+    "rit_water_hint_a": {
+      "en": "250 ml",
+      "de": "250 ml"
+    },
+    "rit_water_hint_b": {
+      "en": "500 ml",
+      "de": "500 ml"
+    },
+    "rit_reflection_a": {
+      "en": "A moment for myself",
+      "de": "Ein Moment für mich"
+    },
+    "rit_reflection_b": {
+      "en": "Time together",
+      "de": "Zeit miteinander"
+    },
+    "rit_reflection_hint_a": {
+      "en": "A little peace and quiet",
+      "de": "Ein bisschen Ruhe"
+    },
+    "rit_reflection_hint_b": {
+      "en": "Someone who was there",
+      "de": "Jemand war für mich da"
+    },
+    "rit_discovery_hint_a": {
+      "en": "A name for our find",
+      "de": "Ein Name für unseren Fund"
+    },
+    "rit_discovery_hint_b": {
+      "en": "A little more daring",
+      "de": "Etwas mutiger"
+    },
+    "rit_morning_first": {
+      "en": "Two cups by the lake",
+      "de": "Zwei Tassen am See"
+    },
+    "rit_morning_second": {
+      "en": "A long morning",
+      "de": "Ein langer Morgen"
+    },
+    "rit_water_first": {
+      "en": "Our toast · 250 ml",
+      "de": "Auf uns · 250 ml"
+    },
+    "rit_water_second": {
+      "en": "Our toast · 500 ml",
+      "de": "Auf uns · 500 ml"
+    },
+    "rit_reflection_first": {
+      "en": "A moment for myself",
+      "de": "Ein Moment für mich"
+    },
+    "rit_reflection_second": {
+      "en": "Time together",
+      "de": "Zeit miteinander"
+    },
+    "rit_stars_first": {
+      "en": "Our constellation",
+      "de": "Unser Sternbild"
+    },
+    "rit_run_first": {
+      "en": "Our lakeside run",
+      "de": "Unsere Seerunde"
+    },
+    "rit_breath_first": {
+      "en": "The quiet cove",
+      "de": "Die stille Bucht"
+    },
+    "rit_preview_level": {
+      "en": "Preview · Level %lld",
+      "de": "Vorschau · Level %lld"
+    },
+    "rit_pli_morning": {
+      "en": "I’m awake. Coffee can do the rest.",
+      "de": "Ich bin wach. Der Rest kommt mit dem Kaffee."
+    },
+    "rit_pli_water": {
+      "en": "Drinks are on me. Tap water.",
+      "de": "Ich geb eine Runde aus. Leitungswasser."
+    },
+    "rit_pli_reflection": {
+      "en": "A blank page. What shall I write?",
+      "de": "Eine Seite ist frei. Was soll ich festhalten?"
+    },
+    "rit_pli_stars": {
+      "en": "Psst. Something’s moving up there.",
+      "de": "Psst. Da oben bewegt sich was."
+    },
+    "rit_pli_run": {
+      "en": "You run. I’ll try to keep up.",
+      "de": "Du läufst. Ich versuche mitzuhalten."
+    },
+    "rit_pli_breath": {
+      "en": "One breath, just for us.",
+      "de": "Ein Atemzug, nur für uns beide."
+    },
+    "rit_pli_discovery": {
+      "en": "A page is missing from my notebook. What shall we call our boat?",
+      "de": "Eine Seite aus meinem Notizbuch fehlt. Hast du einen Namen für unser Boot?"
+    },
+    "rit_pli_find": {
+      "en": "A little paper boat",
+      "de": "Ein kleines Papierboot"
+    },
+    "rit_pli_a": {
+      "en": "Little Wave",
+      "de": "Kleine Welle"
+    },
+    "rit_pli_b": {
+      "en": "Unsinkable II",
+      "de": "Unsinkbar II"
+    },
+    "rit_pli_morning_end": {
+      "en": "I saved us the seats with the best view. And two cups.",
+      "de": "Ich hab uns den Platz mit der besten Aussicht reserviert. Und zwei Tassen."
+    },
+    "rit_pli_morning_alt": {
+      "en": "I’m at least two centimetres taller now.",
+      "de": "So. Jetzt bin ich mindestens zwei Zentimeter größer."
+    },
+    "rit_pli_water_end": {
+      "en": "Cheers! I even remembered the lid.",
+      "de": "Prost! Ich hab sogar an den Deckel gedacht."
+    },
+    "rit_pli_reflection_end": {
+      "en": "A little time for yourself. That’s what I wanted to write down.",
+      "de": "Ein bisschen Zeit für dich. Genau die wollte ich in unser Buch schreiben."
+    },
+    "rit_pli_reflection_alt": {
+      "en": "Some days stay with us because of the people we spent them with.",
+      "de": "Manche Tage bleiben wegen der Menschen, mit denen man sie verbracht hat."
+    },
+    "rit_pli_stars_end": {
+      "en": "Even the curl is right. Your wish stays between us.",
+      "de": "Sogar die Locke stimmt. Dein Wunsch bleibt unter uns."
+    },
+    "rit_pli_run_end": {
+      "en": "You ran today. I kept our place by the lake.",
+      "de": "Du bist heute gelaufen. Ich hab uns den Platz am See freigehalten."
+    },
+    "rit_pli_breath_end": {
+      "en": "Ten seconds by the lake. We both managed to keep quiet.",
+      "de": "Zehn Sekunden am Wasser. Wir beide haben mal kurz den Mund gehalten."
+    },
+    "rit_pli_discovery_end": {
+      "en": "One sheet, six folds and a name from you. We have a boat!",
+      "de": "Ein Blatt, sechs Falten und ein Name von dir. Jetzt haben wir ein Boot!"
+    },
+    "rit_pli_tap_again": {
+      "en": "That’s my good side. So is the other one.",
+      "de": "Das ist meine gute Seite. Die andere auch."
+    },
+    "rit_pli_tap_hello": {
+      "en": "My curl says hi.",
+      "de": "Meine Locke lässt grüßen."
+    },
+    "rit_zip_morning": {
+      "en": "Ready, set… coffee?",
+      "de": "Auf die Plätze, fertig … Kaffee?"
+    },
+    "rit_zip_water": {
+      "en": "Pit stop! How much shall we take?",
+      "de": "Boxenstopp! Wie viel nehmen wir mit?"
+    },
+    "rit_zip_reflection": {
+      "en": "Slow motion. Which moment stays?",
+      "de": "Zeitlupe. Welcher Moment bleibt?"
+    },
+    "rit_zip_stars": {
+      "en": "Race you to the shooting star?",
+      "de": "Wer sieht die erste Sternschnuppe?"
+    },
+    "rit_zip_run": {
+      "en": "Just one lap. Scout’s honor.",
+      "de": "Nur eine Runde. Großes Ehrenwort."
+    },
+    "rit_zip_breath": {
+      "en": "Even lightning takes a break.",
+      "de": "Auch ein Blitz macht mal Pause."
+    },
+    "rit_zip_discovery": {
+      "en": "Folded my map into a plane. Give it a call sign?",
+      "de": "Aus meiner Karte wurde ein Flieger. Gibst du ihm einen Funknamen?"
+    },
+    "rit_zip_find": {
+      "en": "A paper plane",
+      "de": "Ein Papierflieger"
+    },
+    "rit_zip_a": {
+      "en": "Tailwind",
+      "de": "Rückenwind"
+    },
+    "rit_zip_b": {
+      "en": "Flight 007",
+      "de": "Flug 007"
+    },
+    "rit_zip_morning_end": {
+      "en": "I cooled your coffee with a quick sprint.",
+      "de": "Hab deinen Kaffee im Sprint abgekühlt."
+    },
+    "rit_zip_morning_alt": {
+      "en": "We stretched before the sun did.",
+      "de": "Wir haben uns vor der Sonne gestreckt."
+    },
+    "rit_zip_water_end": {
+      "en": "That was a photo finish. Your glass won.",
+      "de": "Fotofinish. Dein Glas war schneller."
+    },
+    "rit_zip_reflection_end": {
+      "en": "You hit pause. I kept the frame.",
+      "de": "Du hast auf Pause gedrückt. Ich hab das Bild behalten."
+    },
+    "rit_zip_reflection_alt": {
+      "en": "For once I didn’t want to get ahead.",
+      "de": "Da wollte ich ausnahmsweise gar nicht voraus."
+    },
+    "rit_zip_stars_end": {
+      "en": "A lightning bolt with no thunder. We’re good at this.",
+      "de": "Ein Blitz ohne Donner. Das können wir."
+    },
+    "rit_zip_run_end": {
+      "en": "Run done. I hung the finish tape out to dry.",
+      "de": "Lauf geschafft. Das Zielband hängt zum Trocknen."
+    },
+    "rit_zip_breath_end": {
+      "en": "Ten seconds in neutral. I liked it.",
+      "de": "Zehn Sekunden Leerlauf. War gut."
+    },
+    "rit_zip_discovery_end": {
+      "en": "Our plane caught the wind just as you named it.",
+      "de": "Mit deinem Namen hat unser Flieger genau den richtigen Wind erwischt."
+    },
+    "rit_zip_tap_again": {
+      "en": "I was just about to wave!",
+      "de": "Ich wollte gerade winken!"
+    },
+    "rit_zip_tap_hello": {
+      "en": "New record for saying hi.",
+      "de": "Neuer Rekord im Grüßen."
+    },
+    "rit_loop_morning": {
+      "en": "Let’s start with something round.",
+      "de": "Fangen wir mit etwas Rundem an."
+    },
+    "rit_loop_water": {
+      "en": "One more round? Of water!",
+      "de": "Noch eine Runde? Wasser!"
+    },
+    "rit_loop_reflection": {
+      "en": "Which moment would you replay?",
+      "de": "Was würdest du gern noch mal erleben?"
+    },
+    "rit_loop_stars": {
+      "en": "See the circle in the sky?",
+      "de": "Siehst du den Kreis da oben?"
+    },
+    "rit_loop_run": {
+      "en": "The track is my shape.",
+      "de": "Die Runde hat genau meine Form."
+    },
+    "rit_loop_breath": {
+      "en": "Follow a ripple out and back.",
+      "de": "Mit der Welle hin und zurück."
+    },
+    "rit_loop_discovery": {
+      "en": "A ring skips across the waves. What shall we call it?",
+      "de": "Ein Ring hüpft über die Wellen. Wie nennen wir ihn?"
+    },
+    "rit_loop_find": {
+      "en": "A skipping ring",
+      "de": "Ein hüpfender Ring"
+    },
+    "rit_loop_a": {
+      "en": "Ripple",
+      "de": "Wellenring"
+    },
+    "rit_loop_b": {
+      "en": "Boomerang",
+      "de": "Bumerang"
+    },
+    "rit_loop_morning_end": {
+      "en": "Two cups. Two perfect circles on the table.",
+      "de": "Zwei Tassen. Zwei perfekte Kreise auf dem Tisch."
+    },
+    "rit_loop_morning_alt": {
+      "en": "For a second I was an oval.",
+      "de": "Für einen Moment war ich ein Oval."
+    },
+    "rit_loop_water_end": {
+      "en": "Our glasses made the same ripples.",
+      "de": "Unsere Gläser haben die gleichen Kreise gezogen."
+    },
+    "rit_loop_reflection_end": {
+      "en": "A quiet moment, just for you. Worth repeating.",
+      "de": "Ein stiller Moment für dich. Den wiederholen wir."
+    },
+    "rit_loop_reflection_alt": {
+      "en": "Our circles crossed today. I’ll remember that.",
+      "de": "Heute haben sich unsere Kreise getroffen. Das merke ich mir."
+    },
+    "rit_loop_stars_end": {
+      "en": "You joined the last two stars. Now I’m whole.",
+      "de": "Du hast die letzten Sterne verbunden. Jetzt bin ich rund."
+    },
+    "rit_loop_run_end": {
+      "en": "We came full circle today.",
+      "de": "Heute hat sich der Kreis geschlossen."
+    },
+    "rit_loop_breath_end": {
+      "en": "The last ripple reached the shore as we breathed out.",
+      "de": "Beim Ausatmen kam die letzte Welle ans Ufer."
+    },
+    "rit_loop_discovery_end": {
+      "en": "Our ring skipped over the water and came right back.",
+      "de": "Unser Ring ist übers Wasser gehüpft und gleich wiedergekommen."
+    },
+    "rit_loop_tap_again": {
+      "en": "Hi again. And again.",
+      "de": "Hallo noch mal. Und noch mal."
+    },
+    "rit_loop_tap_hello": {
+      "en": "I could do this in a loop.",
+      "de": "Das könnte ich in Dauerschleife machen."
+    },
+    "rit_bloc_morning": {
+      "en": "First a solid start. Then we move.",
+      "de": "Erst mal festen Boden finden."
+    },
+    "rit_bloc_water": {
+      "en": "A steady hand for the glass.",
+      "de": "Eine ruhige Hand fürs Glas."
+    },
+    "rit_bloc_reflection": {
+      "en": "What gave you solid ground today?",
+      "de": "Was hat dir heute Halt gegeben?"
+    },
+    "rit_bloc_stars": {
+      "en": "Someone built a cairn up there.",
+      "de": "Da oben hat jemand Steine gestapelt."
+    },
+    "rit_bloc_run": {
+      "en": "One step at a time. I’ve got you.",
+      "de": "Schritt für Schritt. Ich bin dabei."
+    },
+    "rit_bloc_breath": {
+      "en": "Nothing to carry for ten seconds.",
+      "de": "Zehn Sekunden nichts tragen."
+    },
+    "rit_bloc_discovery": {
+      "en": "Three stones, one tower. What goes on the sign?",
+      "de": "Drei Steine, ein Turm. Was schreiben wir aufs Schild?"
+    },
+    "rit_bloc_find": {
+      "en": "A cairn on the shore",
+      "de": "Ein Steinmännchen"
+    },
+    "rit_bloc_a": {
+      "en": "Base camp",
+      "de": "Basislager"
+    },
+    "rit_bloc_b": {
+      "en": "Leaning Tower",
+      "de": "Schiefer Turm"
+    },
+    "rit_bloc_morning_end": {
+      "en": "Flat rock, hot coffee. Excellent table.",
+      "de": "Flacher Stein, heißer Kaffee. Bester Tisch."
+    },
+    "rit_bloc_morning_alt": {
+      "en": "Even a rock can reach a little higher.",
+      "de": "Auch ein Stein kann sich lang machen."
+    },
+    "rit_bloc_water_end": {
+      "en": "A steady toast. Not a drop spilled.",
+      "de": "Standfest angestoßen. Kein Tropfen daneben."
+    },
+    "rit_bloc_reflection_end": {
+      "en": "A place to lean back. That was yours today.",
+      "de": "Ein Platz zum Anlehnen. Heute war er deiner."
+    },
+    "rit_bloc_reflection_alt": {
+      "en": "We can lean on each other. That’s a keeper.",
+      "de": "Wir können uns aufeinander verlassen. Das bleibt."
+    },
+    "rit_bloc_stars_end": {
+      "en": "Even my corners made it into the sky.",
+      "de": "Sogar meine Ecken stehen am Himmel."
+    },
+    "rit_bloc_run_end": {
+      "en": "Another solid step for your week.",
+      "de": "Ein weiterer fester Schritt für deine Woche."
+    },
+    "rit_bloc_breath_end": {
+      "en": "I set everything down for one breath.",
+      "de": "Für einen Atemzug habe ich alles abgelegt."
+    },
+    "rit_bloc_discovery_end": {
+      "en": "We placed the last stone together. Still standing.",
+      "de": "Den letzten Stein haben wir zusammen gesetzt. Steht noch."
+    },
+    "rit_bloc_tap_again": {
+      "en": "Yes, I’m rock solid.",
+      "de": "Ja, ich bin felsenfest."
+    },
+    "rit_bloc_tap_hello": {
+      "en": "That tickled. A little.",
+      "de": "Das hat gekitzelt. Ein bisschen."
+    },
+    "rit_moa_morning": {
+      "en": "We can take our time waking up.",
+      "de": "Wir dürfen langsam wach werden."
+    },
+    "rit_moa_water": {
+      "en": "A sip under the leaves?",
+      "de": "Ein Schluck unter Blättern?"
+    },
+    "rit_moa_reflection": {
+      "en": "Which quiet detail stayed with you?",
+      "de": "Welche Kleinigkeit ist geblieben?"
+    },
+    "rit_moa_stars": {
+      "en": "Let’s listen to the stars.",
+      "de": "Lass uns den Sternen zuhören."
+    },
+    "rit_moa_run": {
+      "en": "At your pace. I’ll be here.",
+      "de": "In deinem Tempo. Ich bin da."
+    },
+    "rit_moa_breath": {
+      "en": "Listen to the water for a breath.",
+      "de": "Einen Atemzug dem Wasser lauschen."
+    },
+    "rit_moa_discovery": {
+      "en": "A water lily opens at dusk. What name suits it?",
+      "de": "Eine Seerose öffnet sich im Abendlicht. Welcher Name passt?"
+    },
+    "rit_moa_find": {
+      "en": "A water lily",
+      "de": "Eine Seerose"
+    },
+    "rit_moa_a": {
+      "en": "Moon petal",
+      "de": "Mondblatt"
+    },
+    "rit_moa_b": {
+      "en": "Midnight sun",
+      "de": "Mitternachtssonne"
+    },
+    "rit_moa_morning_end": {
+      "en": "The steam made a tiny cloud between us.",
+      "de": "Der Dampf hat eine kleine Wolke zwischen uns gemalt."
+    },
+    "rit_moa_morning_alt": {
+      "en": "We reached up like branches in the morning light.",
+      "de": "Wie Zweige im Morgenlicht haben wir uns gestreckt."
+    },
+    "rit_moa_water_end": {
+      "en": "A quiet clink under the trees.",
+      "de": "Ein leises Klingen unter den Bäumen."
+    },
+    "rit_moa_reflection_end": {
+      "en": "You found a little stillness. I kept it here.",
+      "de": "Du hast ein bisschen Stille gefunden. Hier ist sie."
+    },
+    "rit_moa_reflection_alt": {
+      "en": "We shared a moment without needing words.",
+      "de": "Ein Moment zu zweit, ganz ohne Worte."
+    },
+    "rit_moa_stars_end": {
+      "en": "A little cloud among the stars. I feel at home.",
+      "de": "Eine kleine Wolke unter Sternen. Da bin ich zu Hause."
+    },
+    "rit_moa_run_end": {
+      "en": "You ran. The lake was still here when you returned.",
+      "de": "Du bist gelaufen. Der See war auch danach noch da."
+    },
+    "rit_moa_breath_end": {
+      "en": "For a moment the lake and I were equally still.",
+      "de": "Kurz waren der See und ich gleich still."
+    },
+    "rit_moa_discovery_end": {
+      "en": "Our flower waited for the evening to show us its light.",
+      "de": "Unsere Blüte hat auf den Abend gewartet, um uns ihr Licht zu zeigen."
+    },
+    "rit_moa_tap_again": {
+      "en": "I heard you coming.",
+      "de": "Ich hab dich kommen hören."
+    },
+    "rit_moa_tap_hello": {
+      "en": "Want to sit for a bit?",
+      "de": "Bleiben wir noch ein bisschen?"
+    },
+    "rit_pip_morning": {
+      "en": "Can we start with a spark?",
+      "de": "Fangen wir mit einem Funken an?"
+    },
+    "rit_pip_water": {
+      "en": "Look, the water sparkles!",
+      "de": "Schau, das Wasser glitzert!"
+    },
+    "rit_pip_reflection": {
+      "en": "What lit up your day?",
+      "de": "Was hat heute geleuchtet?"
+    },
+    "rit_pip_stars": {
+      "en": "I think I found my cousins.",
+      "de": "Ich glaube, da oben ist meine Familie."
+    },
+    "rit_pip_run": {
+      "en": "Shall we chase the sun?",
+      "de": "Holen wir die Sonne ein?"
+    },
+    "rit_pip_breath": {
+      "en": "One breath before we glow again.",
+      "de": "Ein Atemzug vor dem nächsten Funkeln."
+    },
+    "rit_pip_discovery": {
+      "en": "A firefly followed us. What shall we call it?",
+      "de": "Ein Glühwürmchen ist uns gefolgt. Wie soll es heißen?"
+    },
+    "rit_pip_find": {
+      "en": "A tiny firefly",
+      "de": "Ein kleines Glühwürmchen"
+    },
+    "rit_pip_a": {
+      "en": "Glimmer",
+      "de": "Glimmer"
+    },
+    "rit_pip_b": {
+      "en": "High beam",
+      "de": "Fernlicht"
+    },
+    "rit_pip_morning_end": {
+      "en": "Two cups with a little sunshine in each.",
+      "de": "Zwei Tassen mit ein bisschen Sonne drin."
+    },
+    "rit_pip_morning_alt": {
+      "en": "Star pose. Five points, all awake.",
+      "de": "Sternpose. Alle fünf Spitzen sind wach."
+    },
+    "rit_pip_water_end": {
+      "en": "We toasted with a glass full of sparkles.",
+      "de": "Wir haben mit einem Glas voller Licht angestoßen."
+    },
+    "rit_pip_reflection_end": {
+      "en": "A small bright moment, just for you.",
+      "de": "Ein kleiner heller Moment, nur für dich."
+    },
+    "rit_pip_reflection_alt": {
+      "en": "Two lights shine further together.",
+      "de": "Zwei Lichter leuchten zusammen weiter."
+    },
+    "rit_pip_stars_end": {
+      "en": "Five points. You found me! Make a wish.",
+      "de": "Fünf Spitzen. Du hast mich gefunden! Wünsch dir was."
+    },
+    "rit_pip_run_end": {
+      "en": "You ran. I lit the finish line.",
+      "de": "Du bist gelaufen. Ich hab das Ziel beleuchtet."
+    },
+    "rit_pip_breath_end": {
+      "en": "Ten seconds with the lights turned low.",
+      "de": "Zehn Sekunden mit gedimmtem Licht."
+    },
+    "rit_pip_discovery_end": {
+      "en": "Our firefly brought friends. Now we have a string of lights.",
+      "de": "Unser Glühwürmchen hat Freunde mitgebracht. Jetzt haben wir eine Lichterkette."
+    },
+    "rit_pip_tap_again": {
+      "en": "You lit me up!",
+      "de": "Du bringst mich zum Leuchten!"
+    },
+    "rit_pip_tap_hello": {
+      "en": "One more spark?",
+      "de": "Noch ein Funke?"
     }
   }
 }

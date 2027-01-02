@@ -33,9 +33,9 @@ extension DirectionLiveProfile {
             syncDate: date, syncIsToday: date.map { planner.calendar.isDate($0, inSameDayAs: env.clock.now()) } ?? false,
             requestID: requestID, copyRequestID: copyRequestID,
             deviceID: model.deviceIDText, accountLoaded: loaded, accountLoading: devices.active && isLoadingAccount,
-            appleHealthConnected: !owner.demo && model.devices.healthStatus == .asked
+            appleHealthConnected: !owner.demo && !devices.healthPaused && model.devices.healthStatus == .asked
                 && user?.sources.contains { $0.origin == .healthkit && !$0.kinds.isEmpty } == true,
-            appleHealthStatus: devices.active && !owner.demo ? model.devices.healthStatusText : nil,
+            appleHealthStatus: devices.healthStatus,
             nutritionEnabled: env.flags.remoteValue(.nutritionEnabled) == true && env.flags.newest(.nutritionEnabled),
             rate: { if isCurrent(owner) { rate() } }, contactSupport: {
                 guard isCurrent(owner) else { return }

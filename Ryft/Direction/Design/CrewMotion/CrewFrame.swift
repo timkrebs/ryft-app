@@ -10,6 +10,10 @@ struct CrewFrame {
     let age: Double
     var panorama = false
     var attention = CrewAttention()
+    #if DEBUG
+    // Keep the existing jumping jacks and strength poses outside a lakeside lap.
+    var lakesideLap = false
+    #endif
 
     static func sample(_ kind: CompanionKind, _ level: Int, _ pose: CompanionPose, _ phase: Double) -> Self {
         let time = phase.isFinite ? max(0, phase) : 0

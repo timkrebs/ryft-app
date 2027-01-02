@@ -49,6 +49,16 @@ final class NutritionMealOutbox {
         entry(account, in: env)?.meal
     }
 
+    /// The wipe removes this document even when the diary is closed or the account is in demo mode.
+    /// Use the committed row, including legacy and refused drafts. A failed read must reach the logout guard.
+    static func logOutCount(in disk: Persistence, account: String) throws -> Int {
+        let key = "nutrition.pending.\(account)"
+        // A failed save can leave the only copy in the current context.
+        guard let data = try disk.committedDocumentData(key: key) ?? disk.writerDocumentData(key: key) else { return 0 }
+        _ = try APIClient.jsonDecoder.decode(Entry.self, from: data)
+        return 1
+    }
+
     func needsResubmission(_ account: String, in env: AppEnvironment) -> Bool {
         guard let entry = entry(account, in: env) else { return false }
         return !isBound(entry, in: env)

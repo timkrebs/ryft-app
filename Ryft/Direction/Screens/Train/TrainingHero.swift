@@ -30,10 +30,27 @@ struct TrainingHero: View {
     @Environment(\.directionComingSoon) private var comingSoon
     let data: DirectionTrainData
     let running: Bool
+    #if DEBUG
+    @Environment(\.ritualInput) private var rituals
+    #endif
 
     var body: some View {
+        #if DEBUG
+        if let rituals {
+            VStack(alignment: .leading, spacing: 8) {
+                RitualHero(input: rituals, scene: .training)
+                Text(String(data.basis(locale))).directionText(.captionMedium)
+                if running || !comingSoon.contains(.workoutStart) { start }
+            }
+        } else { standard }
+        #else
+        standard
+        #endif
+    }
+
+    private var standard: some View {
         let stacked = size >= .xLarge
-        VStack(alignment: .leading, spacing: stacked ? 0 : 6) {
+        return VStack(alignment: .leading, spacing: stacked ? 0 : 6) {
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 5) {
                     if let companion {

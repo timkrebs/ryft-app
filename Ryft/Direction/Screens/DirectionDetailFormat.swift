@@ -93,12 +93,10 @@ enum DirectionDetailFormat {
 
     /// "Sat, Dec 12" / "Sa., 12. Dez."
     static func dayLabel(_ day: Date, locale: Locale, calendar: Calendar = utcCalendar) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = dateLocale(locale)
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = locale.language.languageCode == .german ? "EEE, d. MMM" : "EEE, MMM d"
-        return formatter.string(from: day)
+        let format: Date.FormatString = locale.language.languageCode == .german
+            ? "\(weekday: .abbreviated), \(day: .defaultDigits). \(month: .abbreviated)"
+            : "\(weekday: .abbreviated), \(month: .abbreviated) \(day: .defaultDigits)"
+        return day.formatted(.verbatim(format, locale: dateLocale(locale), timeZone: calendar.timeZone, calendar: calendar))
     }
 
     /// "Dec 12" / "12. Dez." for a calendar day in UTC.

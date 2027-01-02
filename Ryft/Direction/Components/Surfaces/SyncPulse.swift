@@ -74,31 +74,36 @@ struct SyncPulse: View {
     }
 
     private var ring: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !moving || !signal.running || signal.coverage != nil)) { tick in
-            let time = sample ?? (moving ? tick.date.timeIntervalSinceReferenceDate : 0)
-            ZStack {
-                Circle().fill(DirectionColor.pulsePanel)
-                if signal.finished {
-                    Circle().stroke(lineWidth: 1.875).padding(2.81)
-                } else if signal.running {
-                    Circle().trim(from: 0, to: signal.coverage ?? 0.24)
-                        .stroke(style: StrokeStyle(lineWidth: 1.875, lineCap: .round))
-                        .rotationEffect(.degrees(signal.coverage == nil ? (time * 0.87).truncatingRemainder(dividingBy: 1) * 360 - 90 : -90))
-                        .padding(2.81)
+        ZStack {
+            Circle().fill(DirectionColor.pulsePanel)
+            if signal.finished {
+                Circle().stroke(lineWidth: 1.875).padding(2.81)
+            } else if signal.running {
+                let coverage = signal.coverage
+                let spinning = moving && coverage == nil
+                let arc = Circle().trim(from: 0, to: coverage ?? 0.24)
+                    .stroke(style: StrokeStyle(lineWidth: 1.875, lineCap: .round))
+                // Only the indeterminate arc rotates. Keep the two arrows out of the frame update.
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || !spinning)) { tick in
+                    let time = sample ?? (spinning ? tick.date.timeIntervalSinceReferenceDate : 0)
+                    let angle = coverage == nil ? (time * 0.87).truncatingRemainder(dividingBy: 1) * 360 : 0
+                    arc.rotationEffect(.degrees(angle - 90))
                 }
-                if signal.warning {
-                    Text(String("!")).font(.headline.bold())
-                } else if signal.finished {
-                    stroke([(-6, 0), (-2, 4), (6, -4)])
-                } else {
-                    ForEach(0..<2, id: \.self) { side in
-                        stroke([(-5, 0), (-3, -4), (5, -4), (2, -7), (5, -4), (2, -1)])
-                            .rotationEffect(.degrees(Double(side) * 180))
-                    }
+                .padding(2.81)
+            }
+            if signal.warning {
+                Text(String("!")).font(.headline.bold())
+            } else if signal.finished {
+                stroke([(-6, 0), (-2, 4), (6, -4)])
+            } else {
+                ForEach(0..<2, id: \.self) { side in
+                    stroke([(-5, 0), (-3, -4), (5, -4), (2, -7), (5, -4), (2, -1)])
+                        .rotationEffect(.degrees(Double(side) * 180))
                 }
             }
-            .foregroundStyle(signal.accent)
-        }.frame(width: 30, height: 30)
+        }
+        .foregroundStyle(signal.accent)
+        .frame(width: 30, height: 30)
     }
 
     private func stroke(_ points: [(Double, Double)]) -> some View {
@@ -163,8 +168,9 @@ struct SyncPulse: View {
             let decay = moving ? settling.map { tick.date.timeIntervalSince($0) } ?? 1 : 1
             Canvas { context, bounds in
                 context.scaleBy(x: bounds.width / 660, y: bounds.height / 144)
+                let frame = signal.wave(elapsed: time, settling: decay)
                 for index in 0..<45 {
-                    let (height, color) = signal.bar(index, elapsed: time, settling: decay)
+                    let (height, color) = frame.bar(index)
                     let box = CGRect(x: 5 + 14.75 * Double(index), y: 72 - height / 2, width: 7, height: height)
                     context.fill(Path(roundedRect: box, cornerRadius: 4), with: .color(color))
                 }

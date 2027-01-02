@@ -139,6 +139,31 @@ struct ActivityStoreDocumentTests {
         #expect(confirmed.confirmedRevision == 1 && confirmed.serverRevision == nil && confirmed.baseRevision == nil)
     }
 
+    @Test func aFailedSummarySaveNeverReturnsUncommittedBytes() throws {
+        let disk = RefusingPersistence()
+        let clock = TestClock()
+        let store = ActivityStore(store: disk, clock: clock, account: { "owner" })
+        let t = clock.now()
+        let row = LocalActivity(account: "owner", sport: .yoga, origin: .recorded, start: t.addingTimeInterval(-60),
+                                end: t, movingSec: 60, localRevision: 1, createdAt: t)
+        row.createdWithUploadSupport = true
+        row.timezone = "Europe/Berlin"
+        row.inputRaw = "timer"
+        row.pausesData = Data("[]".utf8)
+        disk.context.insert(row)
+        try disk.context.save()
+        let id = row.id
+        disk.refuses = true
+        #expect(store.prepareSummary(id, owner: "owner", permits: { _ in true }) == nil)
+        #expect(row.sentAt == nil && row.summaryBody == nil && row.summaryAttempt == nil)
+        disk.refuses = false
+        let first = try #require(store.prepareSummary(id, owner: "owner", permits: { _ in true }))
+        disk.refuses = true
+        #expect(store.prepareSummary(id, owner: "owner", permits: { _ in true }) == nil)
+        #expect(row.summaryBody == first.body && row.summaryAttempt == first.attempt)
+        #expect(!store.tombstone(id) && row.deletedAt == nil && row.summaryBody == first.body)
+    }
+
     @Test func failedManualWritesNeverPublishASnapshotOrAdvanceTheRevision() throws {
         let disk = RefusingPersistence()
         let store = ActivityStore(store: disk, clock: TestClock(), account: { "owner" })

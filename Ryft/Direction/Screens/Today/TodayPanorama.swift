@@ -12,6 +12,7 @@ struct TodayPanorama: View {
     var showDetail: (() -> Void)?
     #if DEBUG
     @Environment(\.journeyInput) private var journey
+    @Environment(\.ritualInput) private var rituals
     @Environment(\.companionSample) private var sample
     var focusTitle: String?
     var focusPose = CompanionPose.review
@@ -39,7 +40,9 @@ struct TodayPanorama: View {
 
     var body: some View {
         #if DEBUG
-        if let focusTitle {
+        if let rituals {
+            RitualHero(input: rituals, scene: .today, name: name, detail: showDetail)
+        } else if let focusTitle {
             VStack(alignment: .leading, spacing: 8) {
                 Text(String(focusTitle)).directionText(.titleLarge)
                     .padding(.trailing, type.isAccessibilitySize ? 0 : 108)

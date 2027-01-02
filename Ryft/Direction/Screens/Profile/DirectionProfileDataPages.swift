@@ -133,13 +133,38 @@ extension DirectionProfilePage {
     }
 
     @ViewBuilder func liveAppleHealth(_ data: DirectionDevicesData) -> some View {
+        if let connect = data.connectHealth {
+            group {
+                Text("live_health_deferred_detail", tableName: "Direction")
+                    .directionText(.bodyM)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(metrics.textInset)
+                if healthConnectionFailed {
+                    note("live_health_retry").accessibilityIdentifier("direction.appleHealth.retry")
+                }
+                DirectionPrimaryButton("live_health_reconnect") {
+                    guard !connectingHealth else { return }
+                    healthConnectionFailed = false
+                    connectingHealth = true
+                    Task {
+                        let connected = await connect()
+                        healthConnectionFailed = !connected
+                        connectingHealth = false
+                    }
+                }
+                .disabled(connectingHealth)
+                .accessibilityIdentifier("direction.appleHealth.connect")
+                .padding([.horizontal, .bottom], metrics.textInset)
+            }
+            .padding(.bottom, metrics.detailSectionGap)
+        }
         group("ryft_reads") {
             ForEach(data.streams.indices, id: \.self) { index in
                 let stream = data.streams[index]
                 let status: LocalizedStringKey = switch stream.arriving {
                 case true?: "live_data_arriving"
                 case false?: "live_nothing_yet"
-                case nil: "live_not_available"
+                case nil: data.healthPaused ? "live_health_paused" : "live_not_available"
                 }
                 DirectionSettingsRow(stream.title, value: status, accessory: .readout)
                     .directionProfileDivider(after: profile.resources != nil || index < data.streams.count - 1)
@@ -216,6 +241,12 @@ extension DirectionProfilePage {
         }
         #if DEBUG
         group("debug_builds_only") {
+            if let ritualSwitch {
+                DirectionSettingsRow("rit_menu", subtitle: DirectionDetailFormat.text("rit_local", locale: locale),
+                                     accessory: .toggle(ritualSwitch))
+                    .accessibilityIdentifier("direction.profile.rituals")
+                    .directionProfileDivider()
+            }
             if resources == nil {
                 toggle("demo_data", \.demoData).directionProfileDivider()
             } else {

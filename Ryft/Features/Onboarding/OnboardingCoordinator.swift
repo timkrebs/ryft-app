@@ -749,11 +749,11 @@ final class OnboardingCoordinator {
     func bodyDetailsPrefillWeight() async -> Double? {
         guard user?.servesBodyFields == true else { return nil }
         if let weight = bodySettings.weightKg { return weight }
-        // After "Not now" on Connect Apple Health nothing is read from it.
-        guard !env.isDemo, !env.settings.healthIntroDeclined else { return nil }
+        // About You can precede this account's Apple Health choice on a shared installation.
+        guard !env.isDemo, HealthBootstrap.isEligible(in: env), !Task.isCancelled else { return nil }
         let sent = flight
         let weight = await env.health.latestBodyMassKg()
-        guard sent == flight else { return nil }
+        guard sent == flight, HealthBootstrap.isEligible(in: env), !Task.isCancelled else { return nil }
         return bodySettings.weightKg ?? weight
     }
 
@@ -1298,7 +1298,10 @@ final class OnboardingCoordinator {
            env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return nil }
         // An active sheet belongs to its callback. Only a restored request is reconciled here.
         let interrupted = reconcileHealthRequest && directionResume == .awaitingHealth
-        let needsProbe = HealthBootstrap.needsIntro(in: env) && directionResume != .awaitingHealth
+        // iOS remembers a request for the entire installation. A new account must
+        // still decide whether to connect, even when iOS won't show a sheet again.
+        let mayRestore = !env.flags.designDirectionLatched || (pastDirectionHealth && !choseNoDirectionWearable)
+        let needsProbe = mayRestore && HealthBootstrap.needsIntro(in: env) && directionResume != .awaitingHealth
         if interrupted || needsProbe {
             let access = await env.health.accessStatus()
             guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }

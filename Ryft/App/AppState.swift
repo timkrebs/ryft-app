@@ -109,6 +109,12 @@ final class AppState {
         let binding = AccountBinding(env)
         demoSyncInFlight = true
         defer { if binding.isCurrent(in: env) { demoSyncInFlight = false } }
+        #if DEBUG
+        // Give XCUITest time to observe the real demo flight even on a busy simulator.
+        if ProcessInfo.processInfo.arguments.contains("-RyftHoldDemoSync") {
+            try await env.clock.sleep(for: .seconds(4))
+        }
+        #endif
         try await env.clock.sleep(for: .seconds(1))
         guard binding.isCurrent(in: env) else { throw CancellationError() }
         demoSyncAt = now

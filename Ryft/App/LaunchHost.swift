@@ -32,20 +32,23 @@ struct LaunchHost<Root: View>: View {
     }
 
     var body: some View {
-        let page = root()
+        // Build and wire the root once per model change, never once per animation frame.
+        let page = preparedRoot(root())
         if model.sequence.variant == .reveal {
-            // One clock sample for the root groups, curtain and foreground ink. The page never changes identity.
             let collecting = model.isOnScreen
             let landing = D3Landing(report: { reportInk($0, $1) }, hidden: model.hidesHandOffTargets)
-            TimelineView(.animation(paused: !model.isAnimating || pinnedMoment != nil)) { tick in
+            let flying = model.hidesHandOffTargets
+            let entrance = flying ? model.sequence.handOffStart.map {
+                D3Entrance(start: $0, stop: model.sequence.landingLostAt, pinned: pinnedMoment, scale: D3Timeline.scale(in: window.size))
+            } : nil
+            let home = page.environment(\.d3Entrance, entrance)
+            // While the curtain is opaque only the foreground needs a clock. During flight both
+            // layers sample the same tick, and the environment stays constant throughout the move.
+            TimelineView(.animation(paused: !flying || pinnedMoment != nil)) { tick in
                 let date = pinnedMoment ?? tick.date
                 let frame = D3Timeline(ms: model.sequence.d3Elapsed(at: date) * 1000)
-                let flying = model.hidesHandOffTargets
                 let fade = model.sequence.d3Opacity(at: date)
-                let scale = min(window.width / 390, window.height / 844)
-                let entrance = D3Entrance(timeline: frame, scale: scale)
-                stage(page, at: date, entrance: flying ? entrance : nil,
-                      opacity: flying ? 1 - (1 - frame.homeOpacity) * fade : 1)
+                stage(home, at: flying ? date : nil, opacity: flying ? 1 - (1 - frame.homeOpacity) * fade : 1)
             }
             .background { if model.hidesHandOffTargets { D3LogoCanvas.warmWhite.ignoresSafeArea() } }
             .environment(\.d3Landing, collecting ? landing : nil)
@@ -63,10 +66,8 @@ struct LaunchHost<Root: View>: View {
         }
     }
 
-    private func stage(_ page: Root, at date: Date? = nil, entrance: D3Entrance? = nil, opacity: Double = 1) -> some View {
+    private func preparedRoot(_ page: Root) -> some View {
         page
-            .opacity(opacity)
-            .environment(\.d3Entrance, entrance)
             .environment(\.directionLaunchCovered, model.coversRoot)
             .environment(\.directionScorePlayback, model.scorePlayback)
             .environment(\.directionScoreHandoff, model.phase == .handingOff && model.sequence.variant == .reveal && model.ending == .finished)
@@ -81,6 +82,10 @@ struct LaunchHost<Root: View>: View {
             .environment(\.launchInterrupt, model.interruptAction)
             .allowsHitTesting(!model.coversRoot)
             .accessibilityHidden(model.coversRoot)
+    }
+
+    private func stage(_ page: some View, at date: Date? = nil, opacity: Double = 1) -> some View {
+        page.opacity(opacity)
             .overlay {
                 if model.isOnScreen { LaunchOverlay(model: model, sample: date) }
             }
@@ -224,15 +229,10 @@ struct LaunchOverlay: View {
             // Match the system launch screen pixel for pixel with the same LaunchCloud asset.
             Color(.launchCloud)
         } else if model.sequence.isReveal {
-            if let sample {
-                d3(at: sample)
-                    .onAppear { model.send(.firstFrame) }
-            } else {
-                TimelineView(.animation(paused: !model.isAnimating)) { context in
-                    d3(at: pinnedMoment ?? context.date)
-                }
-                .onAppear { model.send(.firstFrame) }
+            TimelineView(.animation(paused: !model.isAnimating || sample != nil || pinnedMoment != nil)) { context in
+                d3(at: sample ?? pinnedMoment ?? context.date)
             }
+            .onAppear { model.send(.firstFrame) }
         } else {
             let palette = LaunchFrame.Palette.resolved(in: environment)
             TimelineView(.animation(paused: !model.isAnimating)) { context in

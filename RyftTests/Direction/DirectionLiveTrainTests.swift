@@ -543,7 +543,10 @@ struct DirectionLiveTrainTests {
         rig.api.faults["day"] = .init(.notFound)
         try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.root(at: .training)) { window in
             try await window.wait("Train is showing account A") { has("Account A training", in: window) }
+            let week = first.prepareWeek()
+            #expect(!week(first.reads.day).isEmpty)
             try await rig.switchToB()
+            #expect(week(first.reads.day).isEmpty)
             let next = adapter(rig)
             rig.state.today = detail(key: next.reads.key, day: next.reads.day, steps: 7_234, sessionName: "Account B training")
             try await window.wait("Train is showing account B") { has("Account B training", in: window) }

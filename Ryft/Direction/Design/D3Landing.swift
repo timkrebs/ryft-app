@@ -7,8 +7,16 @@ struct D3Landing: Sendable {
 }
 
 struct D3Entrance: Equatable {
-    let timeline: D3Timeline
+    let start: Date
+    let stop: Date?
+    let pinned: Date?
     let scale: CGFloat
+
+    func frame(at date: Date) -> D3Timeline {
+        let moment = pinned ?? date
+        let elapsed = min(moment, stop ?? moment).timeIntervalSince(start)
+        return D3Timeline(ms: D3Timeline.flightStartMS + elapsed * 1000)
+    }
 }
 
 extension EnvironmentValues {
@@ -39,11 +47,19 @@ struct D3HeaderInk: ViewModifier {
 private struct D3Group: ViewModifier {
     let index: Int
     @Environment(\.d3Entrance) private var entrance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let stage = entrance?.timeline.group(index)
-        content.opacity(stage?.opacity ?? 1)
-            .offset(y: (stage?.dy ?? 0) * (entrance?.scale ?? 1))
+        // Wrapping a Group in one timeline gives its children an implicit stack with
+        // default spacing. Keep each card in Today's stack, including optional cards.
+        let paused = entrance == nil || entrance?.pinned != nil || entrance?.stop != nil
+        ForEach(subviews: content) { card in
+            TimelineView(.animation(paused: reduceMotion || paused)) { tick in
+                let stage = reduceMotion ? nil : entrance?.frame(at: tick.date).group(index)
+                card.opacity(stage?.opacity ?? 1)
+                    .offset(y: (stage?.dy ?? 0) * (entrance?.scale ?? 1))
+            }
+        }
     }
 }
 

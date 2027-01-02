@@ -993,6 +993,7 @@ struct ConsentSyncTests {
         let h = ConsentHarness(health: health)
         try await h.cachedUser()
         h.answer()
+        h.env.settings.healthIntroDone = true
         let sync = SyncService(env: h.env)
         #expect(try await sync.upload() == [])
         #expect(sync.pausedFor == .gate(.consentRequired) && h.api.count("sync") == 0 && health.pageReads == 0)
