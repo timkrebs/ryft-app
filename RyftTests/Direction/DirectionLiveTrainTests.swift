@@ -311,7 +311,7 @@ struct DirectionLiveTrainTests {
         let older = workout(60, strain: 4)
         let latest = workout(1_200, strain: nil)
         let active = workout(3_500, strain: nil)
-        rig.state.today = DayDetail(score: .empty(day: train.id), sleep: nil, workouts: [older, latest, active])
+        rig.state.today = DayDetail(score: DailyScore(day: train.id, scoringState: .pending), sleep: nil, workouts: [older, latest, active])
         let page = train.pages(readState: DirectionLiveTrainReads())
         // No row carries an effort editor: a workout's effort is rated on its own page.
         #expect(!page.data.activities.isEmpty && page.data.activities.allSatisfy { $0.destination == nil })
@@ -324,6 +324,21 @@ struct DirectionLiveTrainTests {
         #expect(!pending.row.completed && pending.row.canOpen)
         #expect(pending.row.detail.contains(String(localized: "Strain pending", locale: train.locale)))
         #expect(!running.row.completed && !running.row.canOpen && running.destination == nil)
+    }
+
+    @Test(arguments: [ScoringState.scored, .waitingForSleep, .stale, nil])
+    func missingWorkoutStrainDoesNotImplyQueuedScoring(_ status: ScoringState?) throws {
+        let rig = DirectionProfileTestRig(flags: [.trainEnabled: true], ownTrain: true)
+        rig.clock.advance(by: .seconds(3_600))
+        let train = adapter(rig)
+        let day = train.reads.day
+        let walk = Workout(id: UUID(), activity: "hiking", start: day, end: day.addingTimeInterval(600), avgHr: nil,
+                           maxHr: nil, energyKcal: nil, distanceM: 300, source: "Test", strain: nil)
+        rig.state.today = DayDetail(score: DailyScore(day: train.id, scoringState: status), sleep: nil, workouts: [walk])
+        let entry = try #require(train.activityEntries(on: day).first { $0.destination == .workout(walk) })
+        #expect(entry.row.canOpen)
+        #expect(!entry.row.detail.contains(String(localized: "Strain pending", locale: train.locale)))
+        #expect(entry.row.activityState?.contains(DirectionDetailFormat.text("train_strain_unavailable", locale: train.locale)) == true)
     }
 
     @Test func historyScopesLocalCompletionsToOneDayAndHonorsTrainGate() throws {

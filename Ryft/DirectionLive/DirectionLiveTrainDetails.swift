@@ -142,6 +142,8 @@ struct DirectionLiveWorkoutDetail: View {
             page.failure(error.message, details: error.details, title: error.action.title,
                          retry: error.action.button(retry: { await model.load() }, signIn: { await model.signIn() }))
         }
+        // A missing identifier must never be used for a rating or a stale session link.
+        guard !model.missingOnServer else { return page }
         let rating = model.sessionRPE
         if rating.isVisible {
             let prompt = rating.showsPrompt ? String(localized: "Rate it so RYFT can count this workout's load.") : nil

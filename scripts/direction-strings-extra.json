@@ -3157,6 +3157,22 @@
       "en": "Default goal %1$@/day",
       "de": "Standardziel %1$@/Tag"
     },
+    "train_strain_unavailable": {
+      "en": "No strain value",
+      "de": "Kein Belastungswert"
+    },
+    "train_workout_missing": {
+      "en": "This workout is no longer on the updated list. Go back to see the activities for that day.",
+      "de": "Diese Einheit steht nicht mehr in der aktualisierten Liste. Geh zurück, um die Aktivitäten des Tages zu sehen."
+    },
+    "train_workout_detail_missing": {
+      "en": "This workout is still on the list. Its details are currently unavailable.",
+      "de": "Die Einheit steht noch in der Liste. Ihre Details sind gerade nicht verfügbar."
+    },
+    "train_workout_refresh_failed": {
+      "en": "Workout details are unavailable. RYFT couldn’t refresh the list for this day.",
+      "de": "Die Details fehlen. RYFT konnte die Liste für diesen Tag nicht aktualisieren."
+    },
     "train_duration_unavailable": {
       "en": "Duration unavailable",
       "de": "Dauer unbekannt"
