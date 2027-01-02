@@ -13274,6 +13274,23 @@
         }
       }
     },
+    "friends_active" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        }
+      }
+    },
     "friends_closed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13342,6 +13359,40 @@
         }
       }
     },
+    "friends_finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulierte Aktivität beenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End simulated activity"
+          }
+        }
+      }
+    },
+    "friends_finished" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finished"
+          }
+        }
+      }
+    },
     "friends_friend_request" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13355,6 +13406,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Friend request"
+          }
+        }
+      }
+    },
+    "friends_frozen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline · Letzter gemeinsamer Stand. Dein Timer funktioniert auch offline."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline · Last shared time shown. Your timer works offline."
           }
         }
       }
@@ -13495,6 +13563,40 @@
         }
       }
     },
+    "friends_met" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 Minuten erreicht · In der Demo gibt es keine Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 minutes reached · Demo only, no point awarded"
+          }
+        }
+      }
+    },
+    "friends_new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Runde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New round"
+          }
+        }
+      }
+    },
     "friends_offline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13525,6 +13627,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Simulate connection"
+          }
+        }
+      }
+    },
+    "friends_own_pause" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Timer pausiert. Die gemeinsame Zeit steht still."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your timer is paused. Shared time is on hold."
+          }
+        }
+      }
+    },
+    "friends_pause" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "friends_paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "friends_pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline beendet. Verbinde dich innerhalb von 7 Tagen für das Ergebnis."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finished offline. Reconnect to see the total within 7 days."
           }
         }
       }
@@ -13580,6 +13750,23 @@
         }
       }
     },
+    "friends_ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready"
+          }
+        }
+      }
+    },
     "friends_requests" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13593,6 +13780,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requests"
+          }
+        }
+      }
+    },
+    "friends_restored" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer wiederhergestellt und pausiert. Öffne ihn, um fortzufahren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer restored and paused. Open it to continue."
+          }
+        }
+      }
+    },
+    "friends_resume" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "friends_return" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Timer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open timer"
           }
         }
       }
@@ -13631,6 +13869,74 @@
         }
       }
     },
+    "friends_shared" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsam aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active together"
+          }
+        }
+      }
+    },
+    "friends_short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runde beendet · Unter 10 gemeinsamen Minuten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round complete · Under 10 minutes together"
+          }
+        }
+      }
+    },
+    "friends_simulation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Demo kannst du die Timer deiner Gäste starten und pausieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try starting and pausing your guests’ timers in this demo."
+          }
+        }
+      }
+    },
+    "friends_start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        }
+      }
+    },
     "friends_ten" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13654,13 +13960,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demo · Nur Timer, ohne Standort und Speicherung"
+            "value" : "Demo · Lokaler Timer ohne Standort"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demo · Timer only, no location or saving"
+            "value" : "Demo · Local timer without location"
           }
         }
       }
@@ -13678,6 +13984,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Active together"
+          }
+        }
+      }
+    },
+    "friends_unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status unbekannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status unavailable"
+          }
+        }
+      }
+    },
+    "friends_waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeit zählt, sobald jemand mit dir aktiv ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time counts when someone else is active with you."
           }
         }
       }

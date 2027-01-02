@@ -5,15 +5,60 @@ import SwiftUI
 /// Never construct a real location manager, write an activity or send an invitation here.
 struct ActivityFriendsDemo: ViewModifier {
     let isCurrent: () -> Bool
+    @Environment(\.scenePhase) private var scene
     @State private var showing = false
+    @State private var session: ActivityFriendsSession?
 
     func body(content: Content) -> some View {
         let enabled = ProcessInfo.processInfo.arguments.contains("-RyftActivityFriends") && isCurrent()
         content
             .environment(\.activityFriendsSheet, enabled ? $showing : nil)
-            .sheet(isPresented: $showing) {
-                if enabled { ActivityFriendsPreview().directionPresented().presentedRoot() }
+            .environment(\.activityFriendsReading, enabled ? session?.reading : nil)
+            .task(id: enabled) {
+                guard enabled, isCurrent() else {
+                    showing = false
+                    session = nil
+                    return
+                }
+                if session == nil {
+                    let demo = ActivityFriendsSession(file: URL.applicationSupportDirectory.appending(path: "friends-demo-v1.json"))
+                    demo.restore(at: .now)
+                    session = demo
+                }
             }
+            .onChange(of: scene) { _, phase in
+                guard enabled, isCurrent() else { return }
+                if phase == .active { session?.refresh(at: .now) } else { session?.checkpoint(at: .now) }
+            }
+            .task(id: scene == .active ? session?.recorder.startedAt : nil) {
+                guard enabled, let session, session.recorder.startedAt != nil, scene == .active else { return }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                    guard isCurrent(), !Task.isCancelled else { return }
+                    session.refresh(at: .now)
+                    session.checkpoint(at: .now)
+                }
+            }
+            .task(id: scene == .active ? session?.round.liveDeadline : nil) {
+                guard enabled, scene == .active, let deadline = session?.round.liveDeadline else { return }
+                while deadline > .now {
+                    do { try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))) } catch { return }
+                }
+                if isCurrent(), !Task.isCancelled { session?.refresh(at: .now) }
+            }
+            .sheet(isPresented: $showing) {
+                if enabled, let session {
+                    ActivityFriendsPreview(session: session, isCurrent: isCurrent).directionPresented().presentedRoot()
+                }
+            }
+    }
+}
+
+private extension ActivityFriendsSession {
+    var reading: DirectionFriendsReading? {
+        guard completed || recorder.startedAt != nil else { return nil }
+        return .init(seconds: seconds, online: progress.online, paused: recorder.paused, completed: completed,
+                     closed: !round.accepting, active: round.admissions.keys.contains { progress.status($0) == .active })
     }
 }
 
@@ -26,13 +71,12 @@ private struct ActivityFriendsPreview: View {
     private static let names = ["lisa": "Lisa", "noa": "Noa", "max": "Max"]
     private static let sports = DirectionRecordingAccess.sports(log: false, manual: false, strength: false, recording: true)
     @Environment(\.locale) private var locale
-    @Environment(\.scenePhase) private var scene
-    @State private var round = ActivityInvitations(host: "tim", friends: ["lisa"], friendRequests: ["noa"])
+    let session: ActivityFriendsSession
+    let isCurrent: () -> Bool
+    private var round: ActivityInvitations { session.round }
     @State private var sport = Sport.running
-    @State private var online = true
     @State private var cover: Cover?
     @State private var manage = false
-    @State private var recorder = ActivityRouteRecorder(source: DemoSource(), permitsGPS: { _ in false })
 
     var body: some View {
         friends(preparing: true)
@@ -47,65 +91,68 @@ private struct ActivityFriendsPreview: View {
     }
 
     private var recording: some View {
-        DirectionRecordingPage(recorder: recorder, sport: sport, preview: true, save: { end, _, _, _ in
-            _ = round.confirmEnd(end, by: round.host, receivedAt: .now)
-            return true
-        }) {
-            if recorder.startedAt != nil {
-                round = ActivityInvitations(host: "tim", friends: round.friends, friendRequests: round.friendRequests)
-            }
+        DirectionRecordingPage(recorder: session.recorder, sport: session.recorder.sport ?? sport,
+                               minimize: { cover = nil }, canControl: isCurrent, checkpointFailed: session.failed,
+                               discard: session.clear, preview: true, save: { end, snapshot, _, _ in
+                                   session.finish(at: end, snapshot: snapshot)
+                               }) {
             manage = false
-            recorder.reset()
+            if session.completed { session.recorder.reset() } else if session.recorder.startedAt != nil { session.reset() }
             cover = nil
         }
-        .onChange(of: recorder.startedAt) { _, start in
-            if let start { round.apply(.start, by: round.host, online: online, at: start) }
-        }
         .environment(\.activityFriendsSheet, $manage)
-        .onChange(of: manage) { _, open in
-            if open { round.refresh(at: .now) }
-        }
+        .environment(\.activityFriendsReading, session.reading)
         .safeAreaInset(edge: .top) {
             Text("friends_timer_demo", tableName: "Direction").directionText(.labelMedium)
                 .padding(.horizontal, DirectionSpacing.controlPadding)
         }
         .sheet(isPresented: $manage) {
-            friends(preparing: false)
-                .task(id: scene == .active ? round.liveDeadline : nil) {
-                    // Recompute on presentation and every foreground transition. Never touch the personal recorder.
-                    guard scene == .active, let deadline = round.liveDeadline else { return }
-                    while !Task.isCancelled {
-                        let remaining = deadline.timeIntervalSinceNow
-                        if remaining <= 0 {
-                            round.refresh(at: .now)
-                            return
-                        }
-                        do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
-                    }
-                }
-                .directionPresented().presentedRoot()
+            friends(preparing: false).directionPresented().presentedRoot()
         }
     }
 
     private func friends(preparing: Bool) -> some View {
         let title = DirectionLiveTrain.activity(sport, locale: locale, changingSport: true).formattedTitle ?? sport.name
-        let people = Self.names.keys.sorted().compactMap(person)
-        let active = round.accepting
+        let people = session.completed ? [] : Self.names.keys.sorted().compactMap(person)
+        let active = round.accepting && !session.completed
+        let live = session.recorder.startedAt != nil
         let link: (() -> Void)? = active && round.admissions["max"] == nil ? {
             apply(.requestFromLink("max"), guest: "max")
         } : nil
+        let online = Binding(get: { session.progress.online }, set: { if isCurrent() { session.setOnline($0) } })
         return DirectionFriendsSheet(input: .init(
-            people: people, online: $online, openLink: link,
-            chooseSport: preparing ? { cover = .sport } : nil, sport: title,
-            prepare: preparing ? { cover = .recording } : nil, live: recorder.startedAt != nil, closed: !active
+            people: people, online: online, openLink: link,
+            chooseSport: preparing && !live && active ? { cover = .sport } : nil, sport: title,
+            prepare: preparing ? {
+                if session.completed { session.reset() } else { cover = .recording }
+            } : nil, reading: session.reading, closed: !active, restored: session.restored, failed: session.failed
         ))
+        .onAppear { session.refresh(at: .now) }
+    }
+
+    private func participant(_ id: String, name: String) -> DirectionFriendsInput.Person {
+        guard round.startedAt != nil else { return .init(id: id, name: name, status: .joined) }
+        guard round.accepting else { return .init(id: id, name: name, status: .finished) }
+        guard session.progress.online else { return .init(id: id, name: name, status: .unknown) }
+        let activate = { change(.activate, guest: id) }
+        let finish = { change(.finish, guest: id) }
+        switch session.progress.status(id) {
+        case .ready: return .init(id: id, name: name, status: .ready, action: activate)
+        case .active: return .init(id: id, name: name, status: .active, action: { change(.pause, guest: id) }, finish: finish)
+        case .paused: return .init(id: id, name: name, status: .paused, action: activate, finish: finish)
+        case .finished: return .init(id: id, name: name, status: .finished)
+        }
+    }
+
+    private func change(_ action: ActivityGroupProgress.Change, guest id: String) {
+        if isCurrent() { session.change(action, guest: id) }
     }
 
     private func person(_ id: String) -> DirectionFriendsInput.Person? {
         guard let name = Self.names[id] else { return nil }
         switch round.admissions[id] {
         case .joined:
-            return .init(id: id, name: name, status: .joined)
+            return participant(id, name: name)
         case .invited:
             return .init(id: id, name: name, status: .invited, action: { apply(.acceptDirect(id), guest: id) })
         case .requested:
@@ -122,7 +169,7 @@ private struct ActivityFriendsPreview: View {
     }
 
     private func apply(_ event: ActivityInvitations.Event, guest: String? = nil) {
-        round.apply(event, by: guest ?? round.host, online: online, at: .now)
+        if isCurrent() { session.apply(event, guest: guest) }
     }
 
     private var selection: DirectionSportSelection {
@@ -135,6 +182,173 @@ private struct ActivityFriendsPreview: View {
             if let chosen = Sport(rawValue: id), Self.sports.contains(chosen) { sport = chosen }
         })
     }
+}
+
+@MainActor
+@Observable
+final class ActivityFriendsSession {
+    private struct Draft: Codable {
+        let round: ActivityInvitations
+        let progress: ActivityGroupProgress
+        let timer: RecordingCheckpoint
+    }
+
+    private struct Result: Codable {
+        let end: Date
+        let lastSeen: TimeInterval
+        let total: TimeInterval
+    }
+
+    private enum Saved: Codable {
+        case recording(Draft)
+        case pending(Result)
+    }
+
+    private static let grant = "friends-demo-v1"
+    private static let contributionWindow: TimeInterval = 7 * 24 * 3600
+    private let file: URL?
+    private var id = UUID()
+    private var result: Result?
+    private var loaded = false
+    private(set) var restored = false
+    private(set) var failed = false
+    private(set) var progress = ActivityGroupProgress()
+    private(set) var round = ActivityInvitations(host: "tim", friends: ["lisa"], friendRequests: ["noa"])
+    let recorder = ActivityRouteRecorder(source: DemoSource(), permitsGPS: { _ in false })
+
+    var completed: Bool { result != nil }
+
+    init(file: URL? = nil) {
+        self.file = file
+        recorder.onRecordingChange = { [weak self] date in self?.checkpoint(at: date) }
+    }
+
+    func restore(at now: Date) {
+        guard !loaded, recorder.startedAt == nil, let file else { return }
+        loaded = true
+        do {
+            let saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))
+            switch saved {
+            case .recording(let draft):
+                let timer = draft.timer
+                guard timer.grant == Self.grant, !timer.gps, timer.canResume(at: now),
+                      draft.round.host == round.host, draft.round.phase == .live(timer.pipeline.start),
+                      draft.round.startedAt == timer.pipeline.start, recorder.restore(timer) else {
+                    failed = true
+                    return
+                }
+                id = timer.id
+                round = draft.round
+                progress = draft.progress
+                restored = true
+            case .pending(let saved):
+                guard (0...Self.contributionWindow).contains(now.timeIntervalSince(saved.end)) else {
+                    _ = clear()
+                    return
+                }
+                result = saved
+                progress.setOnline(false, at: saved.end)
+            }
+        } catch CocoaError.fileReadNoSuchFile {
+            return
+        } catch {
+            failed = true
+        }
+    }
+
+    func checkpoint(at date: Date) {
+        guard !completed, let timer = recorder.checkpoint(id: id, grant: Self.grant, at: date) else { return }
+        if round.startedAt == nil { round.apply(.start, by: round.host, online: progress.online, at: timer.pipeline.start) }
+        if !recorder.paused { restored = false }
+        persist(.recording(.init(round: round, progress: progress, timer: timer)))
+    }
+
+    func refresh(at date: Date) {
+        round.refresh(at: date)
+        if let result, date.timeIntervalSince(result.end) > Self.contributionWindow { reset() }
+    }
+
+    func apply(_ event: ActivityInvitations.Event, guest: String? = nil, at date: Date = .now) {
+        guard !completed else { return }
+        if round.apply(event, by: guest ?? round.host, online: progress.online, at: date) { checkpoint(at: date) }
+    }
+
+    func change(_ action: ActivityGroupProgress.Change, guest: String, at date: Date = .now) {
+        guard !completed else { return }
+        progress.change(action, guest: guest, in: round, at: date)
+        checkpoint(at: date)
+    }
+
+    func setOnline(_ connected: Bool, at date: Date = .now) {
+        refresh(at: date)
+        if completed {
+            // Once reconciled, keep the same in-memory result as an online finish.
+            guard connected, clear() else { return }
+        }
+        progress.setOnline(connected, at: date)
+        checkpoint(at: date)
+    }
+
+    func seconds(at date: Date) -> TimeInterval {
+        if let result { return progress.online ? result.total : result.lastSeen }
+        guard let timer = recorder.checkpoint(id: id, grant: Self.grant, at: date) else { return 0 }
+        return progress.seconds(in: round, pauses: timer.pipeline.pauses, at: date)
+    }
+
+    // Only the two display totals survive an offline finish. No personal workout or credit is created.
+    func finish(at end: Date, snapshot: TrackSnapshot) -> Bool {
+        guard snapshot.state == .finished, let pauses = snapshot.pauses else { return false }
+        var ended = round
+        guard ended.confirmEnd(end, by: ended.host, receivedAt: end) else { return clear() }
+        var connected = progress
+        connected.setOnline(true, at: end)
+        let summary = Result(end: end, lastSeen: progress.seconds(in: ended, pauses: pauses, at: end),
+                             total: connected.seconds(in: ended, pauses: pauses, at: end))
+        if progress.online {
+            guard clear() else { return false }
+        } else {
+            persist(.pending(summary))
+            guard !failed else { return false }
+        }
+        result = summary
+        round = ended
+        return true
+    }
+
+    func reset() {
+        guard clear() else { return }
+        id = UUID()
+        restored = false
+        result = nil
+        round = ActivityInvitations(host: round.host, friends: round.friends, friendRequests: round.friendRequests)
+        progress = ActivityGroupProgress()
+        recorder.reset()
+    }
+
+    func clear() -> Bool {
+        guard let file else { return true }
+        do {
+            try FileManager.default.removeItem(at: file)
+        } catch CocoaError.fileNoSuchFile {
+            // Already cleared.
+        } catch {
+            failed = true
+            return false
+        }
+        failed = false
+        return true
+    }
+
+    private func persist(_ saved: Saved) {
+        guard let file else { return }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(saved).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            failed = false
+        } catch {
+            failed = true
+        }
+    }
 
     private final class DemoSource: ActivityRouteSource {
         func start(_ receive: @escaping @MainActor (ActivityLocationEvent) -> Void) { receive(.unavailable) }
@@ -143,6 +357,6 @@ private struct ActivityFriendsPreview: View {
 }
 
 #Preview("Activity friends · demo") {
-    ActivityFriendsPreview().directionPresented()
+    ActivityFriendsPreview(session: ActivityFriendsSession(), isCurrent: { true }).directionPresented()
 }
 #endif

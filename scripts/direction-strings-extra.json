@@ -1,5 +1,85 @@
 {
   "strings": {
+    "friends_shared": {
+      "en": "Active together",
+      "de": "Gemeinsam aktiv"
+    },
+    "friends_met": {
+      "en": "10 minutes reached · Demo only, no point awarded",
+      "de": "10 Minuten erreicht · In der Demo gibt es keine Punkte"
+    },
+    "friends_short": {
+      "en": "Round complete · Under 10 minutes together",
+      "de": "Runde beendet · Unter 10 gemeinsamen Minuten"
+    },
+    "friends_pending": {
+      "en": "Finished offline. Reconnect to see the total within 7 days.",
+      "de": "Offline beendet. Verbinde dich innerhalb von 7 Tagen für das Ergebnis."
+    },
+    "friends_frozen": {
+      "en": "Offline · Last shared time shown. Your timer works offline.",
+      "de": "Offline · Letzter gemeinsamer Stand. Dein Timer funktioniert auch offline."
+    },
+    "friends_own_pause": {
+      "en": "Your timer is paused. Shared time is on hold.",
+      "de": "Dein Timer pausiert. Die gemeinsame Zeit steht still."
+    },
+    "friends_waiting": {
+      "en": "Time counts when someone else is active with you.",
+      "de": "Die Zeit zählt, sobald jemand mit dir aktiv ist."
+    },
+    "friends_new": {
+      "en": "New round",
+      "de": "Neue Runde"
+    },
+    "friends_return": {
+      "en": "Open timer",
+      "de": "Zum Timer"
+    },
+    "friends_restored": {
+      "en": "Timer restored and paused. Open it to continue.",
+      "de": "Timer wiederhergestellt und pausiert. Öffne ihn, um fortzufahren."
+    },
+    "friends_simulation": {
+      "en": "Try starting and pausing your guests’ timers in this demo.",
+      "de": "In der Demo kannst du die Timer deiner Gäste starten und pausieren."
+    },
+    "friends_finish": {
+      "en": "End simulated activity",
+      "de": "Simulierte Aktivität beenden"
+    },
+    "friends_ready": {
+      "en": "Ready",
+      "de": "Bereit"
+    },
+    "friends_active": {
+      "en": "Active",
+      "de": "Aktiv"
+    },
+    "friends_paused": {
+      "en": "Paused",
+      "de": "Pausiert"
+    },
+    "friends_finished": {
+      "en": "Finished",
+      "de": "Beendet"
+    },
+    "friends_unknown": {
+      "en": "Status unavailable",
+      "de": "Status unbekannt"
+    },
+    "friends_start": {
+      "en": "Start",
+      "de": "Starten"
+    },
+    "friends_pause": {
+      "en": "Pause",
+      "de": "Pause"
+    },
+    "friends_resume": {
+      "en": "Resume",
+      "de": "Weiter"
+    },
     "friends_closed": {
       "en": "The group is closed. Your personal timer can continue.",
       "de": "Die Runde ist geschlossen. Dein eigener Timer kann weiterlaufen."
@@ -97,8 +177,8 @@
       "de": "Annehmen"
     },
     "friends_timer_demo": {
-      "en": "Demo · Timer only, no location or saving",
-      "de": "Demo · Nur Timer, ohne Standort und Speicherung"
+      "en": "Demo · Local timer without location",
+      "de": "Demo · Lokaler Timer ohne Standort"
     },
     "live_health_paused": {
       "en": "Paused",
