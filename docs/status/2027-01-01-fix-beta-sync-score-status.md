@@ -1,9 +1,10 @@
 # Confirm late scores on the open Today tab
 
-Branch `fix/beta-sync-score-status` from `44d03d79`
+PR #411 · `fix/beta-sync-score-status`
 
 ## Done
 
+- Integrated `main` at `eab8f47f` on 2027-01-02. Verified that the merged catalog retains all 4,032 existing entries and adds exactly the six English and German sync status strings. The catalog test still checks the exact keys and counts, including the additions from #409 and #402.
 - Reproduced a pending indicator after a foreground silent push interrupted the bounded checks. A successful standalone foreground push for the current account now checks once after the cache interval if the score still needs confirmation. Stop on account change, background or a new run.
 - Added a status-only action on the delayed panel. It uses the existing GET /v1/me/sync path and the verified Today reload. Keep the last reading on pending or failure. No second upload, HealthKit read, new API or continuous polling.
 - Simulated a delayed score past the last scheduled check. Activated the header and action on the open Today tab and verified the confirmed chip without a restart. Also exercised offline, duplicate taps, ownership, failure and cancellation. The pull announcement test waits for the visited Health page to mount before returning.
@@ -15,4 +16,4 @@ Branch `fix/beta-sync-score-status` from `44d03d79`
 
 ## Blocked on Apple, Supabase or the owner
 
-- Owner review and a signed build for real HealthKit and APNs delivery.
+- A signed build and physical device are needed to verify real HealthKit and APNs delivery.

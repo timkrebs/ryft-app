@@ -2656,7 +2656,9 @@ final class TrackerCheckModel {
     /// K9's Allow access: the system prompt, then the check. Never while this check keeps a "Not now": that request is
     /// Today's Connect Apple Health.
     func requestAccess() async {
+        let owner = AccountBinding(env)
         if !healthDeferred { await HealthBootstrap.requestAccess(in: env, using: health) }
+        guard owner.isCurrent(in: env), !Task.isCancelled, !env.auth.isLeaving else { return }
         await run()
     }
 

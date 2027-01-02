@@ -6,6 +6,9 @@ extension SyncService {
     /// their own.
     @MainActor
     static func ungated(env: AppEnvironment) -> SyncService {
+        // These fixtures are past the separate Apple Health choice as well as
+        // the platform gate. A test can still explicitly defer or reset it.
+        env.settings.healthIntroDone = true
         let sync = SyncService(env: env)
         sync.gate = { nil }
         return sync

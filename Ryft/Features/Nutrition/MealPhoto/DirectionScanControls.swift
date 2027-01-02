@@ -148,6 +148,7 @@ struct DirectionScanControls: View {
     private var header: some View {
         HStack {
             icon("xmark", label: "scan_close", action: { stop(); close() })
+                .accessibilityIdentifier("nutrition.scan.close")
             Spacer(minLength: 0)
             Text(barcode ? "scan_code_title" : "scan_photo_title", tableName: "Direction")
                 .directionText(.cardTitle).accessibilityAddTraits(.isHeader)

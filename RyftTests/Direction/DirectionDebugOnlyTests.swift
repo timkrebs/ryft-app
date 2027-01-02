@@ -19,6 +19,8 @@ enum DirectionDebugOnlyRules {
         "Ryft/Direction/Root/",
         "Ryft/Direction/Components/Gallery/",
         "Ryft/Direction/Components/Companions/",
+        "Ryft/Direction/Components/Rituals/",
+        "Ryft/Direction/Design/RitualPalette.swift",
         "Ryft/Direction/Design/DirectionSpecimen.swift",
         "Ryft/Direction/Launch/",
         "Ryft/Direction/Screens/Onboarding/DirectionOnboardingChoices.swift",

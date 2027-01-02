@@ -3,6 +3,22 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Companion rituals and album · all six (open, 2027-01-01)
+
+The opt-in Debug pilot keeps local memories, favorites and preferences. It does
+not upload visits or backfill existing account history. Before a public rollout,
+please extend the journey request below with examples and acceptance cases for
+
+- One album across the six companions. Each entry keeps its original companion,
+  moment, local date, choice and earned level. Favorites survive a companion switch.
+- One named discovery and one constellation per companion. A deleted photo stays
+  deleted even when that scene is revisited. A preference reset affects just the
+  chosen companion and leaves album entries and earned progress intact.
+- A closed day across time zones, replay after lost acknowledgements and concurrent
+  edits from two devices. A ritual alone cannot create a workout or water intake.
+- The opt-in gate, export and erasure for this history. Do not silently adopt
+  internal test entries as account history.
+
 ## Companion journey · first week and Pli at the lake (open, 2026-12-30)
 
 These decisions replace conflicting W1–W3, C1–C3 and focus-v1 examples below.

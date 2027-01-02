@@ -1507,6 +1507,49 @@ struct DirectionFirstRunETests {
         #expect(spoken() == "Example, 82")
     }
 
+    @Test func noWearableRemainsDisconnectedAfterAPreviousSystemRequest() async throws {
+        let rig = await ready(health: true, wear: true)
+        let model = rig.screens.onboarding
+        let owner = AccountBinding(rig.env)
+        let health = try #require(rig.env.health as? MockHealthStore)
+        health.access = .asked
+        try #require(model.saveDirectionWear(TrackerSelectionStore.iPhone, owner: owner))
+        model.finishDirectionWear(owner: owner)
+        await model.check(force: true)
+        #expect(!model.isDue(.health))
+        #expect(!HealthBootstrap.isEligible(in: rig.env))
+        model.reachedTabs()
+        await model.check(force: true)
+        #expect(!HealthBootstrap.isEligible(in: rig.env))
+        #expect(health.authorizationRequests == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func previousSystemRequestDoesNotConnectANewAccount(skip: Bool) async throws {
+        let rig = await ready(health: true)
+        let model = rig.screens.onboarding
+        let health = try #require(rig.env.health as? MockHealthStore)
+        health.access = .asked
+        await model.check(force: true)
+        try #require(model.firstRunScreen == .health)
+        #expect(!rig.env.settings.healthIntroDone)
+        #expect(!HealthBootstrap.isEligible(in: rig.env))
+        #expect(health.authorizationRequests == 0)
+
+        let operation = HealthOnboardingViewModel(env: rig.env, answered: model.healthIntroAnswered)
+        if skip {
+            operation.notNowForDirection()
+        } else {
+            await operation.connect(direction: model)
+        }
+        #expect(rig.env.settings.healthIntroDone)
+        #expect(rig.env.settings.healthIntroDeclined == skip)
+        #expect(HealthBootstrap.isEligible(in: rig.env) == !skip)
+        #expect(health.authorizationRequests == (skip ? 0 : 1))
+        await model.check(force: true)
+        #expect(!model.isDue(.health))
+    }
+
     @Test(arguments: [HealthAccess.asked, .notAsked])
     func r9_interruptedHealthRequestUsesSystemAnswer(_ access: HealthAccess) async throws {
         let rig = await ready(health: true)

@@ -115,10 +115,82 @@ struct DirectionLiveProfileResourceTests {
         }
     }
 
+    @Test func deferredHealthDoesNotShowOldSourcesAsConnected() async throws {
+        let rig = DirectionProfileTestRig()
+        rig.health.access = .asked
+        rig.env.settings.healthIntroDone = true
+        rig.env.settings.healthIntroDeclined = true
+        await rig.ready()
+        try seedProfile(rig)
+        await rig.screens.profile.devices.refreshHealthStatus()
+        let input = rig.input()
+        #expect(input.resources?.appleHealthConnected == false)
+        #expect(input.devices?.streams.allSatisfy { $0.arriving == nil } == true)
+        #expect(input.devices?.sources?.count == 2)
+    }
+
+    @Test func profileReconnectIsExplicitAndCanRetry() async throws {
+        let rig = DirectionProfileTestRig()
+        rig.env.settings.healthIntroDone = true
+        rig.health.authorizationResult = .success(.notAsked)
+        await rig.ready()
+        try seedProfile(rig)
+        #expect(rig.health.authorizationRequests == 0)
+        let action = "direction.appleHealth.connect"
+        try await withPage(.appleHealth, rig: rig) { window in
+            try await expectHitArea(action, in: window)
+            let first = try await control(action, in: window)
+            try #require(first.activate())
+            _ = try await control("direction.appleHealth.retry", in: window)
+            #expect(rig.env.settings.healthIntroDeclined)
+            #expect(rig.health.authorizationRequests == 1)
+            rig.health.authorizationResult = .success(.asked)
+            let second = try await control(action, in: window)
+            try #require(second.activate())
+            try await window.wait("Only the completed choice reopens Apple Health") {
+                node(action, in: window) == nil && HealthBootstrap.isEligible(in: rig.env)
+            }
+            #expect(rig.health.authorizationRequests == 2)
+            #expect(rig.input().devices?.connectHealth == nil)
+        }
+    }
+
+    @Test func profileReconnectRechecksTheGateWhenIOSAnswers() async throws {
+        let rig = DirectionProfileTestRig()
+        rig.env.settings.healthIntroDone = true
+        await rig.ready()
+        try seedProfile(rig)
+        let devices = DirectionLiveDevices(state: rig.state, model: rig.screens.profile, locale: rig.locale)
+        let blocked = devices.input(openHealth: {}, directGate: { .policyUnknown })
+        #expect(blocked.connectHealth == nil)
+        let input = devices.input(openHealth: {}, directGate: {
+            rig.health.authorizationRequests == 0 ? nil : .policyUnknown
+        })
+        let connect = try #require(input.connectHealth)
+        let connected = await connect()
+        #expect(!connected)
+        #expect(rig.health.authorizationRequests == 1)
+        #expect(rig.env.settings.healthIntroDeclined)
+    }
+
+    @Test func staleProfileConnectionDoesNotAskForAnotherAccount() async throws {
+        let rig = DirectionProfileTestRig()
+        rig.env.settings.healthIntroDone = true
+        await rig.ready()
+        try seedProfile(rig)
+        let connect = try #require(rig.input().devices?.connectHealth)
+        try await rig.switchToB()
+        let connected = await connect()
+        #expect(!connected)
+        #expect(rig.health.authorizationRequests == 0)
+    }
+
     @Test func healthReadStatusIsSharedAcrossMoreAndDevicesWithoutWorkoutWrites() async throws {
         let rig = DirectionProfileTestRig()
         rig.health.access = .asked
         rig.health.allowsWorkoutWrites = false
+        rig.env.settings.healthIntroDone = true
+        rig.env.settings.healthIntroDeclined = false
         await rig.ready()
         try seedProfile(rig)
         await rig.screens.profile.devices.refreshHealthStatus()

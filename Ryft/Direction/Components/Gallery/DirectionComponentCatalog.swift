@@ -139,7 +139,7 @@ enum DirectionComponentSpecimen: String, CaseIterable, Sendable {
     @MainActor private var tabs: some View {
         variantStrip {
             ForEach(DirectionTab.allCases, id: \.self) { tab in
-                DirectionTabBar(active: .constant(tab), backdrop: DirectionColor.cloud) {}
+                DirectionTabBar(active: .constant(tab)) {}
                     .frame(width: DirectionControlMetrics.tabBarWidth)
             }
         }
