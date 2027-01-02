@@ -123,6 +123,34 @@ struct DirectionTrainDetailTests {
         #expect(board.workout.strain == 7)
     }
 
+    @Test func dayCorrectionUpdatesAnOpenDetailWithoutRevealingAHiddenSession() throws {
+        let clock = TestClock()
+        let state = AppState(env: .test(api: MockPlatformAPI(), clock: clock))
+        var day = MockData.todayDetail
+        var row = try #require(day.workouts.first)
+        row.sessionId = nil
+        row.strain = 4
+        day.workouts = [row]
+        state.repository.seed(.detail(day))
+        let model = WorkoutDetailViewModel(workout: row, state: state)
+        #expect(model.board.workout.strain == 4)
+
+        clock.advance(by: .seconds(60))
+        row.sessionId = UUID()
+        row.strain = 7
+        state.repository.seed(.workout(WorkoutDetail(workout: row)))
+        #expect(model.board.workout.strain == 7)
+        #expect(model.board.sessionRow == nil)
+
+        clock.advance(by: .seconds(60))
+        row.strain = 8
+        day.workouts = [row]
+        state.repository.seed(.detail(day))
+        #expect(model.board.workout.strain == 8)
+        #expect(model.board.workout.sessionId == nil)
+        #expect(model.board.sessionRow == nil)
+    }
+
     @Test func loadedDetailSuppliesDerivedHeartRateAndStrainWithoutRestoringHiddenSession() throws {
         let state = AppState(env: .test(api: MockPlatformAPI()))
         let w = WorkoutPreview.workout

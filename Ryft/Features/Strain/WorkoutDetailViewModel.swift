@@ -47,16 +47,19 @@ final class WorkoutDetailViewModel {
     var board: WorkoutBoard {
         // The detail can supply derived pulse values. An older cached detail must not
         // override a corrected day, and the session link still belongs to the gated list.
-        var row = workout
+        let day = DayFormat.string(from: workout.start)
+        let current = isCurrent ? state.repository.day(day)?.workouts.first { $0.id == workout.id } : nil
+        var row = current ?? workout
         if let latest = detail?.workout, latest.id == workout.id,
-           let readAt = state.repository.workoutFetchedAt(workout.id) {
-            let day = DayFormat.string(from: workout.start)
-            if readAt >= (state.repository.detailFetchedAt(day) ?? .distantPast) {
-                row = latest
-                row.sessionId = workout.sessionId
-                row.muscularLoad = row.muscularLoad ?? workout.muscularLoad
-            }
+           let readAt = state.repository.workoutFetchedAt(workout.id),
+           readAt >= (state.repository.detailFetchedAt(day) ?? .distantPast) {
+            let listedLoad = row.muscularLoad
+            row = latest
+            row.muscularLoad = row.muscularLoad ?? listedLoad
         }
+        // A refresh may remove a link, but it must never reveal one hidden by the list.
+        let listedSession = (current ?? workout).sessionId
+        row.sessionId = listedSession == workout.sessionId ? listedSession : nil
         return WorkoutBoard(workout: row, detail: detail, isLoading: isLoading, failure: failure)
     }
 
