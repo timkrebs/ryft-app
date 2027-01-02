@@ -72,7 +72,7 @@ struct DirectionLiveSourceTests {
             "LaunchControlView.swift": ["confirmation"], // The choice of destructive confirmation dialog only.
             "DirectionLiveFuelHost.swift": ["model"],
             // Debug-only, signed-out synthetic session and its sheet. No account data or credentials.
-            "ActivityFriendsDemo.swift": ["showing", "round", "sport", "online", "cover", "manage", "recorder"],
+            "ActivityFriendsDemo.swift": ["showing", "session", "sport", "cover", "manage"],
             "JourneyPilot.swift": ["model", "presented"],
             // Opt-in internal album, owned by the account-bound tabs. No network state.
             "RitualPilot.swift": ["book", "page", "now", "failed"],

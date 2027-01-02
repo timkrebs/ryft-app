@@ -3,13 +3,14 @@ import SwiftUI
 struct DirectionFriendsInput {
     struct Person: Identifiable {
         enum Status {
-            case friend, friendshipRequest, invited, joinRequest, joined
+            case friend, friendshipRequest, invited, joinRequest, joined, ready, active, paused, finished, unknown
         }
 
         let id: String
         let name: String
         let status: Status
         var action: (() -> Void)?
+        var finish: (() -> Void)?
         var decline: (() -> Void)?
     }
 
@@ -19,21 +20,36 @@ struct DirectionFriendsInput {
     var chooseSport: (() -> Void)?
     var sport: String?
     var prepare: (() -> Void)?
-    var live = false
+    var reading: DirectionFriendsReading?
     var closed = false
+    var restored = false
+    var failed = false
+
+    var primary: LocalizedStringKey {
+        if reading?.completed == true { return "friends_new" }
+        return reading == nil ? "friends_prepare" : "friends_return"
+    }
 }
 
 extension EnvironmentValues {
+    @Entry var activityFriendsReading: DirectionFriendsReading?
     @Entry var activityFriendsSheet: Binding<Bool>?
 }
 
 /// Dormant without an explicit action from the current host.
 struct DirectionFriendsEntry: View {
     @Environment(\.activityFriendsSheet) private var showing
+    @Environment(\.activityFriendsReading) private var reading
     @Environment(\.locale) private var locale
 
     var body: some View {
-        if let showing {
+        if let showing, let reading {
+            Button { showing.wrappedValue = true } label: {
+                DirectionFriendsProgress(reading: reading, accessory: true)
+            }
+            .buttonStyle(DirectionPressStyle())
+            .accessibilityIdentifier("friends.open")
+        } else if let showing {
             DirectionCard {
                 DirectionSettingsRow("friends_title", icon: .user, subtitle: DirectionDetailFormat.text("friends_entry", locale: locale),
                                      accessory: .chevron { showing.wrappedValue = true })
@@ -53,10 +69,18 @@ struct DirectionFriendsSheet: View {
             DirectionSheetHeader("friends_title", subtitle: Text("friends_preview", tableName: "Direction")) { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: DirectionSpacing.controlPadding) {
-                    hero
-                    if input.closed {
-                        Text("friends_closed", tableName: "Direction").directionText(.bodyMMedium)
-                    } else if !input.online.wrappedValue {
+                    if let reading = input.reading {
+                        DirectionFriendsProgress(reading: reading)
+                        if input.restored {
+                            Text("friends_restored", tableName: "Direction").directionText(.bodyMMedium)
+                        }
+                    } else {
+                        hero
+                    }
+                    if input.failed {
+                        Text("recording_checkpoint_failed", tableName: "Direction").directionText(.bodyMMedium)
+                    }
+                    if input.reading == nil && !input.online.wrappedValue {
                         Text("friends_offline", tableName: "Direction").directionText(.bodyMMedium)
                     }
                     if let sport = input.sport, let choose = input.chooseSport {
@@ -64,6 +88,9 @@ struct DirectionFriendsSheet: View {
                             DirectionSettingsRow("activity_sport", icon: .run, subtitle: sport, accessory: .chevron(choose))
                                 .accessibilityIdentifier("friends.sport")
                         }
+                    }
+                    if input.reading != nil && !input.closed && input.online.wrappedValue {
+                        Text("friends_simulation", tableName: "Direction").directionText(.labelMedium)
                     }
                     roster("friends_requests", people: input.people.filter { $0.status == .joinRequest || $0.status == .friendshipRequest })
                     roster("friends_roster", people: input.people.filter { $0.status != .joinRequest && $0.status != .friendshipRequest })
@@ -74,16 +101,19 @@ struct DirectionFriendsSheet: View {
                     }
                     Text("friends_privacy", tableName: "Direction").directionText(.label)
                         .foregroundStyle(DirectionColor.muted)
-                    DirectionCard {
-                        DirectionSettingsRow("friends_online", icon: .globe, accessory: .toggle(input.online))
-                            .accessibilityIdentifier("friends.network")
+                    if input.reading?.completed != true || !input.online.wrappedValue {
+                        DirectionCard {
+                            DirectionSettingsRow("friends_online", icon: .globe, accessory: .toggle(input.online))
+                                .accessibilityIdentifier("friends.network")
+                        }
                     }
                 }
                 .padding(DirectionSpacing.cardPadding)
                 .fixedSize(horizontal: false, vertical: true)
             }
             if let prepare = input.prepare {
-                DirectionPrimaryButton("friends_prepare", action: prepare)
+                DirectionPrimaryButton(input.primary, action: prepare)
+                    .disabled(input.reading?.completed == true && !input.online.wrappedValue)
                     .padding(DirectionSpacing.controlPadding)
                     .accessibilityIdentifier("friends.prepare")
             }
@@ -94,9 +124,9 @@ struct DirectionFriendsSheet: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
-            Text(input.live && !input.closed ? "friends_live" : "friends_reward", tableName: "Direction")
+            Text("friends_reward", tableName: "Direction")
                 .directionText(.titleSection)
-            Text(input.live && !input.closed ? "friends_live_goal" : "friends_ten", tableName: "Direction")
+            Text("friends_ten", tableName: "Direction")
                 .directionText(.bodyMMedium)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,6 +167,11 @@ struct DirectionFriendsSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             HStack(spacing: DirectionSpacing.cardGap) {
+                if let finish = person.finish {
+                    DirectionCircleButton(.stop, label: "friends_finish", backdrop: DirectionColor.cloud, action: finish)
+                        .accessibilityHint(Text(String(person.name)))
+                        .accessibilityIdentifier("friends.finish." + person.id)
+                }
                 if let decline = person.decline {
                     DirectionCircleButton(.x, label: "friends_decline", backdrop: DirectionColor.cloud, action: decline)
                         .accessibilityHint(Text(String(person.name)))
@@ -172,6 +207,11 @@ private extension DirectionFriendsInput.Person {
         case .invited: "friends_invited"
         case .joinRequest: "friends_join_request"
         case .joined: "friends_joined"
+        case .ready: "friends_ready"
+        case .active: "friends_active"
+        case .paused: "friends_paused"
+        case .finished: "friends_finished"
+        case .unknown: "friends_unknown"
         }
     }
 
@@ -179,6 +219,9 @@ private extension DirectionFriendsInput.Person {
         switch status {
         case .friend: "friends_invite"
         case .invited: "friends_join_demo"
+        case .ready: "friends_start"
+        case .active: "friends_pause"
+        case .paused: "friends_resume"
         default: "friends_accept"
         }
     }

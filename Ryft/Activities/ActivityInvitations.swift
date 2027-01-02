@@ -2,12 +2,12 @@ import Foundation
 
 /// Local projection of confirmed invitation events. Neither an outgoing request nor
 /// an opened link is evidence of membership. The service will own these transitions.
-struct ActivityInvitations {
-    enum Phase: Equatable {
+struct ActivityInvitations: Codable {
+    enum Phase: Equatable, Codable {
         case preparing, live(Date), waitingForEnd(Date), ended(Date), expired
     }
 
-    enum Admission: Equatable {
+    enum Admission: Equatable, Codable {
         case invited
         case requested
         case joined(Date)
@@ -29,6 +29,7 @@ struct ActivityInvitations {
     private(set) var friends: Set<String>
     private(set) var friendRequests: Set<String>
     private(set) var admissions: [String: Admission] = [:]
+    private(set) var startedAt: Date?
     private(set) var phase: Phase = .preparing
 
     init(host: String, friends: Set<String>, friendRequests: Set<String>) {
@@ -89,6 +90,7 @@ struct ActivityInvitations {
         guard accepting else { return false }
         if case .start = event {
             guard actor == host, phase == .preparing else { return false }
+            startedAt = now
             phase = .live(now)
             return true
         }
