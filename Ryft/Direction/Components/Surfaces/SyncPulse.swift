@@ -146,9 +146,12 @@ struct SyncPulse: View {
                 scoreStatus(scoreCheck)
             } else if let retry, signal.offersRetry {
                 Button(action: retry) {
-                    Text(String(copy("pulse_retry"))).font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
+                    Text(String(copy("pulse_retry"))).font(.subheadline.bold()).multilineTextAlignment(.center)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
                         .foregroundStyle(DirectionColor.carbon).background(signal.accent, in: RoundedRectangle(cornerRadius: 13))
-                }.buttonStyle(.plain).padding(.top, 10).accessibilityIdentifier("direction.sync.retry")
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("direction.sync.retry").padding(.top, 10)
             }
         }
         .foregroundStyle(DirectionColor.pure)

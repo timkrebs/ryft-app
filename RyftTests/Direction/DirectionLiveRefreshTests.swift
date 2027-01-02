@@ -180,6 +180,46 @@ struct DirectionLiveRefreshTests {
         #expect(rig.api.count("syncStatus") == 2 && rig.api.count("sync") == 0)
     }
 
+    @Test(arguments: [true, false])
+    func aCurrentScoreCheckCanRetryTheDayOnceWithoutASecondUpload(background: Bool) async throws {
+        let rig = RefreshRig()
+        rig.state.syncStatus = rig.scoreStatus(pending: true)
+        rig.api.syncStatusOverride = rig.scoreStatus(pending: false)
+        var attempts = 0
+        rig.state.activeNutritionBriefing = (UUID(), {
+            attempts += 1
+            return attempts > 1
+        })
+        let check = Task { await rig.checkScores() }
+        defer { check.cancel() }
+        try #require(await eventually { rig.clock.pendingUptimeDeadlines.contains(.seconds(2)) && attempts == 1 })
+        #expect(rig.line?.kind != .synced)
+        if background { await rig.screens.coordinator.windDown() }
+        rig.clock.advance(by: .seconds(2))
+        await check.value
+        #expect(rig.api.count("syncStatus") == 1 && rig.api.count("sync") == 0)
+        #expect(attempts == (background ? 1 : 2))
+        #expect((rig.state.syncTodayReloadedAt != nil) == !background)
+    }
+
+    @Test(arguments: [true, false])
+    func aFailedDayReadRetriesOnlyWhileAccessIsStillOpen(closed: Bool) async throws {
+        let rig = RefreshRig()
+        rig.state.syncStatus = rig.scoreStatus(pending: true)
+        rig.api.syncStatusOverride = rig.scoreStatus(pending: false)
+        rig.api.faults["day"] = .init(.status(404, retryAfter: nil), times: 1)
+        let check = Task { await rig.checkScores() }
+        defer { check.cancel() }
+        try #require(await eventually { rig.clock.pendingUptimeDeadlines.contains(.seconds(2)) && rig.api.count("day") == 1 })
+        #expect(rig.line?.kind != .synced)
+        if closed { rig.screens.sync.gate = { .gate(.consentRequired) } }
+        rig.clock.advance(by: .seconds(2))
+        await check.value
+        #expect(rig.api.count("day") == (closed ? 1 : 2))
+        #expect(rig.api.count("syncStatus") == 1 && rig.api.count("sync") == 0)
+        #expect((rig.state.syncTodayReloadedAt != nil) == !closed)
+    }
+
     @Test func aFailedScoreCheckLeavesTheLastReadingAndDoesNotRetryAnUpload() async {
         let rig = RefreshRig()
         let pending = rig.scoreStatus(pending: true)

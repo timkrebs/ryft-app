@@ -35,6 +35,8 @@ struct DirectionProfilePage: View {
     @Environment(\.dismiss) private var dismiss
     private var motion = DirectionInteractionMotion()
     @Environment(\.locale) var locale
+    @Environment(\.timeZone) var timeZone
+    @Environment(\.directionSyncHeader) var syncHeader
     @Environment(\.directionComingSoon) var comingSoon
     let route: DirectionProfileRoute
     let metrics = DirectionProfileMetrics.self
@@ -101,9 +103,17 @@ struct DirectionProfilePage: View {
         withTransaction(\.disablesAnimations, motion.reduceMotion) { dismiss() }
     }
 
+    // Only the passive timestamp duplicates the devices card. Keep pending, offline and retry banners.
+    private var showsSync: Bool {
+        guard refresh != nil else { return false }
+        if route == .devices, profile.live != nil, profile.devices != nil,
+           case .stale(let date?) = syncHeader?.line, date == profile.resources?.syncDate { return false }
+        return true
+    }
+
     private var standardPage: some View {
         VStack(spacing: metrics.contentTop) {
-            DirectionCoverHeader(route.title, back: true, showsSync: refresh != nil, close: closePage)
+            DirectionCoverHeader(route.title, back: true, showsSync: showsSync, close: closePage)
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) { content }

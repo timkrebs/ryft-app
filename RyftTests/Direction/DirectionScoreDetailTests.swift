@@ -9,9 +9,11 @@ import UIKit
 struct DirectionScoreDetailTests {
     @Test(arguments: ["de_DE", "en_US"], [false, true])
     func layout(language: String, large: Bool) async throws {
+        let recovery = DirectionRecoveryFixture().data(.device, locale: Locale(identifier: language))
         let pages = [
             ("strain", AnyView(DirectionStrainDetail(today: DirectionDeviceFixtures.device.today, recovery: DirectionDeviceFixtures.device.recoveryData))),
-            ("recovery", AnyView(DirectionRecoveryDetail(data: DirectionDeviceFixtures.device.recoveryData))),
+            ("recovery", AnyView(DirectionRecoveryDetail(data: recovery))),
+            ("sleep", AnyView(DirectionSleepDetail(data: DirectionDeviceFixtures.device.sleepData))),
         ]
         for (name, view) in pages {
             let width: CGFloat = large ? 320 : 393
@@ -32,6 +34,19 @@ struct DirectionScoreDetailTests {
                     try #require(image.pngData()).write(to: folder.appendingPathComponent(file))
                 }
             }
+        }
+    }
+
+    @Test func debtPeriodUsesTheSevenPriorLocalDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let locale = Locale(identifier: "de_DE")
+        for (month, day, first, last) in [(1, 2, "26", "1"), (3, 29, "22", "28")] {
+            let date = try #require(calendar.date(from: DateComponents(year: 2027, month: month, day: day)))
+            let period = try #require(DirectionSleepDetail.debtPeriod(day: date, calendar: calendar, locale: locale))
+            // The interval formatter can include both years when the dates straddle New Year.
+            let days = period.split(whereSeparator: { !$0.isNumber }).filter { $0.count <= 2 }.map(String.init)
+            #expect(days == [first, last])
         }
     }
 
@@ -94,8 +109,11 @@ struct DirectionScoreDetailTests {
         let prefix = strain ? "direction.strain.day." : "direction.recovery.day."
         let headline = strain ? "direction.strain.detail" : "direction.detail.recoveryDetail"
         let view = Group {
-            if strain { DirectionStrainDetail(today: device.today, recovery: device.recoveryData) }
-            else { DirectionRecoveryDetail(data: device.recoveryData) }
+            if strain {
+                DirectionStrainDetail(today: device.today, recovery: device.recoveryData)
+            } else {
+                DirectionRecoveryDetail(data: device.recoveryData)
+            }
         }
         .directionPresented()
         .environment(\.directionOpen, { opened = $0 })
@@ -104,12 +122,15 @@ struct DirectionScoreDetailTests {
             @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
             try await window.wait("Seven-day history") { node(prefix + "6")?.isSelected == true }
             let initial = try #require(node(headline)?.label)
+            let comparison = node("direction.recovery.comparisonDate")?.label
+            if !strain { #expect(comparison?.isEmpty == false) }
             let first = try #require(node(prefix + "0"))
             #expect(first.frame.width >= 44 && first.frame.height >= 44)
             #expect(first.activate())
             try await window.wait("Earlier day highlighted") { node(prefix + "0")?.isSelected == true }
             #expect(node(prefix + "6")?.isSelected == false)
             #expect(node(headline)?.label == initial)
+            #expect(node("direction.recovery.comparisonDate")?.label == comparison)
             let routes: [(String, DirectionRoute)] = strain
                 ? [("direction.strain.recovery", .recoveryDetail), ("direction.strain.more", .trainLoad)]
                 : [("direction.recovery.hrv", .focusDetail(.hrv)), ("direction.recovery.rhr", .focusDetail(.rhr)), ("direction.recovery.sleep", .sleepDetail)]

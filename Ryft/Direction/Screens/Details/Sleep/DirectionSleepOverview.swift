@@ -20,6 +20,8 @@ struct DirectionSleepOverview: View {
                 Text(String(dateLabel)).directionText(.captionStrong)
             }
             if let coverage = night.coverage {
+                Text("sleep_need_covered", tableName: "Direction").directionText(.labelStrong)
+                    .accessibilityHidden(true)
                 HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
                     Text(String(Format.integer(coverage, locale: locale))).directionText(.scoreL)
                     Text(String(NumberFormatter().percentSymbol)).directionText(.titleScreen)

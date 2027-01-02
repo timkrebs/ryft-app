@@ -50,8 +50,10 @@ struct DirectionRecoveryDetail: View {
     }
 
     private func briefing(_ title: String) -> some View {
-        DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
-                           tile: DirectionDetailMetrics.sunTile, showsChevron: false, action: nil)
+        let date = format.dayLabel(data.day, locale: locale, calendar: calendar)
+        let subtitle = [date, data.briefingSubtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return DirectionBannerRow(title, subtitle: subtitle, icon: .sun, tint: DirectionColor.carbon,
+                                  tile: DirectionDetailMetrics.sunTile, showsChevron: false, action: nil)
     }
 
     private func score(_ date: String) -> some View {
@@ -125,14 +127,16 @@ struct DirectionRecoveryDetail: View {
                 .padding(.leading, DirectionSurfaceMetrics.unitGap)
             DirectionCard(radius: DirectionTodayMetrics.arcCorner) {
                 VStack(spacing: 0) {
-                    metric("hrv", icon: .pulse, value: data.hrv, delta: data.hrvDelta, unit: UnitDuration.milliseconds.symbol, series: week.map(\.hrv), context: data.hrvContext)
+                    metric("hrv", icon: .pulse, value: data.hrv, delta: data.hrvDelta,
+                           unit: UnitDuration.milliseconds.symbol, series: week.map(\.hrv), context: data.hrvContext)
                         .directionRoute(.focusDetail(.hrv), id: "direction.recovery.hrv")
                     Divider()
                     metric("resting_hr", icon: .heart, value: data.restingHeartRate, delta: data.restingDelta,
                            unit: format.text("unit_bpm", locale: locale), series: week.map(\.pulse), carried: data.pulseCarried)
                         .directionRoute(.focusDetail(.rhr), id: "direction.recovery.rhr")
                     Divider()
-                    DirectionScoreRow(icon: .moon, title: format.text("sleep", locale: locale), note: sleepNote.isEmpty ? nil : sleepNote,
+                    DirectionScoreRow(icon: .moon, title: format.text(sleepValue == nil ? "sleep" : "sleep_need_covered", locale: locale),
+                                      note: sleepNote.isEmpty ? nil : sleepNote,
                                       value: sleepValue ?? (minutes == nil ? missing : nil), link: true)
                         .directionRoute(.sleepDetail, id: "direction.recovery.sleep")
                     Divider()
@@ -148,7 +152,8 @@ struct DirectionRecoveryDetail: View {
 
     private var missing: String { format.text("score_no_day", locale: locale) }
 
-    private func metric(_ key: String, icon: DirectionIcon, value: Int?, delta: Int?, unit: String, series: [Double?], context: String? = nil, carried: Bool = false) -> some View {
+    private func metric(_ key: String, icon: DirectionIcon, value: Int?, delta: Int?, unit: String, series: [Double?],
+                        context: String? = nil, carried: Bool = false) -> some View {
         let reading = value.map { format.integer($0, locale: locale) + " " + unit }
         let change = delta.map { format.text("live_baseline_delta", locale: locale, format.signed($0, locale: locale) + " " + unit) }
         let notes = [context, change].compactMap { $0 }.joined(separator: " · ")
@@ -157,12 +162,21 @@ struct DirectionRecoveryDetail: View {
                                  value: reading ?? (context == nil ? missing : nil), series: series, link: true)
     }
 
+    private func comparisonHeading(_ key: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
+            DirectionDetailHeading(key)
+            Text(String(format.dayLabel(data.day, locale: locale, calendar: calendar)))
+                .directionText(.captionStrong).foregroundStyle(DirectionColor.muted)
+                .accessibilityIdentifier("direction.recovery.comparisonDate")
+        }
+        .frame(minHeight: DirectionDetailMetrics.baselineHeader, alignment: .top)
+    }
+
     @ViewBuilder private var driverRows: some View {
         if let drivers = data.drivers {
             if !drivers.isEmpty {
                 DirectionDetailCard(height: DirectionDetailMetrics.baselineHeader + CGFloat(drivers.count) * DirectionDetailMetrics.baselineRow) {
-                    DirectionDetailHeading("recovery_usual_range")
-                        .frame(minHeight: DirectionDetailMetrics.baselineHeader, alignment: .top)
+                    comparisonHeading("recovery_usual_range")
                     ForEach(drivers.indices, id: \.self) { index in
                         DirectionRecoveryDriverRow(driver: drivers[index])
                             .overlay(alignment: .bottom) {
@@ -178,8 +192,7 @@ struct DirectionRecoveryDetail: View {
 
     private var baselineRows: some View {
         DirectionDetailCard(height: DirectionDetailMetrics.baselineHeader + 2 * DirectionDetailMetrics.baselineRow) {
-            DirectionDetailHeading("live_baseline_comparison")
-                .frame(minHeight: DirectionDetailMetrics.baselineHeader, alignment: .top)
+            comparisonHeading("live_baseline_comparison")
             driver("hrv", value: data.hrv, delta: data.hrvDelta, unit: UnitDuration.milliseconds.symbol, metric: data.hrvMetric)
                 .overlay(alignment: .bottom) { DirectionColor.hairline.frame(height: DirectionStroke.hairline) }
             driver("resting_hr", value: data.pulseCarried ? nil : data.restingHeartRate, delta: data.restingDelta,

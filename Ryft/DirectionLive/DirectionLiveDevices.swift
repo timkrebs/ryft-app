@@ -24,7 +24,9 @@ struct DirectionLiveDevices {
     }
 
     func user() -> User? { active ? state.user : nil }
-    var lastSyncAt: Date? { user() == nil ? nil : state.syncStatus?.lastSyncAt }
+    // Use Today's Apple Health clock. A completed pass can be newer than the last upload.
+    // A direct Garmin receipt is a separate clock.
+    var lastSyncAt: Date? { user() == nil ? nil : state.appleHealthLastSync }
 
     /// `directGate`: what a new direct connection waits for (consent, the invite). Without it the page offers none.
     func input(openHealth: @escaping () -> Void, syncLine: DirectionSyncLine? = nil,
@@ -61,7 +63,7 @@ struct DirectionLiveDevices {
         case .upToDate: "sync_up_to_date"
         case .scoresPending: "sync_banner_scores_late"
         case .stale(nil): "sync_banner_not_synced"
-        case .stale: "last_sync"
+        case .stale: "profile_sync"
         case .offline: "live_offline"
         case .error: "live_sync_error"
         case .updating: "sync_updating"

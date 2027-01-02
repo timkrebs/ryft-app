@@ -31,6 +31,19 @@ enum DirectionDetailFormat {
             : clock.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits)
     }
 
+    static func syncStamp(_ date: Date, now: Date?, locale: Locale, timeZone: TimeZone) -> String {
+        var style = syncTime(locale: locale, timeZone: timeZone)
+        if let now {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            if !calendar.isDate(date, inSameDayAs: now) {
+                style = style.month(.abbreviated).day()
+                if !calendar.isDate(date, equalTo: now, toGranularity: .year) { style = style.year() }
+            }
+        }
+        return date.formatted(style)
+    }
+
     static func sourceStamp(_ date: Date, locale: Locale, timeZone: TimeZone = .autoupdatingCurrent) -> String {
         date.formatted(syncTime(locale: locale, timeZone: timeZone).month().day())
     }

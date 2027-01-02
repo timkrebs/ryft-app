@@ -9,10 +9,11 @@ struct DirectionRecoveryFixture {
     let bars: [CGFloat] = [27, 32, 29, 38, 35, 45, 33, 42, 47, 38, 45, 51, 46, 58]
     let respiratoryRate = 14.2
 
-    func data(_ device: DirectionDeviceFixtures) -> DirectionRecoveryData {
-        DirectionRecoveryData(day: device.day, recovery: device.recovery, briefingTitle: DirectionDetailFormat.text("recovery_is_high"),
-                              briefingSubtitle: DirectionDetailFormat.text("a_good_day_for_a_hard_session"),
-                              scoreState: DirectionDetailFormat.text("high"), change: increase, days: days, bars: bars, hrv: device.hrv,
+    func data(_ device: DirectionDeviceFixtures, locale: Locale = .current) -> DirectionRecoveryData {
+        DirectionRecoveryData(day: device.day, recovery: device.recovery,
+                              briefingTitle: DirectionDetailFormat.text("recovery_is_high", locale: locale),
+                              briefingSubtitle: DirectionDetailFormat.text("a_good_day_for_a_hard_session", locale: locale),
+                              scoreState: DirectionDetailFormat.text("high", locale: locale), change: increase, days: days, bars: bars, hrv: device.hrv,
                               hrvDelta: 6, restingHeartRate: device.health.restingHeartRate, restingDelta: -2,
                               respiratoryRate: respiratoryRate, scores: scoreContext(device))
     }

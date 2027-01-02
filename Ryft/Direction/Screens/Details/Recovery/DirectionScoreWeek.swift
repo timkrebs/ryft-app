@@ -84,7 +84,7 @@ struct DirectionScoreWeek: View {
                         ZStack(alignment: .bottom) {
                             if let amount {
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(chosen ? tint(sample) : DirectionColor.hairline)
+                                    .fill(strain && chosen ? (sample.status?.tint ?? DirectionColor.muted) : DirectionColor.hairline)
                                     .frame(width: 26, height: max(2, 80 * amount))
                                     .scaleEffect(x: 1, y: appeared || motion.paused ? 1 : 0, anchor: .bottom)
                                     .animation(reduceMotion ? nil : DirectionMotion.detailBar(index: i), value: appeared)
@@ -92,7 +92,16 @@ struct DirectionScoreWeek: View {
                                 Text(String("—")).directionText(.smallMedium)
                             }
                         }
-                        .frame(height: 80, alignment: .bottom)
+                        .frame(width: 34, height: 80, alignment: .bottom)
+                        .overlay {
+                            // A tap selects a date. A historical score can lack an approved band.
+                            if chosen && !strain {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .strokeBorder(DirectionColor.carbon, lineWidth: DirectionStroke.selected)
+                                    .padding(.vertical, -4)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         Text(String(weekday(i))).directionText(chosen ? .smallStrong : .smallMedium)
                             .foregroundStyle(chosen ? DirectionColor.carbon : DirectionColor.muted)
                             .underline(chosen)
@@ -108,10 +117,6 @@ struct DirectionScoreWeek: View {
             }
         }
         .frame(minWidth: 7 * DirectionHeight.hitArea)
-    }
-
-    private func tint(_ sample: DirectionScoreDay) -> Color {
-        strain ? (sample.status?.tint ?? DirectionColor.muted) : DirectionColor.scoreGreen
     }
 
     private func date(_ i: Int) -> Date { calendar.date(byAdding: .day, value: i - 6, to: day) ?? day }

@@ -41,6 +41,13 @@ extension DirectionProfilePage {
         }.padding(.top, metrics.detailSectionGap)
     }
 
+    private func syncCaption(_ data: DirectionDevicesData) -> String? {
+        guard let date = profile.resources?.syncDate else { return values.lastSync(locale: locale) }
+        let stamp = DirectionDetailFormat.syncStamp(date, now: syncHeader?.now() ?? .now, locale: locale, timeZone: timeZone)
+        guard data.sources != nil else { return DirectionDetailFormat.text("last_sync_time", locale: locale, stamp) }
+        return DirectionDetailFormat.text("last_sync_time_and_sources", locale: locale, stamp, values.sourceCount)
+    }
+
     @ViewBuilder func liveDevices(_ data: DirectionDevicesData) -> some View {
         DirectionCard {
             HStack {
@@ -50,10 +57,7 @@ extension DirectionProfilePage {
                     DirectionDetailState(headline, tint: data.allSynced && !waiting ? DirectionColor.recovery : nil, style: .headline,
                                          spacing: metrics.syncDotGap)
                         .frame(minHeight: metrics.syncTitleSlot, alignment: .topLeading)
-                    let caption = data.sources == nil ? values.syncTime.map {
-                        DirectionDetailFormat.text("last_sync_time", locale: locale, DirectionDetailFormat.clock(minutes: $0))
-                    } : values.lastSync(locale: locale)
-                    DirectionMeasurementText(value: caption).directionText(.caption).foregroundStyle(DirectionColor.muted)
+                    DirectionMeasurementText(value: syncCaption(data)).directionText(.caption).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.top, DirectionSpacing.controlPadding)
                 .frame(minHeight: metrics.syncCardHeight, alignment: .topLeading)

@@ -38,6 +38,45 @@ struct DirectionLiveProfileResourceTests {
         #expect(rig.input().live?.notificationsEnabled == false)
     }
 
+    @Test func deviceClockFollowsTodayWhenTheStatusSnapshotLags() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        try seedProfile(rig)
+        let remote = rig.clock.now()
+        rig.env.settings.lastSync = remote.addingTimeInterval(-1800)
+        #expect(rig.input().resources?.syncDate == remote)
+        let upload = remote.addingTimeInterval(1800)
+        rig.clock.set(upload)
+        rig.env.settings.lastSync = upload
+        let input = rig.input()
+        #expect(input.resources?.syncDate == rig.screens.homeSync.lastSync)
+        #expect(input.resources?.syncDate == upload)
+        #expect(input.devices?.lastSync == rig.screens.profile.lastSyncText)
+        try await rig.switchToB()
+        #expect(rig.input().resources?.syncDate == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func devicesOmitOnlyTheDuplicateTimestamp(offline: Bool) async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        try seedProfile(rig)
+        let time = rig.clock.now()
+        let line: DirectionSyncLine = offline ? .offline(lastSynced: time) : .stale(lastSynced: time)
+        let header = DirectionSyncHeader(line: line, now: { time.addingTimeInterval(86400) })
+        let page = DirectionProfilePage(.devices, profile: rig.input())
+            .environment(\.directionSyncHeader, header)
+            .environment(\.timeZone, .gmt)
+            .directionPresented()
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, rig.hosting(page)) { window in
+            _ = try await control("direction.devices.syncNow", in: window)
+            let stamp = DirectionDetailFormat.syncStamp(time, now: header.now(), locale: rig.locale, timeZone: .gmt)
+            let caption = DirectionDetailFormat.text("last_sync_time_and_sources", locale: rig.locale, stamp, Int64(2))
+            #expect(window.nodes().contains { $0.label.contains(caption) })
+            #expect((node(DirectionCatchUpBanner.identifier, in: window) != nil) == offline)
+        }
+    }
+
     @Test func releaseNotesUseTheBundleVersionAsAKey() throws {
         let notes = try #require(DirectionReleaseNotes.notes(for: "1.0"))
         #expect(notes.highlights.count == 3)

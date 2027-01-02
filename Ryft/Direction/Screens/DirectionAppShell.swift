@@ -88,6 +88,15 @@ struct DirectionTodayTrainLoadMounted: PreferenceKey {
     }
 }
 
+// A stable projection keeps SwiftUI's navigation binding attached to its own tab
+// across redraws. Reading the initial empty path must not write into the dictionary.
+private extension Dictionary where Key == DirectionTab, Value == [DirectionRoute] {
+    subscript(stackFor tab: DirectionTab) -> [DirectionRoute] {
+        get { self[tab] ?? [] }
+        set { self[tab] = newValue }
+    }
+}
+
 private struct DirectionTabShell: View {
     @State private var plans = false
     let content: DirectionShellContent
@@ -342,7 +351,8 @@ private struct DirectionTabShell: View {
         .environment(\.directionLoading, loading)
         .environment(\.directionProfileInitials, content.profileInitials)
         .environment(\.directionComingSoon, state.comingSoon)
-        .preference(key: DirectionTodayTrainLoadMounted.self, value: train != nil && (paths[.today]?.last == .trainLoad || paths[.today]?.last == .strainDetail))
+        .preference(key: DirectionTodayTrainLoadMounted.self,
+                    value: train != nil && (paths[.today]?.last == .trainLoad || paths[.today]?.last == .strainDetail))
         .onChange(of: mountedDetails) { _, mounted in
             expandedDetails.formIntersection(mounted)
         }
@@ -478,8 +488,7 @@ private struct DirectionTabShell: View {
     }
 
     private func stack(_ tab: DirectionTab, bottomInset: CGFloat) -> some View {
-        let path = Binding(get: { paths[tab, default: []] }, set: { paths[tab] = $0 })
-        return NavigationStack(path: path) {
+        NavigationStack(path: $paths[stackFor: tab]) {
             page(tab)
                 .padding(.top, -DirectionTodayMetrics.headerLift)
                 .toolbar(.hidden, for: .navigationBar)

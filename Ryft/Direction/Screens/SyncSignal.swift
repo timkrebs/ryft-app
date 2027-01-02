@@ -68,7 +68,8 @@ struct SyncSignal {
         case .synced, .upToDate: "pulse_success"
         case .offline: interrupted ? "pulse_lost" : "pulse_offline"
         case .error: "pulse_failed"
-        case .garmin, .stale: caption
+        case .stale: line.syncedTo == nil ? caption : "pulse_unconfirmed"
+        case .garmin: caption
         }
     }
 
