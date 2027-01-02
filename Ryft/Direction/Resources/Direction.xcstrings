@@ -42942,13 +42942,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch nicht genug Daten"
+            "value" : "Üblicher Bereich fehlt"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not enough data yet"
+            "value" : "Usual range unavailable"
           }
         }
       }
@@ -48409,13 +48409,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für die Erholung vergleicht RYFT deine Nachtwerte mit deinem persönlichen Basiswert. Fehlen Messwerte deiner Uhr, kann ein Check-in eine Schätzung liefern."
+            "value" : "Die HRV zählt für die Erholung am stärksten. Ruhepuls und der gedeckte Anteil deines Schlafbedarfs zählen gleich viel. Die Atemfrequenz hat das kleinste Gewicht. RYFT passt die Gewichtung an die verfügbaren Werte an. Die Belastung vom Vortag kann deinen Schlafbedarf erhöhen.\n\nDie Balken zeigen, wo deine Werte im Vergleich zu deinem üblichen Bereich liegen. Für die HRV braucht RYFT dafür in den 30 Tagen davor mindestens 14 Tage mit derselben Messmethode. Fehlen Messwerte deiner Uhr, kann ein Check-in eine Schätzung liefern."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recovery compares your nightly readings with your personal baseline. A check-in can give you an estimate when no wearable reading is available."
+            "value" : "HRV carries the most weight in recovery. Resting heart rate and the share of your sleep need met count equally. Breathing rate has the smallest weight. RYFT adjusts the weights to use only available readings. Yesterday’s strain can increase your sleep need.\n\nThe bars show how readings compare with your usual range. For HRV, this requires at least 14 days with the same method in the previous 30 days. Without wearable readings, a check-in can give you an estimate."
           }
         }
       }
@@ -49212,6 +49212,40 @@
         }
       }
     },
+    "sleep_debt_before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafdefizit vor dieser Nacht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep debt before this night"
+          }
+        }
+      }
+    },
+    "sleep_debt_change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ zum Ø der %2$@ Vortage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ vs. the previous %2$@-day average"
+          }
+        }
+      }
+    },
     "sleep_debt_term" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49395,6 +49429,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleep need"
+          }
+        }
+      }
+    },
+    "sleep_need_covered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafbedarf gedeckt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep need met"
           }
         }
       }

@@ -43,7 +43,7 @@ struct DirectionSleepDetail: View {
             }
             DirectionDetailPair {
                 summary(efficiencyTile, name: "detail_night_efficiency")
-                summary(sleepDebtTile, name: "sleep_debt")
+                summary(sleepDebtTile, name: "sleep_debt_before", period: Self.debtPeriod(day: data.day, calendar: calendar, locale: locale))
             }.directionDetailGroup(1)
             if night.bedBy != nil || data.hrv != nil { links.directionDetailGroup(2) }
             if night.score != nil || night.coverage != nil || night.need != nil || data.debtMinutes != nil {
@@ -150,11 +150,25 @@ struct DirectionSleepDetail: View {
         }
     }
 
-    private func summary(_ metric: DirectionDetailMetric, name: LocalizedStringKey) -> some View {
+    static func debtPeriod(day: Date, calendar: Calendar, locale: Locale) -> String? {
+        guard let first = calendar.date(byAdding: .day, value: -7, to: day),
+              let last = calendar.date(byAdding: .day, value: -1, to: day) else { return nil }
+        let formatter = DateIntervalFormatter()
+        formatter.locale = DirectionDetailFormat.dateLocale(locale)
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateTemplate = "MMMd"
+        return formatter.string(from: first, to: last)
+    }
+
+    private func summary(_ metric: DirectionDetailMetric, name: LocalizedStringKey, period: String? = nil) -> some View {
         DirectionCard(radius: DirectionTodayMetrics.arcCorner) {
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                 Text(name, tableName: "Direction").directionText(.bodyMMedium)
                     .accessibilityLabel(Text(metric.title, tableName: "Direction"))
+                if let period {
+                    Text(String(period)).directionText(.captionStrong).foregroundStyle(DirectionColor.muted)
+                }
                 Text(String(metric.value + (metric.unit.isEmpty ? "" : " " + metric.unit)))
                     .directionText(.titleLarge).monospacedDigit()
                 if !metric.delta.isEmpty {
@@ -184,7 +198,8 @@ struct DirectionSleepDetail: View {
     private var sleepDebtTile: DirectionDetailMetric {
         let debt = data.debtMinutes.map { format.activityDuration(.seconds(Double($0) * 60), locale: locale) }
         let change = data.debtChange.map { ($0 < 0 ? "−" : "+") + format.duration(minutes: abs($0), locale: locale) }
-        return .init(title: "sleep_debt", icon: .clock, value: debt ?? "—", unit: "", delta: comparison(change), state: .recovery,
+        let delta = change.map { format.text("sleep_debt_change", locale: locale, $0, format.integer(data.comparisonDays, locale: locale)) }
+        return .init(title: "sleep_debt_before", icon: .clock, value: debt ?? "—", unit: "", delta: delta ?? "", state: .recovery,
                      numericValue: data.debtMinutes.map(Double.init))
     }
 

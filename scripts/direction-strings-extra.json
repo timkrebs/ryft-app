@@ -1492,6 +1492,18 @@
       "en": "Yesterday’s strain",
       "de": "Belastung am Vortag"
     },
+    "sleep_need_covered": {
+      "en": "Sleep need met",
+      "de": "Schlafbedarf gedeckt"
+    },
+    "sleep_debt_before": {
+      "en": "Sleep debt before this night",
+      "de": "Schlafdefizit vor dieser Nacht"
+    },
+    "sleep_debt_change": {
+      "en": "%1$@ vs. the previous %2$@-day average",
+      "de": "%1$@ zum Ø der %2$@ Vortage"
+    },
     "sleep_debt_term": {
       "en": "Extra for sleep debt",
       "de": "Zuschlag für Schlafdefizit"
@@ -2938,8 +2950,8 @@
       "de": "Du bist teilweise erholt. Wähle heute ein ruhiges Training."
     },
     "recovery_not_enough_data": {
-      "en": "Not enough data yet",
-      "de": "Noch nicht genug Daten"
+      "en": "Usual range unavailable",
+      "de": "Üblicher Bereich fehlt"
     },
     "recovery_usual_range": {
       "en": "Compared with your usual range",
@@ -4829,8 +4841,8 @@
       "de": "Schlafeffizienz"
     },
     "score_recovery_info": {
-      "en": "Recovery compares your nightly readings with your personal baseline. A check-in can give you an estimate when no wearable reading is available.",
-      "de": "Für die Erholung vergleicht RYFT deine Nachtwerte mit deinem persönlichen Basiswert. Fehlen Messwerte deiner Uhr, kann ein Check-in eine Schätzung liefern."
+      "en": "HRV carries the most weight in recovery. Resting heart rate and the share of your sleep need met count equally. Breathing rate has the smallest weight. RYFT adjusts the weights to use only available readings. Yesterday’s strain can increase your sleep need.\n\nThe bars show how readings compare with your usual range. For HRV, this requires at least 14 days with the same method in the previous 30 days. Without wearable readings, a check-in can give you an estimate.",
+      "de": "Die HRV zählt für die Erholung am stärksten. Ruhepuls und der gedeckte Anteil deines Schlafbedarfs zählen gleich viel. Die Atemfrequenz hat das kleinste Gewicht. RYFT passt die Gewichtung an die verfügbaren Werte an. Die Belastung vom Vortag kann deinen Schlafbedarf erhöhen.\n\nDie Balken zeigen, wo deine Werte im Vergleich zu deinem üblichen Bereich liegen. Für die HRV braucht RYFT dafür in den 30 Tagen davor mindestens 14 Tage mit derselben Messmethode. Fehlen Messwerte deiner Uhr, kann ein Check-in eine Schätzung liefern."
     },
     "score_strain_info": {
       "en": "Daily strain runs from 0 to 21. The outline shows your personal target for that day, when available. Weekly training load is a separate measure.",

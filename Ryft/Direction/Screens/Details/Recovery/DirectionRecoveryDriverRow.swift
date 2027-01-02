@@ -10,7 +10,7 @@ struct DirectionRecoveryDriver {
             switch self {
             case .hrv: "hrv"
             case .rhr: "resting_hr"
-            case .sleep: "sleep"
+            case .sleep: "sleep_need_covered"
             case .strain: "strain_yesterday"
             }
         }
