@@ -18,6 +18,8 @@ extension SyncStatus {
     }
 }
 
+enum SyncDayCheck: Sendable { case verified, retry, stopped }
+
 /// The stages of one sync, each a seam so the coordinator can be tested on the
 /// `TestClock` with fakes. `LiveSyncSteps` runs them against HealthKit, the
 /// platform and the Repository.
@@ -31,6 +33,7 @@ protocol SyncSteps: AnyObject, Sendable {
     var readsHomeSyncStatus: Bool { get }
     func homeSyncStatus(since: Date?, deadline: Duration?) async throws -> SyncStatus
     func reloadTodayAfterCurrent() async
+    func dayCheck(for status: SyncStatus, binding: AccountBinding) -> SyncDayCheck
     func refreshHomeDays(_ days: [String]) async throws
     /// The last upload stopped early on purpose (the first score's window went first,
     /// or the app went to the background); another run follows.
@@ -98,6 +101,7 @@ extension SyncSteps {
     var readsHomeSyncStatus: Bool { readsScoringStatus }
     func homeSyncStatus(since: Date?, deadline: Duration?) async throws -> SyncStatus { try await syncStatus() }
     func reloadTodayAfterCurrent() async {}
+    func dayCheck(for status: SyncStatus, binding: AccountBinding) -> SyncDayCheck { .verified }
     func refreshHomeDays(_ days: [String]) async throws { try await refreshDays(days) }
     /// Steps without a user-initiated path (test fakes) ask the ordinary way.
     func syncStatus(userInitiated: Bool) async throws -> SyncStatus { try await syncStatus() }
@@ -375,9 +379,28 @@ actor SyncCoordinator {
             guard !Task.isCancelled, !inBackground, await steps.isCurrent(binding),
                   await steps.scoringGate(of: status) == nil else { throw CancellationError() }
             if status.confirmsCurrentScores(now: clock.now()) {
-                await steps.reloadTodayAfterCurrent()
+                _ = await Self.verifyDay(after: status, binding: binding, steps: steps, clock: clock) { [weak self] in
+                    await self?.canFinishCheck == true
+                }
             }
         }
+    }
+
+    private var canFinishCheck: Bool { !hasWork && !inBackground }
+
+    /// A current status can precede a failed day or briefing read. Retry that read once
+    /// through the existing scheduler. Never poll for another status or repeat an upload here.
+    private static func verifyDay(after status: SyncStatus, binding: AccountBinding, steps: SyncSteps,
+                                  clock: AppClock, active: @Sendable () async -> Bool = { true }) async -> Bool {
+        await steps.reloadTodayAfterCurrent()
+        let check = await steps.dayCheck(for: status, binding: binding)
+        guard check == .retry else { return check == .verified }
+        do { try await clock.sleep(untilUptime: clock.uptime() + .seconds(2)) } catch { return false }
+        guard !Task.isCancelled, await active() else { return false }
+        let next = await steps.dayCheck(for: status, binding: binding)
+        guard next == .retry else { return next == .verified }
+        await steps.reloadTodayAfterCurrent()
+        return await steps.dayCheck(for: status, binding: binding) == .verified
     }
 
     /// One foreground check when no upload is due. The successful status read may unblock the indicator.
@@ -657,8 +680,9 @@ actor SyncCoordinator {
             guard await steps.isCurrent(binding) else { return .account }
             guard !Task.isCancelled else { return nil }
             guard let status, status.confirmsCurrentScores(now: clock.now()) else { continue }
-            await steps.reloadTodayAfterCurrent()
-            return .current
+            guard await steps.scoringGate(of: status) == nil else { return .exhausted }
+            let verified = await verifyDay(after: status, binding: binding, steps: steps, clock: clock)
+            return verified ? .current : .exhausted
         }
         return .exhausted
     }
@@ -1271,6 +1295,16 @@ final class LiveSyncSteps: SyncSteps {
         guard let status = state.syncStatus, scoringGate(of: status) == nil else { return }
         let uploadedAt = state.isDemo ? nil : sync.pendingUploadReceipt?.at
         await state.reloadTodayAfterCurrent(uploadedAt: uploadedAt, lastUpload: sync.lastUploadReceipt?.at)
+    }
+
+    func dayCheck(for status: SyncStatus, binding: AccountBinding) -> SyncDayCheck {
+        let auth = state.env.auth
+        guard isCurrent(binding), readsScoringStatus, isOnline, !isUploading,
+              !state.env.consentWithdrawn, sync.gate() == nil,
+              !auth.isLeaving, !auth.isDeletingAccount, auth.owedWipe == nil,
+              state.syncStatus == status, scoringGate(of: status) == nil,
+              status.confirmsCurrentScores(now: state.env.clock.now()), sync.pendingUploadReceipt == nil else { return .stopped }
+        return state.todayReloaded(sinceUpload: sync.lastUploadReceipt?.at) ? .verified : .retry
     }
 
     /// Today too, unless the button's reload just read it (a wait that ran out, or a status not current, leaves it).

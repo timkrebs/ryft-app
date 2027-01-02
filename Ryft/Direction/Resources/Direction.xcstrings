@@ -35590,6 +35590,23 @@
         }
       }
     },
+    "pulse_unconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tageswerte noch nicht bestätigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s values aren’t confirmed yet"
+          }
+        }
+      }
+    },
     "pulse_upload" : {
       "extractionState" : "manual",
       "localizations" : {

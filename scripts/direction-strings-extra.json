@@ -6908,6 +6908,10 @@
       "en": "Try again",
       "de": "Erneut versuchen"
     },
+    "pulse_unconfirmed": {
+      "en": "Today’s values aren’t confirmed yet",
+      "de": "Tageswerte noch nicht bestätigt"
+    },
     "pulse_last": {
       "en": "Last sync",
       "de": "Letzter Sync"

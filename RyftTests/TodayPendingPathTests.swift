@@ -485,6 +485,28 @@ struct TodayPendingPathTests {
         #expect(h.statusReads == 2 && h.state.syncTodayReloadedAt == currentAsked)
     }
 
+    @Test(arguments: [true, false])
+    func currentFollowUpWaitsForVerifiedDayWithoutMorePolling(recovers: Bool) async throws {
+        let h = Harness(expected: 180)
+        try await cutOffHomeScoring(h)
+        let reads = h.health.pageReads
+        var attempts = 0
+        h.state.activeNutritionBriefing = (UUID(), {
+            attempts += 1
+            return recovers && attempts == 2
+        })
+        h.scores()
+        h.clock.advance(by: .seconds(5))
+        try #require(await eventually { h.clock.pendingUptimeDeadlines.contains(.seconds(187)) && attempts == 1 })
+        #expect(h.state.syncTodayReloadedAt == nil)
+        h.clock.advance(by: .seconds(2))
+        try #require(await eventually { attempts == 2 && (h.state.syncTodayReloadedAt != nil) == recovers })
+        h.clock.advance(by: .seconds(60))
+        #expect(attempts == 2 && h.statusReads == 1)
+        #expect(h.health.pageReads == reads && h.api.count("sync") == 1)
+        #expect((h.state.syncTodayReloadedAt != nil) == recovers)
+    }
+
     @Test func manualCheckAfterTheLastFollowUpFinishesWithoutReopeningOrUploading() async throws {
         let h = Harness(expected: 180)
         try await cutOffHomeScoring(h)

@@ -126,6 +126,35 @@ struct SyncPulseTests {
         #expect(state.expanded && state.interrupted)
     }
 
+    @Test(arguments: ["de_DE", "en_US"], [false, true])
+    func lastSyncIsShownOnceWhenTodayIsUnconfirmed(language: String, large: Bool) async throws {
+        let locale = Locale(identifier: language)
+        let signal = SyncSignal(line: .stale(lastSynced: now))
+        #expect(!signal.finished && signal.offersRetry)
+        #expect(signal.title != signal.caption)
+        #expect(SyncSignal(line: .stale(lastSynced: nil)).title == "pulse_none")
+        let panel = SyncPulse(signal: signal, now: now, sample: 1, retry: {})
+            .padding(14).background(DirectionColor.cloud).directionPresented()
+            .environment(\.locale, locale).environment(\.dynamicTypeSize, large ? .accessibility2 : .large)
+        try await HostedWindow.run(width: large ? 320 : 393, height: large ? 740 : 330, panel) { host in
+            try await host.settle()
+            let nodes = host.nodes()
+            let title = language == "de_DE" ? "Tageswerte noch nicht bestätigt" : "Today’s values aren’t confirmed yet"
+            #expect(nodes.contains { $0.label == title })
+            let label = language == "de_DE" ? "Letzter Sync" : "Last sync"
+            #expect(nodes.filter { $0.label.hasPrefix(label) }.count == 1)
+            let button = try #require(nodes.first { $0.identifier == "direction.sync.retry" })
+            #expect(button.frame.height >= 44)
+            let folder = DirectionSources.repo.appendingPathComponent("build/ScoreReview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+                    host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("unconfirmed-\(language)-\(large).png"))
+            }
+        }
+    }
+
     @Test func staleClosureCannotCloseAnotherRun() {
         var state = SyncDisclosure()
         state.receive(.updating, visible: true, now: now) { true }
