@@ -78,7 +78,7 @@ final class ActivityStore {
     private var now: Date { clock.now() }
     /// A missing route stops this launch, including foreground and manual retry.
     private(set) var activityRoutesMissing = false
-    @ObservationIgnored private var summarySession = UUID()
+    @ObservationIgnored private(set) var summarySession = UUID()
 
     func markActivityRoutesMissing() { activityRoutesMissing = true }
 
@@ -331,7 +331,7 @@ final class ActivityStore {
         row.notes = ""
         // Never replay a superseded PUT or retain its note after deletion.
         row.summaryBody = nil
-        if row.summaryHold != SummaryHold.conflict.rawValue { row.summaryHold = nil }
+        if !SummaryHold.isConflict(row.summaryHold) { row.summaryHold = nil }
         return commitActivity()
     }
 
@@ -811,7 +811,11 @@ private struct RecordingTiming {
 // MARK: - P1 summary writes (local preparation only)
 
 enum SummaryHold: String {
-    case conflict, invalid, localOnly, refreshConfig, ready
+    case lookup, conflict, invalid, localOnly, refreshConfig, ready
+
+    static func isConflict(_ hold: String?) -> Bool {
+        hold == lookup.rawValue || hold == conflict.rawValue
+    }
 }
 
 extension ActivityStore {
@@ -882,20 +886,15 @@ extension ActivityStore {
                                  serverRevision: server) else { return .storageFailure }
             return result
         case .removed:
-            let id = row.id, owner = row.account
-            do {
-                try context.delete(model: ActivityTrackChunk.self, where: #Predicate { $0.activityID == id && $0.account == owner })
-            } catch { return .storageFailure }
-            context.delete(row)
-            return commitActivity() ? result : .storageFailure
+            return removeSummary(row)
         case .unavailable:
             markActivityRoutesMissing()
             return result
         case .refreshConfig:
             if row.deletedAt != nil { return result }
             row.summaryHold = SummaryHold.refreshConfig.rawValue
-        case .conflict:
-            row.summaryHold = SummaryHold.conflict.rawValue
+        case .conflict(let current):
+            row.summaryHold = current == nil ? SummaryHold.lookup.rawValue : SummaryHold.conflict.rawValue
         case .localOnly:
             if row.deletedAt != nil { return .access }
             row.summaryHold = SummaryHold.localOnly.rawValue
@@ -909,9 +908,45 @@ extension ActivityStore {
         if row.summaryHold != SummaryHold.refreshConfig.rawValue {
             row.summaryBody = nil
             row.summaryRevision = nil
-            if row.summaryHold != SummaryHold.conflict.rawValue { row.sentAt = nil }
+            if !SummaryHold.isConflict(row.summaryHold) { row.sentAt = nil }
         }
         return commitActivity() ? result : .storageFailure
+    }
+
+    private func removeSummary(_ row: LocalActivity) -> ActivitySummaryRequest.Result {
+        let id = row.id, owner = row.account
+        do {
+            try context.delete(model: ActivityTrackChunk.self, where: #Predicate { $0.activityID == id && $0.account == owner })
+        } catch { return .storageFailure }
+        context.delete(row)
+        return commitActivity() ? .removed : .storageFailure
+    }
+
+    func needsConflictLookup(_ id: UUID) -> Bool {
+        guard let row = row(id), row.parkedAt == nil else { return false }
+        return row.summaryHold == SummaryHold.lookup.rawValue
+    }
+
+    /// Keep a durable lookup hold through network failures. Only a validated live GET can advance it to user choice.
+    func finishConflictLookup(_ current: ActivityContract.Activity, owner: String, session: UUID) -> ActivitySummaryRequest.Result {
+        guard session == summarySession, owner == account, let row = row(current.id), row.parkedAt == nil,
+              current.revision >= (row.serverRevision ?? 0) else { return .ignored }
+        if row.summaryHold == SummaryHold.lookup.rawValue {
+            guard !context.hasChanges || store.save() else { return .storageFailure }
+            row.summaryHold = SummaryHold.conflict.rawValue
+            guard commitActivity() else { return .storageFailure }
+        } else if row.deletedAt == nil || row.sentAt == nil {
+            return .ignored
+        }
+        return .conflict(current)
+    }
+
+    /// A validated 410 on the follow-up GET is final. A missing route or a failed read is never proof of deletion.
+    func removeGoneSummary(_ id: UUID, owner: String, session: UUID) -> ActivitySummaryRequest.Result {
+        guard session == summarySession, owner == account, let row = row(id), row.parkedAt == nil,
+              row.summaryHold == SummaryHold.lookup.rawValue || (row.deletedAt != nil && row.sentAt != nil) else { return .ignored }
+        guard !context.hasChanges || store.save() else { return .storageFailure }
+        return removeSummary(row)
     }
 
     /// Explicit choice after a 409 (fetch the live copy first if current was null), or a delete after a lost create.
@@ -932,5 +967,49 @@ extension ActivityStore {
         row.summaryHold = nil
         row.sentAt = nil
         return commitActivity()
+    }
+}
+
+extension ActivityStore {
+    /// Last check before every HTTP attempt, including a retry after credential renewal.
+    func ownsSummary(_ request: ActivitySummaryRequest) -> Bool {
+        guard summarySession == request.session, account == request.owner, !isDemo(),
+              let row = row(request.id), row.parkedAt == nil, row.summaryAttempt == request.attempt,
+              row.summaryHold == nil, (row.serverRevision ?? 0) == request.baseRevision else { return false }
+        if request.body == nil { return row.deletedAt != nil && request.baseRevision > 0 }
+        return row.deletedAt == nil && row.createdWithUploadSupport == true
+            && row.summaryRevision == request.localRevision && row.summaryBody == request.body
+    }
+
+    private func mirrorDocument(owner: String) throws -> CachedDocument? {
+        guard !owner.isEmpty, account == owner, !isDemo() else { throw CancellationError() }
+        let key = "activity.mirror." + owner
+        var query = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == key })
+        query.fetchLimit = 1
+        return try context.fetch(query).first
+    }
+
+    func activityMirror(owner: String) async throws -> ActivityMirror {
+        let session = summarySession
+        guard let data = try mirrorDocument(owner: owner)?.data else { return ActivityMirror() }
+        let mirror = try await ActivityMirrorCodec.shared.decode(data)
+        try Task.checkCancellation()
+        guard session == summarySession, account == owner, !isDemo() else { throw CancellationError() }
+        return mirror
+    }
+
+    /// Keep a cursor and its rows in a single document. No mutation of the local outbox on reset.
+    func saveMirror(_ data: Data, replacing version: Data?, owner: String, session: UUID) throws {
+        guard session == summarySession, owner == account else { throw CancellationError() }
+        guard !context.hasChanges || store.save() else { throw ActivityTransferError.storage }
+        let document = try mirrorDocument(owner: owner)
+        guard document?.data == version else { throw CancellationError() }
+        if let document {
+            document.data = data
+            document.fetchedAt = now
+        } else {
+            context.insert(CachedDocument(key: "activity.mirror." + owner, data: data, fetchedAt: now))
+        }
+        guard commitActivity() else { throw ActivityTransferError.storage }
     }
 }

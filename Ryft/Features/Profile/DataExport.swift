@@ -134,7 +134,13 @@ enum DataExport {
         /// the platform not told yet), `recording` (not saved yet).
         let state: String
         let activity: SportActivity
-        /// Export metadata only. The platform activity shape has no distance provenance yet.
+        /// Additional local metadata omitted by the legacy document. Never export cursors or pending request bytes.
+        let input: String?
+        let timezone: String?
+        let variant: String?
+        let format: String?
+        let rpe: Double?
+        let pauses: [ActivityContract.ActivityPause]?
         let distanceEnteredFromTreadmill: Bool?
         let partialGPS: Bool?
     }
@@ -434,6 +440,12 @@ extension DataExport.UnconfirmedActivity {
             return nil
         }
         activity = row.activity
+        input = row.inputRaw
+        timezone = row.timezone
+        variant = row.variant
+        format = row.formatRaw
+        rpe = row.rpe
+        pauses = row.pauses?.map { .init(start: $0.start, end: $0.end) }
         distanceEnteredFromTreadmill = row.hasEnteredDistance ? true : nil
         partialGPS = row.partialGPS ? true : nil
     }

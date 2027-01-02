@@ -3588,12 +3588,12 @@ enum ActivityContract {
         }
     }
 
-    struct ActivityDay: Decodable, Equatable, Sendable, ActivityContractPayload {
+    struct ActivityDay: Codable, Equatable, Sendable, ActivityContractPayload {
         let day: String
         let activeSec: Int?
     }
 
-    struct ActivityScoring: Decodable, Equatable, Sendable, ActivityContractPayload {
+    struct ActivityScoring: Codable, Equatable, Sendable, ActivityContractPayload {
         let state: String
         let reason: String?
         let rpeLoad: Int?
@@ -3601,14 +3601,14 @@ enum ActivityContract {
         let modelVersion: String?
     }
 
-    struct ActivityLink: Decodable, Equatable, Sendable, ActivityContractPayload {
+    struct ActivityLink: Codable, Equatable, Sendable, ActivityContractPayload {
         let state: String
         let workoutId: UUID?
         let workoutSource: String?
     }
 
     /// A tombstone carries only id, revision and deletedAt. Read-side values remain open.
-    struct Activity: Decodable, Equatable, Sendable, ActivityContractPayload {
+    struct Activity: Codable, Equatable, Sendable, ActivityContractPayload {
         let id: UUID
         let revision: Int
         let sport: String?
@@ -3639,6 +3639,15 @@ enum ActivityContract {
     struct ActivityList: Decodable, Sendable, ActivityContractPayload {
         let activities: [Activity]
         let nextCursor: String?
+
+        private enum CodingKeys: String, CodingKey { case activities, nextCursor }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            activities = try values.decode([Activity].self, forKey: .activities)
+            // Only explicit null ends a list. A missing cursor must not silently truncate the export or history.
+            nextCursor = try values.decode(String?.self, forKey: .nextCursor)
+        }
     }
 
     struct ActivityChanges: Decodable, Sendable, ActivityContractPayload {
