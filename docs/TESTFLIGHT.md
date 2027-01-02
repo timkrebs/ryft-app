@@ -59,8 +59,10 @@ so no question appears.
    - push goes through **production** APNs
    - the Debug-only Developer section doesn't exist
 3. Check on that build:
-   - **Fresh install:** sign up with an invite code → consent → about you → Health → the
-     first import → Today calibrating.
+   - **Fresh install.** Sign in, redeem an invite if asked, then complete the consent and profile steps.
+     Record which device, Apple Health and notification choices appear. Try deferring optional access on
+     a dedicated test device and check the way back in Profile. With synthetic history, check the first
+     import. With an empty history, check the empty states. Use a separate test account for each path.
    - **Production push:**
      - The registration logs once to the console (`dev.timkrebs.ryft`, category `push`):
        `push registration env=production`. The same `env` is in Report a problem →
@@ -75,16 +77,16 @@ so no question appears.
 
 1. TestFlight → **External Testing** → **+** → group **External** (the name the workflows use).
 2. Add only the exact build from the physical iPhone test record after explicit approval.
-   The first build of a version goes to **Beta App Review**, which takes about a day.
-   Later builds of the same version usually pass at once.
+   Resolve [review access](#review-notes-en) before submitting. Allow time for
+   [TestFlight App Review](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/).
+   Wait for approval before inviting external testers.
 3. Turn on **Public Link** and send it to friends together with an **invite code**
    (`../plattform` `OPERATIONS.md` → Invite codes; one code per person, or one code with
    `max_uses`). Without a code the app stops at "Invite code". Testers must be **16 or
    older**: the consent screen says so, and About you offers birth years only up to this
    year − 16 (the platform refuses later ones). The age rating in App Store Connect has to fit.
-   New accounts go through: invite code → consent → About you (birth year; can be skipped)
-   → What do you wear? (only while `devices.setup` is on) → Apple Health → the first import →
-   Today calibrating.
+   Check the fresh install steps above on the candidate. A tester invitation and a RYFT account's
+   access are separate. A first import needs a connected data source.
 4. The tester limit and the link can be changed later. Each build **expires after 90
    days**, so upload a new one before then.
 
@@ -96,7 +98,7 @@ so no question appears.
 | Feedback Email | the address you read (e.g. `support@ryftlab.de`) |
 | Marketing URL | `https://ryftlab.de` |
 | Privacy Policy URL | `https://ryftlab.de/privacy` |
-| Sign-in required | **Pending the owner's answer (RFT-195).** Release builds are `social` (Apple and Google only), so the email account `review@ryftlab.de` can't sign in to them. Draft for proposal (a): **no**: the reviewer signs in with their own Apple ID. The invite code for App Review goes in the Review Notes field only, never in the repo. With (b) instead, this stays **yes** with `review@ryftlab.de` and the password from Vault (`seed_demo.sh`), and `seed_demo.sh` runs before every submission, so the 60 days of data are fresh and the consent matches the privacy policy in force. |
+| Sign-in required | **Yes.** RYFT requires authentication. The owner still needs to choose and verify a working review login (RFT-195). Keep credentials in the private review fields in App Store Connect. |
 | Review Notes | see below |
 | What to Test | from `docs/TESTFLIGHT_NOTES.md`, for the build |
 
@@ -111,52 +113,43 @@ so no question appears.
 
 ### Review Notes (en)
 
-**Pending the owner's answer (RFT-195), before the next external submission.** The Release build offers Continue
-with Apple and Continue with Google only (`docs/AUTH_ROLLOUT.md`), and the repo records email sign-in as off in the
-hosted Supabase project. The architect proposes:
+**Hold external submission until RFT-195 is resolved.** A reviewer starting with a fresh install
+must be able to sign in and reach the features under review. See Apple's
+[review information fields](https://developer.apple.com/help/app-store-connect/reference/app-review-information)
+and [App Review Guidelines, section 2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness).
 
-- **(a), drafted below:** the reviewer uses Sign in with Apple with their own Apple ID. The notes carry an invite code
-  reserved for App Review, and point to Profile → Devices and sync → Demo data for scores. No shared credentials, nothing in Supabase
-  changes. The code is limited to a few uses, expires, and is revoked once the review is done. Anyone who reads the
-  notes could otherwise join the beta with it. Before submitting: reserve the code (`../plattform` invite tooling, owner), paste it into the notes in App
-  Store Connect only, and on a fresh install of the candidate build follow only these notes on a device.
-- **(b):** email sign-in back on in Supabase, plus a quiet email "Log in" link in the app (a follow-up app PR), with the
-  seeded `review@ryftlab.de` account as before.
+- [Release sign-in](AUTH_ROLLOUT.md) offers Apple and Google. The existing email-only review
+  account cannot sign in to a fresh installation. An invitation alone cannot authenticate a reviewer.
+- The previous proposal relied on the reviewer's personal Apple Account and a Demo data switch.
+  [Direction's Advanced page](../Ryft/Direction/Screens/Profile/DirectionProfileDataPages.swift)
+  compiles the demo section only in Debug. The live profile only displays its state there.
+  The legacy demo UI test runs in a separate configuration.
+- The owner can evaluate a dedicated test identity using an available provider. It needs a durable,
+  supported login, beta access, valid consent and synthetic history. Verify a fresh login without
+  a team member approving a prompt or forwarding a code. Do not share personal accounts. Reinstating
+  email sign-in would require a separate app and platform decision. A built-in alternative would
+  require full review coverage and prior approval from Apple under section 2.1.
 
-Until the owner answers, the notes below are the (a) draft.
+Before submitting, run the following draft on a clean device using only the private review fields
+and the exact signed build. Repeat after relaunch. Check that the account opens the expected
+sample history with an empty Apple Health store. Check optional prompts separately from a new
+user's first run. Stop if the path needs an unavailable provider, invitation or second factor.
+Record the build, commit, OS and outcome only. Never copy credentials, invite codes or personal
+records into an issue, screenshot or the repository.
 
-> RYFT is a wellness app for people aged 16 and over. It reads heart rate, HRV, resting
-> heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and
-> workouts from Apple Health. It writes to Apple Health only if the user
-> turns on "Save strength workouts to Apple Health": one workout per logged strength
-> session, nothing else. It sends
-> the data to the RYFT platform (EU), which calculates recovery, strain and sleep scores.
-> Full scores need a watch or ring that writes heart rate and sleep to Apple Health. With
-> an iPhone alone, the app shows steps and explains what is missing.
+**Draft for a verified test account.** Confirm the provider and screens on the signed build before
+using this text. Explain any extra steps privately in App Store Connect.
+
+> Sign in using the provider and test account supplied in the review information. The test
+> account has beta access and sample history. You can review these examples without connecting
+> your own health data.
 >
-> **Signing in:** tap Continue with Apple and use your own Apple ID (Hide My Email is
-> fine). RYFT is an invite-only beta: when asked for an invite code, enter
-> [App Review invite code, entered in App Store Connect only]. Then you see consent to
-> health-data processing (it states the minimum age of 16) → About you (birth year, 1920
-> to this year − 16; optional) → What do you wear? (if shown; choose any device or Skip)
-> → Apple Health (an empty Health store is fine).
->
-> **Scores without a watch:** a new account has no history, so Today starts as
-> "calibrating". To see every screen with sample data, open Profile → Devices and sync
-> and switch on Demo data (under Advanced). Today, Sleep, Strain, Train and Insights then
-> show scores.
-> Switch it off to return to your own account's data.
->
-> Sign-in is Sign in with Apple or Continue with Google. There is no email sign-up or
-> password sign-in in this build.
->
-> **Account deletion:** Profile → Delete account. It erases all data on the platform and
-> the sign-in, and revokes the Apple grant. You can delete the account you created for
-> the review this way.
->
-> **Notifications** are optional and asked for only after the first sync.
->
-> RYFT is not a medical device; the app says so on Insights and in Profile → About.
+> Open Today and tap Recovery, then open Health to inspect the daily readings. Open Train to
+> inspect the activity history. Tap the initials in the top right to open Profile. Devices & sync
+> lists data sources. Notifications are optional. To find the deletion flow, open Profile
+> → My account → Delete account. The app asks for confirmation.
+
+Test deletion only on a separate disposable account. Keep the review account available throughout review.
 
 ## 5. Feedback: Report a problem
 
